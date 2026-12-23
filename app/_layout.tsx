@@ -29,6 +29,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="library" />
         <Stack.Screen name="dev/gallery" />
+        <Stack.Screen name="dev/database" />
       </Stack>
       <StatusBar style="light" />
     </>

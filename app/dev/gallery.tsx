@@ -36,6 +36,13 @@ function Gallery() {
       eyebrow="Development only · all values are sample data"
       bottomInset
     >
+      <Section title="Database" note="Create, view and delete a sample workout." styles={styles}>
+        <Button
+          label="Open database screen"
+          variant="secondary"
+          onPress={() => router.push('/dev/database')}
+        />
+      </Section>
       <LogoSection styles={styles} />
       <TodayButtonSection styles={styles} />
       <WorkoutBarSection styles={styles} />
