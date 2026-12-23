@@ -93,6 +93,39 @@ Cutoffs we have not sourced yet (target sets per muscle, what counts as a stall,
 - Our own visual identity. Copy no other app's screens, colors or icons. "Latent" and "Spotify Wrapped" are shorthand for the team, not design references or marketing copy.
 - Respect the system reduce-motion setting. Never use glow or color as the only signal; pair it with a number or label.
 
+### Design system rules (step 3, "Forged")
+
+Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a neon gym app, a spreadsheet or a generic dark template. Everything below lives in `src/theme/` and `src/components/`; the dev-only gallery at `/dev/gallery` shows every token, component and state.
+
+**Heat means work.**
+
+- The interface is cool, near-black steel with quiet neutral text.
+- The heat scale (`colors.heat`, five stops from dull ember through orange to pale white-hot) is only for training effort and progress. Never use it for decoration, headings or ordinary buttons. Heat always sits next to a number or label.
+- Primary buttons are pale steel (`colors.primary`). Secondary buttons are outlined.
+- Warnings (`colors.warning`) and errors (`colors.danger`) have their own colors and always show the word "Warning" or "Error" (use `InlineMessage`).
+
+**Numbers are the heroes.** Use the `number` and `numberSmall` type styles: large, bold, with tabular (fixed-width) digits so values don't shift as they change. Labels and units are small and quiet (`label`, `unit`, muted tone).
+
+**Shape and space ("Forged").** An 8-point spacing grid (`space`), softly rounded cards (`radius.card`, 16), and round buttons, chips and stepper buttons (`radius.pill`). Depth comes from surface tone (`bg` < `surface` < `surfaceRaised`) and thin borders. No gradients on cards, no glassmorphism, no heavy shadows, no emoji icons, and never a Card inside a Card.
+
+**Tokens only.** Screens and components take every color, size, spacing, radius and duration from `useTheme()`. No hard-coded style values in screens. Dark is the only scheme for now; add light as another `ColorScheme` object and choose it in `useTheme()`.
+
+**Components.** Build screens from `Screen` (safe areas, scrolling, header, 640 px max width on web), `Card` (default or pressable), `Button` (primary or secondary; pressed, disabled and loading never change its size), `NumberStepper` (weight and reps), `Chip` (default, selected, disabled), `InlineMessage` and `AppText`. Use `AppText` instead of a bare `Text`.
+
+**Touch and motion.**
+
+- Stepper buttons are at least 56 px; every other target at least 44 px.
+- Press feedback starts on touch and never delays the action: a tone change, plus a short shrink on cards and stepper buttons. With reduce motion on, there is no shrink.
+- A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web.
+
+**Accessibility.**
+
+- Normal text is at least 4.5:1 against every surface it sits on; disabled text, heat stops and outlines at least 3:1. `src/theme/contrast.test.ts` checks this, so a new color must pass it.
+- Every control has a screen-reader label. Never show meaning by color alone: selected chips have a check mark, the current tab has a bar and bold text, and errors have a word.
+- Layouts use minimum heights, not fixed heights, so they survive large font sizes. Hero numbers cap font scaling at 1.3× (`maxNumberScale`) so a stepper row still fits.
+
+**Empty states.** One honest line saying what is missing. No fake stats, sample numbers or dead buttons outside the gallery; sample data in the gallery is labelled as sample.
+
 ## Tech stack
 
 | Need | Choice |
@@ -101,7 +134,7 @@ Cutoffs we have not sourced yet (target sets per muscle, what counts as a stall,
 | Navigation | Expo Router |
 | Storage | expo-sqlite, local-first |
 | State | Zustand |
-| Animation | react-native-reanimated |
+| Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
 | Body map | react-native-svg |
 | Tests | Jest |
@@ -120,6 +153,7 @@ Cutoffs we have not sourced yet (target sets per muscle, what counts as a stall,
 
 ```
 app/              Expo Router screens; thin, no training math
+app/dev/          Development-only routes (design gallery); redirect away in production
 assets/           App icon, splash and favicon images
 src/navigation/   Route lists and other navigation config
 src/science/      Pure training math, with unit tests beside it
@@ -177,12 +211,14 @@ Every server table uses row-level security. Only accepted friends and crew membe
 
 One step is one coding session, one branch and one pull request. Owners alternate; swap freely, but update the table. The person who does not own a step reviews it.
 
+**Numbering change (2026-12-23):** the developers now work from a 30-step plan whose numbers replace the step numbers below. Step 3 of that plan is the design system, which covers the theme and base components from 1.2 (done; see PROGRESS.md). The full 30-step plan is not in this repo yet. Until it is added here, the phases below still describe the order of work, but new progress entries use the 30-step numbers.
+
 ### Phase 1: Foundation
 
 | Step | Work | Owner |
 | --- | --- | --- |
 | 1.1 | Scaffold Expo with strict TypeScript, Expo Router, ESLint, Prettier and Jest; bottom tabs with placeholder screens | Ruhan |
-| 1.2 | Theme, tab icons and styling, and base components | Advaid |
+| 1.2 | Theme, tab icons and styling, and base components (done as step 3 of the 30-step plan, except tab icons) | Ruhan |
 | 1.3 | SQLite schema, migrations and starter exercise list | Ruhan |
 
 **Done when** the app opens in Expo Go on both phones and saved data survives a restart.

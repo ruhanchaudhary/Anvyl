@@ -2,6 +2,85 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 3: Design system (2026-12-23, Ruhan)
+
+Numbered from the developers' new 30-step plan, which replaces the PROJECT.md roadmap numbers (noted there). It covers roadmap step 1.2's theme and base components, but not tab icons. Built in two stages: a dev gallery comparing two directions ("Machined" and "Forged"), then the chosen one, **Forged**.
+
+**Built:**
+
+- A dark "Heat means work" theme in `src/theme/`: named tokens for color, a five-stop heat scale (for effort and progress only), spacing, type, radius, motion and layout. `useTheme()` returns it, and is built so a light scheme can be added later.
+- Components in `src/components/`, all with typed props:
+  - `Screen`: safe areas, scrolling, standard header, 640 px max width on web.
+  - `Card`: default and pressable. The pressable one has a border and a chevron.
+  - `Button`: primary and secondary; pressed, disabled and loading states that keep the same size.
+  - `NumberStepper`: tap to step, hold to speed up, tap the number to type. Takes step, min, max and unit, with whole numbers for reps. It steps by 2.5 with no rounding errors, accepts a comma as the decimal mark, allows an empty value, shows a labelled error for invalid input, and has 56 px buttons.
+  - `Chip`: default, selected (check mark) and disabled.
+  - `InlineMessage`: warnings and errors, always with the word.
+  - `AppText`: text styled from the type tokens.
+- Motion: a tone change on every press, and a 90 ms shrink on cards and stepper buttons that is skipped when reduce motion is on. The action fires straight away and never waits for an animation. Stepper changes give a light haptic on phones and nothing on web.
+- The five tabs are rebuilt with `Screen` and `Card`, each with a title and one honest empty-state line. The tab bar is dark; the current tab is shown by a bar and bold text, not color alone.
+- `/dev/gallery` (development only, not a tab) shows every token, component and state. All values on it are labelled sample data.
+- The design rules are written into PROJECT.md under "Design system rules".
+
+**Files changed:**
+
+- `src/theme/colors.ts`, `tokens.ts`, `index.ts`: tokens and `useTheme()`.
+- `src/theme/contrast.ts` and `contrast.test.ts`: WCAG contrast math, and tests that every text color is at least 4.5:1 on every surface, and that disabled text, heat stops and outlines are at least 3:1. The tests caught two colors that fell short (dull ember and the outline color), and both were brightened.
+- `src/theme/useReducedMotion.ts`: reads the system reduce-motion setting.
+- `src/components/stepperValue.ts` and `stepperValue.test.ts`: pure stepper logic (step, snap to grid, limits, parse typed input, error text, hold timing) with 25 tests. It uses integer thousandths internally so 2.5 steps never drift.
+- `src/components/AppText.tsx`, `Screen.tsx`, `Card.tsx`, `Button.tsx`, `NumberStepper.tsx`, `Chip.tsx`, `InlineMessage.tsx`, `usePressScale.ts`, `haptics.ts`: the components.
+- `app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/*.tsx`: dark stack and tab bar; the rebuilt screens.
+- `app/dev/gallery.tsx`: the gallery. It redirects to the app in a production build.
+- `app.json`: `userInterfaceStyle` set to dark, and a dark background color.
+- Removed `src/components/PlaceholderScreen.tsx` (replaced by `Screen`) and the stage 1 draft `src/theme/directions.ts`.
+- `PROJECT.md`: design system rules, the numbering note, `app/dev/` in the folder plan, and how animation is done for now.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/3-design-system
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start
+```
+
+Press `w` to open http://localhost:8081 in a browser.
+
+- Click through all five tabs. Each shows a title and one line saying what's missing, on a dark background. The current tab has a bar above its label.
+- Go to http://localhost:8081/dev/gallery.
+- Steppers: click + and − on Weight; it moves by 2.5. Hold + on Reps; it speeds up. Click a number and type `8.5` into Reps, `999` into Weight, and `abc`: each shows "Error: Not changed …". Type `102,5` into Weight; it becomes 102.5. Clear the field; it shows "Empty". The "At maximum" + and "At minimum" − are dimmed and do nothing.
+- Buttons: press and hold to see the pressed state. Click `Load "Save set"`; the Save set button shows a spinner and does not change size.
+- Chips: select Back, then Chest. The disabled chip does nothing.
+- To check reduce motion on Windows, turn off Settings > Accessibility > Visual effects > Animation effects, reload, and hold a stepper button: it should no longer shrink.
+- Use your browser's device toolbar (F12, then Ctrl+Shift+M) at 360 and 430 px wide.
+
+In Expo Go, the same taps apply, and stepper taps should give a light haptic tick.
+
+**Checks done here:** tests (40 pass), type check, lint, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status`, which reports Expo Go compatible. I screenshotted the gallery and all five tabs in headless Chrome at exactly 360 and 430 px, and clicked through the stepper, typing, hold-to-repeat and loading-button checks above in that browser. The screenshots showed five weak details, now fixed:
+
+1. An empty stepper showed a heavy dash that looked like a minus sign. It now says "Empty".
+2. Stepper labels sat as close to the row above as to their own. The spacing now groups each label with its row.
+3. Disabled primary and secondary buttons looked identical. The secondary one now stays outlined.
+4. A pressable card was told apart from a plain one only by a faint border. It now has a chevron too.
+5. A long gallery label wrapped awkwardly at 360 px. It's shorter now.
+
+**Dependencies added:**
+
+- `expo-haptics` (installed with `npx expo install`): the light tick on stepper changes. React Native has no haptics API of its own. It is part of the Expo SDK, already listed in PROJECT.md's tech stack, and runs in Expo Go. On web we skip calling it.
+
+**Known issues:**
+
+- Not yet tested on a phone. All checks so far were in a browser: haptics, the phone keyboards for typing numbers, safe areas on notched phones, reduce motion on iOS and Android, and screen readers (TalkBack, VoiceOver) are all untested.
+- Large font sizes were only roughly checked: I scaled every font to 150% in the browser, which doesn't match how phones scale. Stepper rows still fit. Check with the phone's largest text setting.
+- The tabs still have no icons; only the labels show. We need our own icon set or a dependency decision.
+- Hold-to-repeat timing (400 ms before the first repeat, then speeding up to every 50 ms) is a guess, so tune it on a phone. Typed values off the step (such as 61.3 with a 2.5 step) are kept as typed; the next + or − snaps to the step.
+- The full 30-step plan isn't in the repo yet. PROJECT.md notes the numbering change, but its roadmap table still shows the old phases.
+- Stage 1's comparison (Machined vs Forged) isn't kept in the app; the commit history has it (`154bd18`).
+- No `needs source` items in this step.
+
 ## Step 1.1: Scaffold Expo app (2026-12-23, Ruhan)
 
 Ruhan asked for this as "Step 2". The work matches roadmap step 1.1, plus the placeholder tab layout taken from 1.2, so it is logged as 1.1 and the roadmap now says so.
