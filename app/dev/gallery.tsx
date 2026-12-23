@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,7 +7,12 @@ import { Button } from '../../src/components/Button';
 import { Card } from '../../src/components/Card';
 import { Chip } from '../../src/components/Chip';
 import { InlineMessage } from '../../src/components/InlineMessage';
-import { LogoMark, logoCandidates } from '../../src/components/logo/LogoCandidates';
+import { IconButton } from '../../src/components/IconButton';
+import { Icon, type IconName } from '../../src/components/icons/Icon';
+import { AnvylLogo } from '../../src/components/logo/AnvylLogo';
+import { SegmentedControl } from '../../src/components/SegmentedControl';
+import { TodayButton } from '../../src/components/TodayButton';
+import { WorkoutBar } from '../../src/components/WorkoutBar';
 import { NumberStepper } from '../../src/components/NumberStepper';
 import { Screen } from '../../src/components/Screen';
 import { useTheme, type Theme } from '../../src/theme';
@@ -32,6 +37,10 @@ function Gallery() {
       bottomInset
     >
       <LogoSection styles={styles} />
+      <TodayButtonSection styles={styles} />
+      <WorkoutBarSection styles={styles} />
+      <IconsSection styles={styles} />
+      <SegmentedSection styles={styles} />
 
       <Section title="Colors" styles={styles}>
         <Card>
@@ -162,39 +171,129 @@ function LogoSection({ styles }: { styles: Styles }) {
   const mid = t.space.xxl;
   return (
     <Section
-      title="Logo candidates"
-      note="Three draft marks, each one color. Shown at 200, 48 and 24 px, reversed on a pale tile, and in the muted tone. Pick one; the other two get deleted."
+      title="Logo"
+      note="Blocks: an anvil built from three separate blocks. One color only. Shown at 200, 48 and 24 px, reversed on a pale tile, and in the muted tone."
       styles={styles}
     >
-      {logoCandidates.map((c) => (
-        <Card key={c.id}>
-          <AppText variant="bodyStrong">
-            {c.letter}. {c.name}
-          </AppText>
-          <AppText variant="caption" tone="muted">
-            {c.idea}
-          </AppText>
-          <View style={styles.logoHero}>
-            <LogoMark
-              candidate={c}
-              size={logoHero}
-              color={t.colors.text}
-              accessibilityLabel={`Mark ${c.letter} at ${logoHero} pixels`}
-            />
+      <Card>
+        <View style={styles.logoHero}>
+          <AnvylLogo size={logoHero} color={t.colors.text} accessibilityLabel="Anvyl logo" />
+        </View>
+        <View style={styles.logoRow}>
+          <AnvylLogo size={mid} color={t.colors.text} />
+          <AnvylLogo size={logoSmall} color={t.colors.text} />
+          <View style={styles.logoTile}>
+            <AnvylLogo size={mid} color={t.colors.onPrimary} />
           </View>
-          <View style={styles.logoRow}>
-            <LogoMark candidate={c} size={mid} color={t.colors.text} />
-            <LogoMark candidate={c} size={logoSmall} color={t.colors.text} />
-            <View style={styles.logoTile}>
-              <LogoMark candidate={c} size={mid} color={t.colors.onPrimary} />
+          <AnvylLogo size={logoSmall} color={t.colors.textMuted} />
+        </View>
+        <AppText variant="label" tone="muted">
+          48 · 24 · reversed 48 · muted 24
+        </AppText>
+      </Card>
+    </Section>
+  );
+}
+
+function TodayButtonSection({ styles }: { styles: Styles }) {
+  return (
+    <Section
+      title="Today button"
+      note="The whole Today screen. Press and hold to feel the sink and spring (no motion with reduce motion on). Each opens the workout placeholder. Today shows Start until workouts exist."
+      styles={styles}
+    >
+      <Card>
+        <AppText variant="label" tone="muted">
+          Start
+        </AppText>
+        <TodayButton state="start" onPress={() => router.push('/workout')} />
+      </Card>
+      <Card>
+        <AppText variant="label" tone="muted">
+          Resume: a ring around the mark and a different label
+        </AppText>
+        <TodayButton state="resume" onPress={() => router.push('/workout')} />
+      </Card>
+    </Section>
+  );
+}
+
+function WorkoutBarSection({ styles }: { styles: Styles }) {
+  return (
+    <Section
+      title="Workout in progress bar"
+      note="Sits directly above the tab bar while a workout is open. Gallery only until step 6. The time is sample data."
+      styles={styles}
+    >
+      <WorkoutBar elapsedLabel="Sample · 24 min" onPress={() => router.push('/workout')} />
+    </Section>
+  );
+}
+
+const ICONS: IconName[] = [
+  'today',
+  'feed',
+  'progress',
+  'profile',
+  'messages',
+  'settings',
+  'back',
+  'close',
+  'chevronRight',
+];
+
+function IconsSection({ styles }: { styles: Styles }) {
+  const t = useTheme();
+  const [taps, setTaps] = useState(0);
+  return (
+    <Section
+      title="Icons"
+      note="Our own set, one style: 24 px grid, 2 px round strokes, no fill. The first four are the tabs. Icon buttons are 44 px and always have a screen-reader label."
+      styles={styles}
+    >
+      <Card>
+        <View style={styles.iconGrid}>
+          {ICONS.map((name) => (
+            <View key={name} style={styles.iconCell}>
+              <Icon name={name} color={t.colors.text} />
+              <AppText variant="label" tone="muted">
+                {name}
+              </AppText>
             </View>
-            <LogoMark candidate={c} size={logoSmall} color={t.colors.textMuted} />
-          </View>
-          <AppText variant="label" tone="muted">
-            48 · 24 · reversed 48 · muted 24
-          </AppText>
-        </Card>
-      ))}
+          ))}
+        </View>
+      </Card>
+      <View style={styles.logoRow}>
+        <IconButton
+          icon="messages"
+          accessibilityLabel="Sample icon button"
+          onPress={() => setTaps((n) => n + 1)}
+        />
+        <AppText variant="label" tone="muted">
+          Icon button. Sample taps: {taps}
+        </AppText>
+      </View>
+    </Section>
+  );
+}
+
+function SegmentedSection({ styles }: { styles: Styles }) {
+  const [value, setValue] = useState<'heat' | 'change'>('heat');
+  return (
+    <Section
+      title="SegmentedControl"
+      note="Switches views of one screen. The selected segment is filled and bold."
+      styles={styles}
+    >
+      <SegmentedControl
+        segments={[
+          { value: 'heat', label: 'Heat' },
+          { value: 'change', label: 'Change' },
+        ]}
+        value={value}
+        onChange={setValue}
+        accessibilityLabel="Sample segmented control"
+      />
     </Section>
   );
 }
@@ -386,5 +485,7 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.md,
       padding: t.space.sm,
     },
+    iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md },
+    iconCell: { alignItems: 'center', gap: t.space.xs, minWidth: t.space.xxl + t.space.lg },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
   });
