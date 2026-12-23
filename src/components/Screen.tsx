@@ -16,13 +16,24 @@ export type ScreenProps = {
    * Screens outside it (like the dev gallery) pass true.
    */
   bottomInset?: boolean;
+  /** Above the title, on the left: a back or close button. */
+  leading?: ReactNode;
+  /** On the title's row, at the right: icon buttons such as Settings or Messages. */
+  trailing?: ReactNode;
 };
 
 /**
  * Every screen's frame: safe areas, scrolling, the standard header, and a readable
  * maximum width on web and tablets.
  */
-export function Screen({ title, eyebrow, children, bottomInset = false }: ScreenProps) {
+export function Screen({
+  title,
+  eyebrow,
+  children,
+  bottomInset = false,
+  leading,
+  trailing,
+}: ScreenProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const edges: Edge[] = bottomInset ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right'];
@@ -34,14 +45,18 @@ export function Screen({ title, eyebrow, children, bottomInset = false }: Screen
         keyboardDismissMode="on-drag"
       >
         <View style={styles.header}>
+          {leading ? <View style={styles.leading}>{leading}</View> : null}
           {eyebrow ? (
             <AppText variant="label" tone="muted">
               {eyebrow}
             </AppText>
           ) : null}
-          <AppText variant="title" accessibilityRole="header">
-            {title}
-          </AppText>
+          <View style={styles.titleRow}>
+            <AppText variant="title" accessibilityRole="header" style={styles.title}>
+              {title}
+            </AppText>
+            {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+          </View>
         </View>
         {children}
       </ScrollView>
@@ -62,4 +77,9 @@ const makeStyles = (t: Theme) =>
       gap: t.space.lg,
     },
     header: { gap: t.space.xs },
+    // Pull the 44 px button left so its icon lines up with the content edge.
+    leading: { marginLeft: -t.space.sm, alignSelf: 'flex-start' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+    title: { flex: 1 },
+    trailing: { flexDirection: 'row', marginRight: -t.space.sm },
   });

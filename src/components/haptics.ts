@@ -9,3 +9,9 @@ export function stepHaptic(): void {
   if (Platform.OS === 'web') return;
   Haptics.selectionAsync().catch(() => {});
 }
+
+/** A firmer thump for big actions, such as pressing the Today logo. Does nothing on web. */
+export function heavyHaptic(): void {
+  if (Platform.OS === 'web') return;
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+}

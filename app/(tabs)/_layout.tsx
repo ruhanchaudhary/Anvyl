@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '../../src/components/icons/Icon';
 import { TABS } from '../../src/navigation/tabs';
 import { useTheme, type Theme } from '../../src/theme';
 
@@ -14,10 +15,9 @@ export default function TabLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: t.colors.bg },
         tabBarStyle: styles.bar,
+        tabBarItemStyle: styles.item,
         tabBarActiveTintColor: t.colors.text,
         tabBarInactiveTintColor: t.colors.textMuted,
-        // No icons yet; the label carries the tab. Hide the empty icon slot.
-        tabBarIconStyle: styles.noIcon,
       }}
     >
       {TABS.map((tab) => (
@@ -26,17 +26,21 @@ export default function TabLayout() {
           name={tab.name}
           options={{
             title: tab.title,
+            tabBarAccessibilityLabel: tab.title,
             // The current tab gets a bar and bold text, not just a lighter color.
-            tabBarLabel: ({ focused, color }) => (
-              <View style={styles.label}>
+            tabBarIcon: ({ focused, color }) => (
+              <View style={styles.iconWrap}>
                 <View style={[styles.indicator, focused && styles.indicatorOn]} />
-                <Text
-                  style={[t.type.tab, { color }, focused && styles.focusedText]}
-                  numberOfLines={1}
-                >
-                  {tab.title}
-                </Text>
+                <Icon name={tab.icon} color={color} />
               </View>
+            ),
+            tabBarLabel: ({ focused, color }) => (
+              <Text
+                style={[t.type.tab, { color }, focused && styles.focusedText]}
+                numberOfLines={1}
+              >
+                {tab.title}
+              </Text>
             ),
           }}
         />
@@ -51,9 +55,10 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.colors.bg,
       borderTopColor: t.colors.border,
       borderTopWidth: t.layout.hairline,
+      minHeight: t.layout.buttonHeight + t.space.md,
     },
-    noIcon: { display: 'none' },
-    label: { alignItems: 'center', gap: t.space.xs },
+    item: { paddingTop: 0, paddingBottom: t.space.xs },
+    iconWrap: { alignItems: 'center', gap: t.space.xs },
     indicator: {
       width: t.space.lg,
       height: t.layout.indicator,

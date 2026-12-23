@@ -2,6 +2,189 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 4: Local storage with expo-sqlite (2026-12-23, Ruhan)
+
+Numbered from the 30-step plan; it is the schema half of roadmap 1.3 (step 5 adds the starter exercises). The tables were shown first and approved with changes: 18 muscles, `weight_unit` default lb, `workouts.routine_id` kept and optional, optional load increment, and the drop-set question left open as A7 in PROJECT.md. No new user-facing features: the tabs look and work exactly as before.
+
+**Built:**
+
+- **Tables** (migration 1): muscles, exercises, exercise_muscles, routines, routine_exercises, workouts, workout_exercises, sets, settings, plus schema_migrations. The full list and rules are in PROJECT.md under "Data model". Every table except muscles, settings and schema_migrations has a UUID `id` and `created_at`, `updated_at` and `deleted_at`.
+- **Enforced by the database:**
+  - Valid values: `STRICT` tables plus `CHECK`s on every enum, range, UUID, UTC time and real local date.
+  - Weight and unit together, or neither.
+  - Load increment and its unit together, or neither.
+  - A done set must have reps.
+  - RIR 0 to 5 or blank.
+  - Foreign keys, turned on every time the database opens.
+  - At most one unfinished workout, and unique positions, both ignoring soft-deleted rows.
+  - Indexes for every query below.
+- **Migrations:** numbered, each run once in its own transaction with its log row. A failure rolls back, stops later migrations and shows "Database update N (name) failed and was rolled back. Your saved data was not changed." A database from a newer app version is refused, untouched. Nothing is ever wiped.
+- **Typed repository** (`src/db/`; screens never write SQL; multi-step writes are transactions):
+  - Logging: `createWorkout`, `getUnfinishedWorkout`, `finishWorkout`, `updateWorkout`, `deleteWorkout`, `addWorkoutExercise`, `removeWorkoutExercise`, `reorderWorkoutExercises`, `addSet`, `updateSet`, `deleteSet`, `reorderSets`, `getSets`.
+  - Routines: `createRoutine`, `getRoutine`, `listRoutines`, `updateRoutine`, `deleteRoutine`, `addRoutineExercise`, `updateRoutineExercise`, `removeRoutineExercise`, `reorderRoutineExercises`, and `startWorkoutFromRoutine`, which copies targets so later routine edits never change history.
+  - Exercises and settings: `createExercise`, `getExercise`, `listExercises`, `setExerciseArchived`, `deleteExercise` (refused while a workout or routine uses it; archive instead), `getSettings`, `updateSettings`.
+  - Live workout: `getLiveWorkout`, one query returning the start time and each set's type, RIR and completed time.
+  - Profile: `listFinishedWorkouts` (paged, newest first, safe when two workouts start at the same moment), `getWorkoutDetail`, `getSetsForExercise`.
+  - Progress: `getSetsBetween(from, to)`, one query returning every live set in that local-date range with its exercise and muscle roles. It's raw data; the math comes later in `src/science/`.
+- **One write at a time:** every database call goes through a queue, and a transaction holds it until it finishes. On web, expo-sqlite has no exclusive transaction, and other queries can run in the middle of `withTransactionAsync` (Expo SDK 58 docs), so without the queue a stray query could be committed or rolled back with someone else's transaction.
+- **Reordering** runs in one transaction: every row first moves past the highest position in use, then to its place, so the unique position rule never clashes partway through.
+- **Web:** `metro.config.js` serves SQLite's `.wasm` file and sends the two cross-origin isolation headers, following the Expo SDK 58 expo-sqlite docs (https://docs.expo.dev/versions/latest/sdk/sqlite/#web-setup). Data survives a reload and a browser restart. If storage can't work (no isolation, Safari, some private windows), the database screen shows an error with the reason, and every other screen keeps working, because only screens that call `useDatabase()` wait for storage.
+- **Dev database screen** at `/dev/database` (development only, linked from the gallery): create a sample workout, see it, and delete only that sample. The sample is finished (so it never blocks a real workout) and has its own exercise "Sample bench press (development)". It has warm-up, working and drop sets, in lb and kg, with RIR blank, 2, 0 and 5+. Deleting it soft-deletes the sample workout and its exercise, unless a real workout or routine uses that exercise.
+
+**Files changed:**
+
+- `src/db/migrations/0001_initial.ts`, `migrations/index.ts`: the schema. Never edit after merge.
+- `src/db/migrate.ts`: the migration runner and `getAppliedMigrations`.
+- `src/db/driver.ts`: the small SQL interface and the serial queue with transactions.
+- `src/db/database.ts`, `useDatabase.ts`: open expo-sqlite (WAL on phones, foreign keys on, migrations, lower-case UUIDs from expo-crypto), web support check, and the hook screens use.
+- `src/db/types.ts`, `rows.ts`, `parse.ts`, `context.ts`, `errors.ts`, `positions.ts`: types, row mapping, the injectable clock and IDs, errors and ordering.
+- `src/db/exercises.ts`, `workouts.ts`, `sets.ts`, `routines.ts`, `settings.ts`, `history.ts`, `live.ts`, `progress.ts`, `sample.ts`, `index.ts`: the repository.
+- `src/db/testing/`: a Node SQLite driver, test database and fixtures (tests only).
+- `src/db/*.test.ts`: 121 tests (see below).
+- `app/dev/database.tsx`, `app/_layout.tsx`, `app/dev/gallery.tsx`: the dev screen, its route and a link to it.
+- `metro.config.js`: web setup for expo-sqlite. `app.json`: the expo-sqlite config plugin, added by `npx expo install`.
+- `PROJECT.md`: the final data model, the social model plan, server table draft, A7 (drop sets, step 10) and the step 4 note.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/4-local-storage
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start --clear
+```
+
+Use `--clear` once so Metro picks up the new `metro.config.js`. Press `w`, and use Chrome, Edge or Firefox (not Safari).
+
+- Go to http://localhost:8081/dev/database (or the gallery's "Open database screen"). It says "Saved on this device in anvyl.db", "Updates applied: 1 (initial tables)" and "No sample workout."
+- Click **Create sample workout**. A card shows "Sample workout", today's date, a 45 min span, the sample bench press with "Target 3 sets × 6–10 reps @ RIR 2", and four sets ending "RIR blank", "RIR 2", "RIR 0" and "RIR 5+".
+- Reload the page: the sample is still there. Close the browser tab, open it again: still there.
+- Click Today, Feed, Progress and Profile: all as before.
+- Back on /dev/database, click **Delete sample**: "Deleted 1 workout and 1 exercise. Nothing else was changed." Reload: "No sample workout."
+
+In Expo Go there's no address bar: on the phone, open `exp://<IP>:8081/--/dev/database`, using the IP that `npx expo start` prints. The same taps apply. To check the sample survives, fully close Expo Go and open the link again.
+
+**Checks done here:** tests (165 pass: 121 new, running the real migrations and SQL on Node's built-in SQLite), type check, lint, Prettier, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status` (Expo Go compatible). With `npx expo start --web` and a script driving headless Chrome at 390 px:
+
+- 16 checks passed on the database screen: isolated page, migration listed, create, all four sets and targets shown, kept after a reload, kept after closing and reopening the browser, the tabs still working, delete, still deleted after a reload, and no console errors or warnings.
+- With the two headers stripped by a proxy, the screen showed the clear storage error, and Today, Feed, Progress and Profile all still worked, with no console errors.
+
+I looked at the screenshots. The script isn't in the repo.
+
+The tests cover:
+
+- a new database
+- running migrations twice
+- a failed migration (rolled back, earlier data kept, recovers when fixed)
+- a newer database
+- one unfinished workout
+- blank RIR, RIR 0 and 5, and rejected RIR 6, −1, 2.5 and text
+- invalid values in every table
+- kg and lb stored exactly (including 22.7)
+- soft deletes, including a deleted workout disappearing from history, progress, per-exercise and live queries
+- archived exercises still showing in old workouts
+- set and exercise order, adding after a delete, and reordering (a check: removing the two-phase step makes 5 tests fail)
+- routine edits and deletes not changing workouts
+- paging with equal start times
+- date ranges that cross a Monday-to-Sunday week and a new year, and a late-night workout whose UTC date is the next day
+
+**Dependencies added:**
+
+- `expo-sqlite` (`npx expo install`, ~58.0): the local database, already chosen in PROJECT.md. React Native has no database of its own. Part of the Expo SDK, runs in Expo Go and on web (with the Metro setup above).
+- `expo-crypto` (`npx expo install`, ~58.0): `randomUUID()` for IDs made on the device. React Native has no secure random UUID, and `Math.random` isn't safe for IDs that must never clash during sync. Part of the Expo SDK, runs in Expo Go and on web.
+- No test dependency: Jest uses Node's built-in `node:sqlite` (Node 22.5 or newer; we have 24). A small type file (`src/db/testing/node-sqlite.d.ts`) declares just the parts used, because the project's tsconfig loads only Jest's types.
+
+**Known issues:**
+
+- Not yet tested on a phone. Everything above was checked in Chrome on Windows. Untested: expo-sqlite in Expo Go on Android and iOS, data surviving an app restart on a phone, WAL mode, upper-case UUIDs from iOS being lowered, and the dev screen's layout on real devices.
+- Tested in Chrome only. Firefox and Edge should work; Safari is expected to show the storage error, because it doesn't support `Cross-Origin-Embedder-Policy: credentialless`.
+- A web deployment must send the same two headers (the Expo docs say so; `expo-router`'s `headers` option covers Expo Hosting). Not needed until we deploy web.
+- Node prints "SQLite is an experimental feature" once per test file. It's harmless; `node:sqlite` is still marked experimental in Node 24.
+- Positions can have gaps after deletes (0, 2, 3). Order is still correct, and the next reorder renumbers 0, 1, 2.
+- `getSetsBetween` returns sets not done yet and the workout in progress too (raw data); the science functions must filter on `completedAt` and `setType`. `getSetsForExercise` returns done sets only.
+- The sample is found by its notes text and exercise name. That's fine for a dev tool, but a real user could in theory type the same notes.
+- The database doesn't check that a done set on an external-load exercise has a weight; that crosses tables. The logging screen (step 6) should require it.
+- Drop sets and the training math: open as A7, settled in step 10.
+- No `needs source` items in this step.
+
+## Step 3.5: Final navigation and screen structure (2026-12-23, Ruhan)
+
+Numbered from the 30-step plan. Built in two stages: three draft logo marks in the gallery, then, after Ruhan picked **C. Blocks**, the navigation built around it. No logging, database, accounts, messaging or charts.
+
+**Built:**
+
+- **Logo:** the Anvyl mark "Blocks", an anvil built from three separate blocks (face with horn, waist, base). One filled SVG path, one color, readable from 24 px to 200 px. The other two candidates (A. Profile and B. Monogram) were deleted; they're in commit `ffc7a72`.
+- **Four tabs: Today, Feed, Progress, Profile.** Each has its own icon from a new icon set (one style: 24-unit grid, 2-unit round strokes) and a text label. The current tab has a bar above its icon and bold text.
+- **Today:** only the large logo, which is the button, with a small "Start workout" label. Pressing it sinks it to 92% in 90 ms and springs it back, with a firm haptic on phones. The workout opens on release and never waits for the animation. With reduce motion on, only the color changes. It opens **Workout**, a full-screen placeholder above the tabs with a close button. A "Resume workout" state (a ring around the mark and a different label) is in the gallery; Today always shows Start until workouts exist.
+- **Feed:** an empty state for friends' sessions. A messages button at the top right opens **Messages**, with Direct and Groups sections, each empty. No message box.
+- **Progress:** in order: **Body map**, the hero (62% of the window height, at least 360 px), with a working Heat / Change switch, dashed space reserved for the map and a reserved week scrubber row. No body is drawn; step 13 builds it. Then **Lifts** (moved, held or stalled) and **Weekly score** (the former Strict tab), each with one honest empty line.
+- **Profile:** photo placeholder, "No name yet" and "No streak yet" at the top, then a Sessions / Lifts switch. Sessions holds the old History empty state. Lifts has its own empty state and opens the **Exercise library** (the old Library tab). **Settings** (the old Settings tab) is a gear at the top right. The chosen view is kept in the URL (`/profile?view=lifts`), so refresh and the library's back button return to it.
+- **Workout in progress bar:** built (`WorkoutBar`), shown only in the gallery until step 6.
+- **Back and refresh:** every back or close button goes back one screen, or after a browser refresh or direct link, to the screen it opens from (listed in `src/navigation/routes.ts`).
+- The old History, Library and Settings tabs are removed; `/history` now shows the not-found screen.
+- No fake friends, messages, stats or scores. Sample values appear only in the gallery and are labelled.
+
+**Files changed:**
+
+- `src/components/logo/AnvylLogo.tsx`: the mark.
+- `src/components/icons/Icon.tsx`: our icon set (today, feed, progress, profile, messages, settings, back, close, chevron).
+- `src/components/IconButton.tsx`, `BackButton.tsx`: 44 px icon-only buttons with required screen-reader labels; back with a fallback.
+- `src/components/SegmentedControl.tsx`: Heat / Change and Sessions / Lifts. Selected is filled and bold, not color alone.
+- `src/components/TodayButton.tsx`, `WorkoutBar.tsx`: Today's logo button (Start and Resume) and the in-progress bar.
+- `src/components/Screen.tsx`: optional `leading` (back or close) and `trailing` (top-right icon buttons) slots.
+- `src/components/haptics.ts`: `heavyHaptic`, a medium impact for the logo press.
+- `src/theme/tokens.ts`: logo, icon, avatar and hero sizes; the heavy-press scale and spring.
+- `app/_layout.tsx`: the root stack with Workout (full screen), Messages, Settings, Library and the gallery above the tabs. Screen transitions are off with reduce motion.
+- `app/(tabs)/_layout.tsx`, `index.tsx`, `feed.tsx`, `progress.tsx`, `profile.tsx`: the tabs. Removed `history.tsx`, `library.tsx`, `settings.tsx` from the tabs.
+- `app/workout.tsx`, `messages.tsx`, `settings.tsx`, `library.tsx`: screens above the tabs.
+- `src/navigation/tabs.ts`, `routes.ts`, `tabs.test.ts`: tab and stack route lists, with tests for order, unique names and back fallbacks.
+- `app/dev/gallery.tsx`: logo, both Today button states, the workout bar, every icon, the icon button and the segmented control.
+- `PROJECT.md`: a Navigation section; Strict renamed Weekly score and moved into Progress; Messages added as a planned feature after the feed (roadmap 4.6); the logo and icon rules; a note that this replaces the tabs in steps 2, 21 and 25.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/3.5-navigation
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start --clear
+```
+
+Use `--clear` once: a dev server that was already running before you switched branches can keep serving the old five tabs. Press `w` and open your browser's device toolbar (F12, then Ctrl+Shift+M) at 360 and then 430 px wide.
+
+- Today: only the logo and "Start workout". Press and hold: it sinks; let go: it springs back and Workout opens over the whole screen, with no tab bar. Click × to close. Open it again and use the browser's back button. Go to http://localhost:8081/workout directly, refresh, and click ×: you land on Today.
+- Feed: click the speech-bubble icon at the top right. Messages shows Direct and Groups, both empty. Click ‹ to go back. Refresh on /messages, then click ‹: you land on Feed.
+- Progress: the Body map card fills most of the screen. Switch Heat / Change; the empty line changes. Scroll to Lifts and Weekly score.
+- Profile: click Lifts (the URL gets `?view=lifts`), then Exercise library, then ‹: you're back on Lifts. Refresh: still Lifts. Click the gear for Settings, then ‹.
+- Go to http://localhost:8081/history: it shows the not-found screen.
+- Gallery (http://localhost:8081/dev/gallery): the logo at all sizes, Start and Resume buttons, the workout bar, the icons and the segmented control.
+- Reduce motion: turn off Settings > Accessibility > Visual effects > Animation effects in Windows, reload, and hold the logo: it changes tone but doesn't shrink.
+
+In Expo Go the same taps apply. Pressing the logo should also give a firm haptic thump, and Workout should slide up from the bottom.
+
+**Checks done here:** tests (44 pass), type check, lint, Prettier, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status`, which reports Expo Go compatible. In headless Chrome at exactly 360 and 430 px I ran a script that clicks through every route, close and back button, the browser back button, and a refresh on every route (78 checks, all passing, with no console errors or warnings), and I took screenshots of each screen. I also measured the logo while held: 200 px to 184 px with motion on, staying 200 px with reduce motion emulated. The script isn't in the repo; it lives outside it and needs Chrome. In the logo stage, the screenshots showed one problem, now fixed: on web, react-native-svg passed accessibility props to the page and React warned. Labels now go on a wrapping View.
+
+**Dependencies added:**
+
+- `react-native-svg` (installed with `npx expo install`, 15.16.0): draws the logo and icons. React Native has no way to draw vector shapes, and an icon font or images wouldn't let one mark scale from 24 to 200 px in any color. PROJECT.md already lists it for the body map. It is part of the Expo SDK, runs in Expo Go, and works on web.
+
+**Known issues:**
+
+- Not yet tested on a phone. All checks were in a browser: the logo haptic, Workout's full-screen slide-up, safe areas on notched phones, the Android back button, reduce motion on iOS and Android, and screen readers (TalkBack, VoiceOver) reading the tabs, icon buttons and segmented controls are all untested.
+- The press feel (92% scale, spring speed 24 and bounciness 6, medium haptic) is a first guess; tune it on a phone.
+- On iOS, the full-screen Workout can't be swiped down to close (gestures are off so a swipe can't end a workout by accident); the × is the only way. Check this is right once workouts are real.
+- Profile shows "No name yet" and "No streak yet" because there are no accounts or streak math yet (streaks are step 2.4, assumption A2).
+- The app icon, splash and favicon are still the Expo template's. They should use the new mark; that's not part of this step.
+- The 30-step plan still isn't in the repo, so the step numbers 2, 6, 13, 21 and 25 mentioned here can't be checked against it.
+- Earlier commits in this step don't all type-check on their own (the gallery still imported the deleted candidates until its own commit). The branch head is clean.
+- No `needs source` items in this step.
+
 ## Step 3: Design system (2026-12-23, Ruhan)
 
 Numbered from the developers' new 30-step plan, which replaces the PROJECT.md roadmap numbers (noted there). It covers roadmap step 1.2's theme and base components, but not tab icons. Built in two stages: a dev gallery comparing two directions ("Machined" and "Forged"), then the chosen one, **Forged**.

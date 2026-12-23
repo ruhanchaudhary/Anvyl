@@ -2,17 +2,34 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { darkTheme } from '../src/theme';
+import { useReducedMotion } from '../src/theme/useReducedMotion';
 
 export default function RootLayout() {
+  const reduceMotion = useReducedMotion();
   return (
     <>
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: darkTheme.colors.bg },
+          animation: reduceMotion ? 'none' : 'default',
         }}
       >
         <Stack.Screen name="(tabs)" />
+        {/* Full screen above the tabs; it covers the tab bar. */}
+        <Stack.Screen
+          name="workout"
+          options={{
+            presentation: 'fullScreenModal',
+            animation: reduceMotion ? 'none' : 'slide_from_bottom',
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen name="messages" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="library" />
+        <Stack.Screen name="dev/gallery" />
+        <Stack.Screen name="dev/database" />
       </Stack>
       <StatusBar style="light" />
     </>
