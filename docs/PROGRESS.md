@@ -2,6 +2,81 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 3.5: Final navigation and screen structure (2026-12-23, Ruhan)
+
+Numbered from the 30-step plan. Built in two stages: three draft logo marks in the gallery, then, after Ruhan picked **C. Blocks**, the navigation built around it. No logging, database, accounts, messaging or charts.
+
+**Built:**
+
+- **Logo:** the Anvyl mark "Blocks", an anvil built from three separate blocks (face with horn, waist, base). One filled SVG path, one color, readable from 24 px to 200 px. The other two candidates (A. Profile and B. Monogram) were deleted; they're in commit `ffc7a72`.
+- **Four tabs: Today, Feed, Progress, Profile.** Each has its own icon from a new icon set (one style: 24-unit grid, 2-unit round strokes) and a text label. The current tab has a bar above its icon and bold text.
+- **Today:** only the large logo, which is the button, with a small "Start workout" label. Pressing it sinks it to 92% in 90 ms and springs it back, with a firm haptic on phones. The workout opens on release and never waits for the animation. With reduce motion on, only the color changes. It opens **Workout**, a full-screen placeholder above the tabs with a close button. A "Resume workout" state (a ring around the mark and a different label) is in the gallery; Today always shows Start until workouts exist.
+- **Feed:** an empty state for friends' sessions. A messages button at the top right opens **Messages**, with Direct and Groups sections, each empty. No message box.
+- **Progress:** in order: **Body map**, the hero (62% of the window height, at least 360 px), with a working Heat / Change switch, dashed space reserved for the map and a reserved week scrubber row. No body is drawn; step 13 builds it. Then **Lifts** (moved, held or stalled) and **Weekly score** (the former Strict tab), each with one honest empty line.
+- **Profile:** photo placeholder, "No name yet" and "No streak yet" at the top, then a Sessions / Lifts switch. Sessions holds the old History empty state. Lifts has its own empty state and opens the **Exercise library** (the old Library tab). **Settings** (the old Settings tab) is a gear at the top right. The chosen view is kept in the URL (`/profile?view=lifts`), so refresh and the library's back button return to it.
+- **Workout in progress bar:** built (`WorkoutBar`), shown only in the gallery until step 6.
+- **Back and refresh:** every back or close button goes back one screen, or after a browser refresh or direct link, to the screen it opens from (listed in `src/navigation/routes.ts`).
+- The old History, Library and Settings tabs are removed; `/history` now shows the not-found screen.
+- No fake friends, messages, stats or scores. Sample values appear only in the gallery and are labelled.
+
+**Files changed:**
+
+- `src/components/logo/AnvylLogo.tsx`: the mark.
+- `src/components/icons/Icon.tsx`: our icon set (today, feed, progress, profile, messages, settings, back, close, chevron).
+- `src/components/IconButton.tsx`, `BackButton.tsx`: 44 px icon-only buttons with required screen-reader labels; back with a fallback.
+- `src/components/SegmentedControl.tsx`: Heat / Change and Sessions / Lifts. Selected is filled and bold, not color alone.
+- `src/components/TodayButton.tsx`, `WorkoutBar.tsx`: Today's logo button (Start and Resume) and the in-progress bar.
+- `src/components/Screen.tsx`: optional `leading` (back or close) and `trailing` (top-right icon buttons) slots.
+- `src/components/haptics.ts`: `heavyHaptic`, a medium impact for the logo press.
+- `src/theme/tokens.ts`: logo, icon, avatar and hero sizes; the heavy-press scale and spring.
+- `app/_layout.tsx`: the root stack with Workout (full screen), Messages, Settings, Library and the gallery above the tabs. Screen transitions are off with reduce motion.
+- `app/(tabs)/_layout.tsx`, `index.tsx`, `feed.tsx`, `progress.tsx`, `profile.tsx`: the tabs. Removed `history.tsx`, `library.tsx`, `settings.tsx` from the tabs.
+- `app/workout.tsx`, `messages.tsx`, `settings.tsx`, `library.tsx`: screens above the tabs.
+- `src/navigation/tabs.ts`, `routes.ts`, `tabs.test.ts`: tab and stack route lists, with tests for order, unique names and back fallbacks.
+- `app/dev/gallery.tsx`: logo, both Today button states, the workout bar, every icon, the icon button and the segmented control.
+- `PROJECT.md`: a Navigation section; Strict renamed Weekly score and moved into Progress; Messages added as a planned feature after the feed (roadmap 4.6); the logo and icon rules; a note that this replaces the tabs in steps 2, 21 and 25.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/3.5-navigation
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start --clear
+```
+
+Use `--clear` once: a dev server that was already running before you switched branches can keep serving the old five tabs. Press `w` and open your browser's device toolbar (F12, then Ctrl+Shift+M) at 360 and then 430 px wide.
+
+- Today: only the logo and "Start workout". Press and hold: it sinks; let go: it springs back and Workout opens over the whole screen, with no tab bar. Click × to close. Open it again and use the browser's back button. Go to http://localhost:8081/workout directly, refresh, and click ×: you land on Today.
+- Feed: click the speech-bubble icon at the top right. Messages shows Direct and Groups, both empty. Click ‹ to go back. Refresh on /messages, then click ‹: you land on Feed.
+- Progress: the Body map card fills most of the screen. Switch Heat / Change; the empty line changes. Scroll to Lifts and Weekly score.
+- Profile: click Lifts (the URL gets `?view=lifts`), then Exercise library, then ‹: you're back on Lifts. Refresh: still Lifts. Click the gear for Settings, then ‹.
+- Go to http://localhost:8081/history: it shows the not-found screen.
+- Gallery (http://localhost:8081/dev/gallery): the logo at all sizes, Start and Resume buttons, the workout bar, the icons and the segmented control.
+- Reduce motion: turn off Settings > Accessibility > Visual effects > Animation effects in Windows, reload, and hold the logo: it changes tone but doesn't shrink.
+
+In Expo Go the same taps apply. Pressing the logo should also give a firm haptic thump, and Workout should slide up from the bottom.
+
+**Checks done here:** tests (44 pass), type check, lint, Prettier, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status`, which reports Expo Go compatible. In headless Chrome at exactly 360 and 430 px I ran a script that clicks through every route, close and back button, the browser back button, and a refresh on every route (78 checks, all passing, with no console errors or warnings), and I took screenshots of each screen. I also measured the logo while held: 200 px to 184 px with motion on, staying 200 px with reduce motion emulated. The script isn't in the repo; it lives outside it and needs Chrome. In the logo stage, the screenshots showed one problem, now fixed: on web, react-native-svg passed accessibility props to the page and React warned. Labels now go on a wrapping View.
+
+**Dependencies added:**
+
+- `react-native-svg` (installed with `npx expo install`, 15.16.0): draws the logo and icons. React Native has no way to draw vector shapes, and an icon font or images wouldn't let one mark scale from 24 to 200 px in any color. PROJECT.md already lists it for the body map. It is part of the Expo SDK, runs in Expo Go, and works on web.
+
+**Known issues:**
+
+- Not yet tested on a phone. All checks were in a browser: the logo haptic, Workout's full-screen slide-up, safe areas on notched phones, the Android back button, reduce motion on iOS and Android, and screen readers (TalkBack, VoiceOver) reading the tabs, icon buttons and segmented controls are all untested.
+- The press feel (92% scale, spring speed 24 and bounciness 6, medium haptic) is a first guess; tune it on a phone.
+- On iOS, the full-screen Workout can't be swiped down to close (gestures are off so a swipe can't end a workout by accident); the × is the only way. Check this is right once workouts are real.
+- Profile shows "No name yet" and "No streak yet" because there are no accounts or streak math yet (streaks are step 2.4, assumption A2).
+- The app icon, splash and favicon are still the Expo template's. They should use the new mark; that's not part of this step.
+- The 30-step plan still isn't in the repo, so the step numbers 2, 6, 13, 21 and 25 mentioned here can't be checked against it.
+- Earlier commits in this step don't all type-check on their own (the gallery still imported the deleted candidates until its own commit). The branch head is clean.
+- No `needs source` items in this step.
+
 ## Step 3: Design system (2026-12-23, Ruhan)
 
 Numbered from the developers' new 30-step plan, which replaces the PROJECT.md roadmap numbers (noted there). It covers roadmap step 1.2's theme and base components, but not tab icons. Built in two stages: a dev gallery comparing two directions ("Machined" and "Forged"), then the chosen one, **Forged**.

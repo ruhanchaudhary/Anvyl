@@ -59,14 +59,34 @@ It says "likely", never "certainly". If there is too little data, it says so and
 ### (f) Muscle body map
 A glowing body map driven by weekly effective sets per muscle, as defined under "Training math definitions".
 
-### (g) Strict tab
-Scores the week against science-based lifting principles. Each principle shows its own result, so the total is never a mystery number. Draft principles: effort, weekly sets per muscle, frequency, rep ranges, progression and consistency.
+### (g) Weekly score (formerly the Strict tab)
+Scores the week against science-based lifting principles. Each principle shows its own result, so the total is never a mystery number. Draft principles: effort, weekly sets per muscle, frequency, rep ranges, progression and consistency. Since step 3.5 it is a section of the Progress tab, not a tab of its own.
 
 ### (h) Daily nutrition
 Four numbers a day, typed from the user's own diet app: calories, protein, carbs and fat. Optional. No food search, barcode scanning or meal logging.
 
 ### (i) Evidence cards
 Short explanations of the science. We write and source the content ourselves. A card without a source checked by one of us does not ship.
+
+### (j) Messages (planned, built after the feed)
+Direct messages between friends and group chats, opened from the messages button at the top right of Feed. It needs accounts and friends, so it comes after the friend feed. Step 3.5 adds only the screen, with empty Direct and Groups sections and no message box.
+
+## Navigation
+
+Set in step 3.5. Four tabs, each with our own icon and a text label:
+
+| Tab | What it holds |
+| --- | --- |
+| Today | Only the large Anvyl logo, which is the button, with a small "Start workout" label (or "Resume workout" when one is open). No cards or stats. It opens the workout full screen. |
+| Feed | Friends' sessions. A messages button at the top right opens Messages (Direct and Groups). |
+| Progress | In order: the body map (the hero, most of the first screen, with a Heat / Change switch and a week scrubber), Lifts (what moved, held or stalled), and the Weekly score. |
+| Profile | Name, photo and streak, then two views: Sessions (past workouts) and Lifts (best and recent numbers per exercise). Settings is a gear at the top right. The exercise library opens from Lifts. |
+
+Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library. Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
+
+- While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until workouts exist.
+- Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
+- Profile keeps its current view in the URL (`/profile?view=lifts`).
 
 ## Training math definitions
 
@@ -110,7 +130,9 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 **Tokens only.** Screens and components take every color, size, spacing, radius and duration from `useTheme()`. No hard-coded style values in screens. Dark is the only scheme for now; add light as another `ColorScheme` object and choose it in `useTheme()`.
 
-**Components.** Build screens from `Screen` (safe areas, scrolling, header, 640 px max width on web), `Card` (default or pressable), `Button` (primary or secondary; pressed, disabled and loading never change its size), `NumberStepper` (weight and reps), `Chip` (default, selected, disabled), `InlineMessage` and `AppText`. Use `AppText` instead of a bare `Text`.
+**Components.** Build screens from `Screen` (safe areas, scrolling, header with optional back button and top-right icon buttons, 640 px max width on web), `Card` (default or pressable), `Button` (primary or secondary; pressed, disabled and loading never change its size), `NumberStepper` (weight and reps), `Chip` (default, selected, disabled), `SegmentedControl` (switching views of one screen), `IconButton` and `BackButton`, `InlineMessage` and `AppText`. Use `AppText` instead of a bare `Text`. `TodayButton` and `WorkoutBar` are single-purpose (see Navigation).
+
+**Logo and icons.** The Anvyl mark is "Blocks": an anvil built from three separate blocks (face with horn, waist, base), in `src/components/logo/AnvylLogo.tsx`. It is one color only and reads from 24 px to 200 px. Icons are our own (`src/components/icons/Icon.tsx`), all in one style: a 24-unit grid, 2-unit round strokes, no fill. Icons are decorative; the control around them carries the screen-reader label, and tab icons always have a text label too.
 
 **Touch and motion.**
 
@@ -213,6 +235,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 **Numbering change (2026-12-23):** the developers now work from a 30-step plan whose numbers replace the step numbers below. Step 3 of that plan is the design system, which covers the theme and base components from 1.2 (done; see PROGRESS.md). The full 30-step plan is not in this repo yet. Until it is added here, the phases below still describe the order of work, but new progress entries use the 30-step numbers.
 
+**Step 3.5 (2026-12-23): final navigation.** The "Navigation" section above is now the app's structure. It replaces the tabs planned in steps 2, 21 and 25 of the 30-step plan: History, Library and Settings are no longer tabs (sessions and lifts live in Profile, the library opens from Profile > Lifts, Settings from the gear), and Strict is the Weekly score section of Progress. Step 6 of that plan shows the "Workout in progress" bar and the "Resume workout" state for real, and step 13 builds the body map into the space Progress reserves for it. Direct messages and group chats come after the friend feed.
+
 ### Phase 1: Foundation
 
 | Step | Work | Owner |
@@ -243,7 +267,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 | 3.3 | Daily nutrition entry | Advaid |
 | 3.4 | Plateau Doctor | Ruhan |
 | 3.5 | Evidence cards | Advaid |
-| 3.6 | Strict tab | Ruhan |
+| 3.6 | Weekly score section of Progress (formerly the Strict tab) | Ruhan |
 
 **Done when** every suggestion, score and diagnosis shows its reason and evidence.
 
@@ -256,6 +280,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 | 4.3 | Friends and crews | Advaid |
 | 4.4 | Live sessions, kudos and in-app nudges | Ruhan |
 | 4.5 | Streak flame, haptics and animation pass | Advaid |
+| 4.6 | Direct messages and group chats (after the feed) | Unassigned |
 
 **Done when** each of us can watch the other's session live and share a card outside the app.
 
