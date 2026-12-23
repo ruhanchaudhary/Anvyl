@@ -36,6 +36,11 @@ export function stepValue(value: number | null, direction: 1 | -1, config: Stepp
   const stepUnits = toUnits(config.step);
   const minUnits = toUnits(config.min);
   const maxUnits = toUnits(config.max);
+  if (stepUnits <= 0) {
+    return value === null || !Number.isFinite(value)
+      ? config.min
+      : fromUnits(clamp(toUnits(value), minUnits, maxUnits));
+  }
   if (value === null || !Number.isFinite(value)) {
     const start = direction === 1 ? minUnits + stepUnits : minUnits;
     return fromUnits(clamp(start, minUnits, maxUnits));
@@ -69,4 +74,35 @@ export function parseStepperInput(text: string, config: StepperConfig): ParseRes
 export function formatStepperValue(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '';
   return String(fromUnits(toUnits(value)));
+}
+
+/** Plain-language message for a rejected typed value. */
+export function stepperErrorMessage(
+  reason: Extract<ParseResult, { ok: false }>['reason'],
+  config: StepperConfig,
+  unit: string,
+): string {
+  switch (reason) {
+    case 'invalid':
+      return 'Enter a number.';
+    case 'not-whole':
+      return 'Use a whole number.';
+    case 'below-min':
+      return `Lowest is ${formatStepperValue(config.min)} ${unit}.`;
+    case 'above-max':
+      return `Highest is ${formatStepperValue(config.max)} ${unit}.`;
+  }
+}
+
+/**
+ * Hold-to-repeat timing. `index` 0 is the wait before the first repeat; after that the
+ * repeats speed up, down to a floor so the value stays readable.
+ */
+export const HOLD_START_MS = 400;
+export const HOLD_FIRST_REPEAT_MS = 200;
+export const HOLD_FASTEST_MS = 50;
+
+export function holdRepeatDelay(index: number): number {
+  if (index <= 0) return HOLD_START_MS;
+  return Math.max(HOLD_FASTEST_MS, Math.round(HOLD_FIRST_REPEAT_MS * 0.85 ** (index - 1)));
 }
