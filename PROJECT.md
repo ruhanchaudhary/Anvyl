@@ -94,7 +94,7 @@ All of this lives in pure functions in `src/science/`.
 
 | Term | Definition |
 | --- | --- |
-| Working set | A completed set that is not a warm-up |
+| Working set | A completed set that is not a warm-up (whether drop sets count: *A7*) |
 | Effective set (shown as "hard set") | A working set at RIR 4 or less |
 | Set credit | 1.0 for each primary muscle, 0.5 for each secondary muscle |
 | Weekly effective sets | Sum of set credit per muscle over one week |
@@ -154,7 +154,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 | --- | --- |
 | App | Expo + TypeScript (strict) |
 | Navigation | Expo Router |
-| Storage | expo-sqlite, local-first |
+| Storage | expo-sqlite, local-first; expo-crypto for device-made UUIDs |
 | State | Zustand |
 | Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
@@ -187,53 +187,89 @@ src/content/      Exercise list, evidence cards
 docs/             PROGRESS.md
 ```
 
-## Draft data model
+## Data model
 
-This is a draft. The step that builds a table settles its final shape and updates this section.
+The phone tables were settled in step 4 and live in `src/db/` (migration 1 in `src/db/migrations/0001_initial.ts`). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
-Rules:
+### Rules
 
-- IDs are UUIDs created on the phone, so records can sync later without clashing.
-- Synced tables also have `created_at`, `updated_at` and `deleted_at` (soft delete), in UTC.
-- Weight is stored as entered, with its unit. Convert only in `src/science/`.
-- Weekly sets, volume, streaks and scores are calculated from sets, never stored.
+- **IDs** are lower-case UUIDs made on the device (`expo-crypto`), so records can sync later without clashing.
+- **Sync columns:** every table except `muscles`, `settings` and `schema_migrations` has `id`, `created_at`, `updated_at` and `deleted_at`. `settings` has `created_at` and `updated_at`.
+- **Deletes are soft:** they set `deleted_at`. Deleting a workout also marks its exercises and sets, at the same time. Every query skips deleted rows, and anything whose workout is deleted.
+- **Times** are UTC ISO text with milliseconds (`2026-12-23T18:04:05.123Z`). Each workout also stores the user's `local_date` (`YYYY-MM-DD`), and weeks and history use that date, never the UTC one.
+- **Weight** is stored exactly as entered, with its unit (`kg` or `lb`). Saved data is never converted; conversion happens only in `src/science/`. A weight always has a unit, and no weight means no unit. What weight means depends on the exercise's load type:
+  - external: the load lifted
+  - bodyweight: extra weight added (empty means none)
+  - assisted: the amount of assistance
+- **RIR** is a whole number from 0 to 5, or blank. 5 means "5 or more". Blank is stored as empty and is never treated as 0.
+- **Nothing calculated is stored:** no volume, bests, weekly sets, streaks, scores, workout intensity or duration. Duration is `ended_at` minus `started_at`.
+- **The database enforces** valid values (`CHECK`s on `STRICT` tables), foreign keys (turned on every time it opens), and these rules:
+  - At most one unfinished workout (`ended_at` empty), ignoring soft-deleted ones.
+  - Positions are unique within a workout, exercise or routine, ignoring soft-deleted rows. Reordering runs in one transaction.
+- **Migrations** are numbered, run once each, in a transaction with their log row in `schema_migrations`. A failed migration rolls back, stops later ones and shows an error. Nothing is ever wiped to recover. Never edit a merged migration; add the next number.
+- **Archiving** an exercise only hides it from lists. Old workouts still show it. An exercise used in a workout or routine can't be deleted, only archived.
+- **Routines:** a workout started from a routine copies its exercises and targets, so editing or deleting the routine never changes history. `workouts.routine_id` is optional.
 
 ### On the phone (SQLite)
 
-| Table | Main fields |
+| Table | Columns (plus the sync columns above) |
 | --- | --- |
-| `settings` | weight_unit, weekly_session_goal, haptics_on |
-| `muscles` | id, name, body_map_region |
-| `exercises` | id, name, equipment, load_type (external, bodyweight, assisted), is_custom |
-| `exercise_muscles` | exercise_id, muscle_id, role (primary, secondary) |
-| `workouts` | id, started_at, ended_at, local_date, title, notes, visibility |
-| `workout_exercises` | id, workout_id, exercise_id, position |
-| `sets` | id, workout_exercise_id, position, weight, weight_unit, reps, rir (may be blank), is_warmup, completed_at |
-| `workout_photos` | id, workout_id, local_uri |
-| `nutrition_days` | local_date, calories, protein_g, carbs_g, fat_g |
+| `muscles` | key, name. Fixed list of 18, added by migration 1: chest, front_delts, side_delts, rear_delts, lats, upper_back, traps, biceps, triceps, forearms, abs, obliques, lower_back, glutes, quads, hamstrings, calves, adductors |
+| `exercises` | name, equipment (barbell, dumbbell, machine, cable, bodyweight, band, kettlebell, other), load_type (external, bodyweight, assisted), load_increment (optional, above 0), load_increment_unit (required when there's an increment), is_custom, is_archived |
+| `exercise_muscles` | exercise_id, muscle_key, role (primary, secondary); each muscle once per exercise |
+| `routines` | name, notes |
+| `routine_exercises` | routine_id, exercise_id, position, notes, target_sets (1–20), target_rep_min and target_rep_max (1–100, min ≤ max), target_rir (0–5); targets optional |
+| `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
+| `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
+| `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
+| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3) |
+| `schema_migrations` | id, name, applied_at |
+
+Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one. Step 5 adds the starter exercise list.
 
 Evidence cards ship as content files, not database rows: id, title, body, topic, sources (title, authors, year, link), reviewed_by, reviewed_on.
 
-### On the server (Supabase, Phase 4)
+On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
+
+### Social model (plan only, nothing built)
+
+Accounts, friends, followers, the feed and messages live on the server. The phone has no tables for them.
+
+- Profiles are private or public, and start private.
+- Friends are mutual: they see each other's posts and can message each other.
+- Following is one-way, only for public profiles, and gives no messaging.
+- Private profiles are seen by friends only. Public posts can appear in anyone's feed.
+- Feed setting: friends and followed people only, or those plus public posts.
+- A post's audience (`only_me`, `friends`, `everyone`) can narrow the profile setting, never widen it. On a private profile, `everyone` acts as `friends`.
+- Live workout status is friends only.
+- Blocking and reporting must exist before public posts launch.
+
+### On the server (Supabase, Phase 4, draft)
 
 | Table | Main fields |
 | --- | --- |
-| `profiles` | id, username, display_name, avatar_url |
+| `profiles` | id, username, display_name, avatar_url, visibility (private, public; default private), feed_setting (friends_and_following, everyone) |
 | `friendships` | requester_id, addressee_id, status |
+| `follows` | follower_id, followee_id (followee's profile must be public) |
+| `blocks` | blocker_id, blocked_id |
+| `reports` | id, reporter_id, target (profile or post), reason, created_at |
 | `crews` | id, name, owner_id |
 | `crew_members` | crew_id, user_id, role (20 per crew, enforced on the server) |
-| `live_sessions` | user_id, workout_id, started_at, current_exercise, last_seen_at, visibility |
-| `shared_workouts` | id, user_id, workout_id, card_data, created_at |
+| `live_sessions` | user_id, workout_id, started_at, current_exercise, last_seen_at (friends only, always) |
+| `shared_workouts` | id, user_id, workout_id, card_data, audience, created_at |
 | `kudos` | id, from_user_id, live_session_id or shared_workout_id |
 | `nudges` | id, from_user_id, to_user_id, created_at |
+| `messages` | planned with direct messages and group chats, between friends only |
 
-Every server table uses row-level security. Only accepted friends and crew members can see a session. Nutrition stays on the phone. A live session with no recent `last_seen_at` is treated as ended.
+Every server table uses row-level security. Only accepted friends and crew members can see a live session. Nutrition stays on the phone. A live session with no recent `last_seen_at` is treated as ended.
 
 ## Roadmap
 
 One step is one coding session, one branch and one pull request. Owners alternate; swap freely, but update the table. The person who does not own a step reviews it.
 
 **Numbering change (2026-12-23):** the developers now work from a 30-step plan whose numbers replace the step numbers below. Step 3 of that plan is the design system, which covers the theme and base components from 1.2 (done; see PROGRESS.md). The full 30-step plan is not in this repo yet. Until it is added here, the phases below still describe the order of work, but new progress entries use the 30-step numbers.
+
+**Step 4 (2026-12-23): local storage.** Step 4 of the 30-step plan builds the SQLite tables, migrations and typed repository (the schema half of roadmap 1.3). Step 5 adds the starter exercise list, and step 10 is the training math step.
 
 **Step 3.5 (2026-12-23): final navigation.** The "Navigation" section above is now the app's structure. It replaces the tabs planned in steps 2, 21 and 25 of the 30-step plan: History, Library and Settings are no longer tabs (sessions and lifts live in Profile, the library opens from Profile > Lifts, Settings from the gear), and Strict is the Weekly score section of Progress. Step 6 of that plan shows the "Workout in progress" bar and the "Resume workout" state for real, and step 13 builds the body map into the space Progress reserves for it. Direct messages and group chats come after the friend feed.
 
@@ -316,4 +352,5 @@ These are our working defaults, not final decisions. When one is settled, move i
 | A3 | Weeks run Monday to Sunday | 2.4 |
 | A4 | RIR can be left blank; that set counts toward volume but not effective sets, and the app says so | 2.2 |
 | A5 | Bodyweight lifts count only added weight toward volume | 2.4 |
-| A6 | Users can hide any session from friends | 4.4 |
+| A6 | Users can hide any session from friends (a workout's audience `only_me`) | 4.4 |
+| A7 | Whether drop sets count as working sets, and as effective sets, in the training math. The database stores them as their own set type (`drop`) either way | Step 10 (training math) |
