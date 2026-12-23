@@ -120,6 +120,8 @@ Cutoffs we have not sourced yet (target sets per muscle, what counts as a stall,
 
 ```
 app/              Expo Router screens; thin, no training math
+assets/           App icon, splash and favicon images
+src/navigation/   Route lists and other navigation config
 src/science/      Pure training math, with unit tests beside it
 src/db/           Schema, migrations, queries
 src/state/        Zustand stores
@@ -179,8 +181,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 1.1 | Scaffold Expo with strict TypeScript, Expo Router and Jest | Ruhan |
-| 1.2 | Theme, tab layout and base components | Advaid |
+| 1.1 | Scaffold Expo with strict TypeScript, Expo Router, ESLint, Prettier and Jest; bottom tabs with placeholder screens | Ruhan |
+| 1.2 | Theme, tab icons and styling, and base components | Advaid |
 | 1.3 | SQLite schema, migrations and starter exercise list | Ruhan |
 
 **Done when** the app opens in Expo Go on both phones and saved data survives a restart.
