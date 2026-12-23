@@ -55,6 +55,10 @@ export const motion = {
   durationBase: 180,
   /** Pressable cards and stepper buttons shrink this much while held. */
   pressedScale: 0.96,
+  /** The Today logo button sinks further, then springs back: weighty but quick. */
+  heavyPressedScale: 0.92,
+  springSpeed: 24,
+  springBounciness: 6,
 } as const;
 
 export const layout = {
@@ -73,4 +77,12 @@ export const layout = {
   /** The Anvyl mark: hero size on Today, and the smallest size it must still read at. */
   logoHero: 200,
   logoSmall: 24,
+  /** Icons: one size and stroke for the whole set. */
+  icon: 24,
+  iconStroke: 2,
+  /** Profile photo circle. */
+  avatar: 64,
+  /** The body map hero takes this share of the window height, but never less than heroMin. */
+  heroFraction: 0.62,
+  heroMin: 360,
 } as const;
