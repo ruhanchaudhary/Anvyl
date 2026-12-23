@@ -70,4 +70,7 @@ export const layout = {
   /** Heat swatch and indicator sizes. */
   dot: 10,
   indicator: 3,
+  /** The Anvyl mark: hero size on Today, and the smallest size it must still read at. */
+  logoHero: 200,
+  logoSmall: 24,
 } as const;

@@ -7,6 +7,7 @@ import { Button } from '../../src/components/Button';
 import { Card } from '../../src/components/Card';
 import { Chip } from '../../src/components/Chip';
 import { InlineMessage } from '../../src/components/InlineMessage';
+import { LogoMark, logoCandidates } from '../../src/components/logo/LogoCandidates';
 import { NumberStepper } from '../../src/components/NumberStepper';
 import { Screen } from '../../src/components/Screen';
 import { useTheme, type Theme } from '../../src/theme';
@@ -30,6 +31,8 @@ function Gallery() {
       eyebrow="Development only · all values are sample data"
       bottomInset
     >
+      <LogoSection styles={styles} />
+
       <Section title="Colors" styles={styles}>
         <Card>
           {colorRows(t).map(([name, hex]) => (
@@ -150,6 +153,49 @@ function Section({
       ) : null}
       {children}
     </View>
+  );
+}
+
+function LogoSection({ styles }: { styles: Styles }) {
+  const t = useTheme();
+  const { logoHero, logoSmall } = t.layout;
+  const mid = t.space.xxl;
+  return (
+    <Section
+      title="Logo candidates"
+      note="Three draft marks, each one color. Shown at 200, 48 and 24 px, reversed on a pale tile, and in the muted tone. Pick one; the other two get deleted."
+      styles={styles}
+    >
+      {logoCandidates.map((c) => (
+        <Card key={c.id}>
+          <AppText variant="bodyStrong">
+            {c.letter}. {c.name}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {c.idea}
+          </AppText>
+          <View style={styles.logoHero}>
+            <LogoMark
+              candidate={c}
+              size={logoHero}
+              color={t.colors.text}
+              accessibilityLabel={`Mark ${c.letter} at ${logoHero} pixels`}
+            />
+          </View>
+          <View style={styles.logoRow}>
+            <LogoMark candidate={c} size={mid} color={t.colors.text} />
+            <LogoMark candidate={c} size={logoSmall} color={t.colors.text} />
+            <View style={styles.logoTile}>
+              <LogoMark candidate={c} size={mid} color={t.colors.onPrimary} />
+            </View>
+            <LogoMark candidate={c} size={logoSmall} color={t.colors.textMuted} />
+          </View>
+          <AppText variant="label" tone="muted">
+            48 · 24 · reversed 48 · muted 24
+          </AppText>
+        </Card>
+      ))}
+    </Section>
   );
 }
 
@@ -332,6 +378,13 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.layout.hairline,
       borderColor: t.colors.borderStrong,
       backgroundColor: t.colors.surfaceRaised,
+    },
+    logoHero: { alignItems: 'center', paddingVertical: t.space.md },
+    logoRow: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg, flexWrap: 'wrap' },
+    logoTile: {
+      backgroundColor: t.colors.primary,
+      borderRadius: t.radius.md,
+      padding: t.space.sm,
     },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
   });
