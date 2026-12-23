@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { useTheme, type Theme } from '../theme';
+import { AppText } from './AppText';
+import { stepHaptic } from './haptics';
+import { InlineMessage } from './InlineMessage';
+import {
+  formatStepperValue,
+  holdRepeatDelay,
+  parseStepperInput,
+  stepperErrorMessage,
+  stepValue,
+  type StepperConfig,
+} from './stepperValue';
+import { usePressScale } from './usePressScale';
+
+export type NumberStepperProps = {
+  /** Shown above the control and read by screen readers, e.g. "Weight". */
+  label: string;
+  /** Current value, or null when empty. */
+  value: number | null;
+  onChange: (value: number | null) => void;
+  step: number;
+  min: number;
+  max: number;
+  /** e.g. "kg", "lb", "reps". */
+  unit: string;
+  /** Whole numbers only (reps). */
+  integer?: boolean;
+  disabled?: boolean;
+};
+
+type Direction = 1 | -1;
+
+/**
+ * Weight or reps input. Tap - or + to step, hold to repeat faster, or tap the number to
+ * type one. Buttons are 56 px for sweaty, one-handed use. All value math lives in
+ * stepperValue.ts.
+ */
+export function NumberStepper({
+  label,
+  value,
+  onChange,
+  step,
+  min,
+  max,
+  unit,
+  integer = false,
+  disabled = false,
+}: NumberStepperProps) {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
+  const config: StepperConfig = useMemo(
+    () => ({ step, min, max, integer }),
+    [step, min, max, integer],
+  );
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  // Hold-to-repeat fires between renders, so it reads and writes the latest value here.
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
+  const applyStep = useCallback(
+    (direction: Direction): boolean => {
+      if (disabled) return false;
+      const next = stepValue(valueRef.current, direction, config);
+      if (next === valueRef.current) return false;
+      valueRef.current = next;
+      setError(null);
+      onChange(next);
+      stepHaptic();
+      return true;
+    },
+    [config, disabled, onChange],
+  );
+
+  const hold = useHoldRepeat(applyStep);
+
+  const beginEdit = () => {
+    if (disabled) return;
+    setDraft(formatStepperValue(value));
+    setError(null);
+    setEditing(true);
+  };
+
+  const commitEdit = () => {
+    setEditing(false);
+    const result = parseStepperInput(draft, config);
+    if (result.ok) {
+      if (result.value !== valueRef.current) onChange(result.value);
+    } else {
+      setError(stepperErrorMessage(result.reason, config, unit));
+    }
+  };
+
+  const text = formatStepperValue(value);
+  const atMin = value !== null && value <= min;
+  const atMax = value !== null && value >= max;
+
+  return (
+    <View style={styles.wrap}>
+      <AppText variant="label" tone="muted">
+        {label}
+      </AppText>
+      <View style={styles.row}>
+        <StepButton
+          direction={-1}
+          label={`Decrease ${label.toLowerCase()} by ${formatStepperValue(step)} ${unit}`}
+          disabled={disabled || atMin}
+          hold={hold}
+          styles={styles}
+        />
+        <View style={styles.valueArea}>
+          {editing ? (
+            <TextInput
+              autoFocus
+              value={draft}
+              onChangeText={setDraft}
+              onBlur={commitEdit}
+              selectTextOnFocus
+              keyboardType={integer ? 'number-pad' : 'decimal-pad'}
+              inputMode={integer ? 'numeric' : 'decimal'}
+              returnKeyType="done"
+              accessibilityLabel={`${label} in ${unit}`}
+              maxFontSizeMultiplier={t.maxNumberScale}
+              style={[t.type.number, styles.input]}
+            />
+          ) : (
+            <Pressable
+              onPress={beginEdit}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${text === '' ? 'empty' : `${text} ${unit}`}`}
+              accessibilityHint="Opens a field to type a value"
+              accessibilityState={{ disabled }}
+              style={[styles.valueButton, text === '' && styles.valueEmpty]}
+            >
+              {text === '' ? (
+                // Empty: a quiet word, not a dash that reads like a minus sign.
+                <AppText variant="body" tone={disabled ? 'disabled' : 'muted'}>
+                  Empty
+                </AppText>
+              ) : (
+                <>
+                  <AppText
+                    variant="number"
+                    tone={disabled ? 'disabled' : 'default'}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    maxFontSizeMultiplier={t.maxNumberScale}
+                  >
+                    {text}
+                  </AppText>
+                  <AppText variant="unit" tone={disabled ? 'disabled' : 'muted'}>
+                    {unit}
+                  </AppText>
+                </>
+              )}
+            </Pressable>
+          )}
+        </View>
+        <StepButton
+          direction={1}
+          label={`Increase ${label.toLowerCase()} by ${formatStepperValue(step)} ${unit}`}
+          disabled={disabled || atMax}
+          hold={hold}
+          styles={styles}
+        />
+      </View>
+      {error ? <InlineMessage tone="error">{`Not changed. ${error}`}</InlineMessage> : null}
+    </View>
+  );
+}
+
+type Hold = ReturnType<typeof useHoldRepeat>;
+
+function StepButton({
+  direction,
+  label,
+  disabled,
+  hold,
+  styles,
+}: {
+  direction: Direction;
+  label: string;
+  disabled: boolean;
+  hold: Hold;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const t = useTheme();
+  const { scaleStyle, pressIn, pressOut } = usePressScale();
+  // Reaching a limit mid-hold disables the button, which may skip onPressOut: un-shrink it.
+  useEffect(() => {
+    if (disabled) pressOut();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pressOut is recreated each render
+  }, [disabled]);
+  return (
+    <Animated.View style={scaleStyle}>
+      <Pressable
+        disabled={disabled}
+        onPressIn={() => {
+          pressIn();
+          hold.start(direction);
+        }}
+        onPressOut={() => {
+          pressOut();
+          hold.stop();
+        }}
+        onPress={() => hold.press(direction)}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed]}
+      >
+        <AppText
+          variant="glyph"
+          tone={disabled ? 'disabled' : 'default'}
+          maxFontSizeMultiplier={t.maxNumberScale}
+        >
+          {direction === 1 ? '+' : '−'}
+        </AppText>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * Tap steps once on release (so screen-reader activation works too). Holding past the
+ * start delay repeats, faster and faster, until release or a limit.
+ */
+function useHoldRepeat(onStep: (direction: Direction) => boolean) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeated = useRef(false);
+
+  const stop = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+
+  useEffect(() => stop, [stop]);
+
+  const start = useCallback(
+    (direction: Direction) => {
+      stop();
+      repeated.current = false;
+      const schedule = (index: number) => {
+        timer.current = setTimeout(() => {
+          repeated.current = true;
+          if (onStep(direction)) schedule(index + 1);
+          else timer.current = null;
+        }, holdRepeatDelay(index));
+      };
+      schedule(0);
+    },
+    [onStep, stop],
+  );
+
+  const press = useCallback(
+    (direction: Direction) => {
+      if (!repeated.current) onStep(direction);
+      repeated.current = false;
+    },
+    [onStep],
+  );
+
+  return { start, stop, press };
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    wrap: { gap: t.space.sm },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.space.sm,
+      padding: t.space.sm,
+      backgroundColor: t.colors.surface,
+      borderRadius: t.radius.card,
+    },
+    stepButton: {
+      width: t.layout.stepperTarget,
+      height: t.layout.stepperTarget,
+      borderRadius: t.radius.pill,
+      backgroundColor: t.colors.surfaceRaised,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepButtonPressed: { backgroundColor: t.colors.surfacePressed },
+    valueEmpty: { alignItems: 'center' },
+    valueArea: { flex: 1, minHeight: t.layout.stepperTarget, justifyContent: 'center' },
+    valueButton: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'center',
+      gap: t.space.xs,
+      minHeight: t.layout.stepperTarget,
+      paddingHorizontal: t.space.xs,
+    },
+    input: {
+      color: t.colors.text,
+      textAlign: 'center',
+      minHeight: t.layout.stepperTarget,
+      borderBottomWidth: t.layout.hairline,
+      borderBottomColor: t.colors.borderStrong,
+      padding: 0,
+    },
+  });
