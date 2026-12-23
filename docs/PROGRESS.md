@@ -65,7 +65,7 @@ Use `--clear` once so Metro picks up the new `metro.config.js`. Press `w`, and u
 - Click Today, Feed, Progress and Profile: all as before.
 - Back on /dev/database, click **Delete sample**: "Deleted 1 workout and 1 exercise. Nothing else was changed." Reload: "No sample workout."
 
-In Expo Go the same taps apply; open the gallery from the dev menu's URL or type the path, then restart the app (not just reload) to check the sample survives.
+In Expo Go there's no address bar: on the phone, open `exp://<IP>:8081/--/dev/database`, using the IP that `npx expo start` prints. The same taps apply. To check the sample survives, fully close Expo Go and open the link again.
 
 **Checks done here:** tests (165 pass: 121 new, running the real migrations and SQL on Node's built-in SQLite), type check, lint, Prettier, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status` (Expo Go compatible). With `npx expo start --web` and a script driving headless Chrome at 390 px:
 
