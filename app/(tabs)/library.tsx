@@ -1,5 +1,13 @@
-import { PlaceholderScreen } from '../../src/components/PlaceholderScreen';
+import { AppText } from '../../src/components/AppText';
+import { Card } from '../../src/components/Card';
+import { Screen } from '../../src/components/Screen';
 
 export default function LibraryScreen() {
-  return <PlaceholderScreen title="Library" />;
+  return (
+    <Screen title="Library">
+      <Card>
+        <AppText tone="muted">{"The exercise list hasn't been added yet."}</AppText>
+      </Card>
+    </Screen>
+  );
 }

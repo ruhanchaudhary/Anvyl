@@ -1,5 +1,13 @@
-import { PlaceholderScreen } from '../../src/components/PlaceholderScreen';
+import { AppText } from '../../src/components/AppText';
+import { Card } from '../../src/components/Card';
+import { Screen } from '../../src/components/Screen';
 
 export default function TodayScreen() {
-  return <PlaceholderScreen title="Today" />;
+  return (
+    <Screen title="Today">
+      <Card>
+        <AppText tone="muted">{"No workout today. Workout logging isn't built yet."}</AppText>
+      </Card>
+    </Screen>
+  );
 }
