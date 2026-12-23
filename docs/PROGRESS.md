@@ -6,7 +6,7 @@ Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-ent
 
 Ruhan asked for this as "Step 2". The work matches roadmap step 1.1, plus the placeholder tab layout taken from 1.2, so it is logged as 1.1 and the roadmap now says so.
 
-**Built:** an Expo SDK 58 app with strict TypeScript and Expo Router. It opens on a bottom tab bar with five placeholder screens: Today, History, Progress, Library and Settings. ESLint (with Prettier as a lint rule), Prettier and Jest are set up, and one sample test passes. The Android bundle builds (`npx expo export --platform android`), `npx expo-doctor` passes 20 of 20 checks, and `npx @expo/agent-cli status` reports the app as Expo Go compatible.
+**Built:** an Expo SDK 58 app with strict TypeScript and Expo Router. It opens on a bottom tab bar with five placeholder screens: Today, History, Progress, Library and Settings. ESLint (with Prettier as a lint rule), Prettier and Jest are set up, and one sample test passes. It also runs on the web with `npx expo start` (press `w`). The Android and web bundles build (`npx expo export --platform android` and `--platform web`), `npx expo-doctor` passes 20 of 20 checks, and `npx @expo/agent-cli status` reports the app as Expo Go compatible.
 
 **Files changed:**
 
@@ -48,7 +48,7 @@ Keep non-route code out of `app/`, because Expo Router turns every file there in
 
 **How to test:**
 
-Check once: in Expo Go on each phone, the app's settings should show that it supports SDK 58. If not, update Expo Go from the Play Store or App Store.
+In a browser (no phone needed):
 
 ```sh
 git fetch
@@ -57,10 +57,14 @@ npm install
 npm test
 npm run typecheck
 npm run lint
-npm start
+npx expo start
 ```
 
-`npm start` prints a QR code in the terminal. Put the phone on the same Wi-Fi as the computer, then:
+When the dev server is up, press `w` in the terminal to open the app in your browser (or go to http://localhost:8081). It opens on "Today". Click each tab along the bottom (History, Progress, Library, Settings); each shows its name and "Coming soon".
+
+On a phone, check once: in Expo Go on each phone, the app's settings should show that it supports SDK 58. If not, update Expo Go from the Play Store or App Store.
+
+Then run `npx expo start` as above. It prints a QR code in the terminal. Put the phone on the same Wi-Fi as the computer, then:
 
 - Android: open Expo Go and tap "Scan QR code".
 - iPhone: scan the QR code with the Camera app and tap the banner to open it in Expo Go.
@@ -73,11 +77,13 @@ In Expo Go: the app opens on "Today". Tap each tab along the bottom (History, Pr
 
 - `expo-router`, `react-native-screens`, `react-native-safe-area-context`, `expo-linking`, `expo-constants`: Expo Router and the packages its install guide requires. Router is our chosen navigation.
 - `react-dom`: Expo Router's web code lists it as a peer. Without it, npm pulled in `react-dom` 19.3.1, which conflicts with the SDK's `react` 19.3.0 and blocked further installs. Pinning it to the SDK's version fixes that. The phone app does not use it.
+- `react-native-web`: renders React Native components in a browser, so the app runs on the web. Expo Router needs it for web; without it the web bundle fails with "Unable to resolve react-native-web". It is plain JavaScript that only loads on web, so Expo Go is unaffected (`npx @expo/agent-cli status` still reports it compatible).
 - Dev only: `jest`, `jest-expo`, `@types/jest` (tests with Expo's mocks); `eslint`, `eslint-config-expo` (linting); `prettier`, `eslint-config-prettier`, `eslint-plugin-prettier` (formatting, enforced through lint).
 
 **Known issues:**
 
-- Not tested on a physical phone or emulator; I could only check that the Android bundle builds. Someone needs to open it in Expo Go on both phones. I also could not check which SDK the phones' Expo Go supports.
+- Not yet tested on a phone. The Android bundle builds, but nobody has opened the app in Expo Go yet. Both of us need to, and to check that our Expo Go supports SDK 58.
+- Web: I checked that `npx expo start` serves the page and bundles the web app with no errors. I did not look at it in a browser; Ruhan is checking that tonight.
 - Tabs have no icons and use default light styling. Theme, icons and dark mode belong to step 1.2.
 - App icon and splash are still the Expo template's images.
 - `npm audit` reports 35 vulnerabilities (16 high), all inside Expo's own build tooling (`@expo/cli`, `@expo/config` and their dependencies). `npm audit fix --force` would move packages off the SDK 58 versions, so it was not run. Check again when Expo ships a patch release.
