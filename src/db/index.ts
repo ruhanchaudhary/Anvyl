@@ -12,4 +12,4 @@ export * from './history';
 export * from './live';
 export * from './progress';
 export * from './sample';
-export { runMigrations } from './migrate';
+export { getAppliedMigrations, runMigrations, type AppliedMigration } from './migrate';

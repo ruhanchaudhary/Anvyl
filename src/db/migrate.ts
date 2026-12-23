@@ -60,3 +60,13 @@ function checkOrder(migrations: readonly Migration[]): void {
     }
   });
 }
+
+export type AppliedMigration = { id: number; name: string; appliedAt: string };
+
+/** Migrations recorded as applied, oldest first. */
+export async function getAppliedMigrations(driver: SqlDriver): Promise<AppliedMigration[]> {
+  const rows = await driver.all<{ id: number; name: string; applied_at: string }>(
+    'SELECT id, name, applied_at FROM schema_migrations ORDER BY id',
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, appliedAt: r.applied_at }));
+}
