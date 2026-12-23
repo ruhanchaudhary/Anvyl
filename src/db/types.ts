@@ -1,0 +1,144 @@
+/** Types for what the database stores. Column rules are enforced by the database itself. */
+
+export const WEIGHT_UNITS = ['kg', 'lb'] as const;
+export type WeightUnit = (typeof WEIGHT_UNITS)[number];
+
+/**
+ * What a set's `weight` means depends on the exercise's load type:
+ * - external: the load lifted.
+ * - bodyweight: extra weight added; empty means none.
+ * - assisted: the amount of assistance.
+ */
+export const LOAD_TYPES = ['external', 'bodyweight', 'assisted'] as const;
+export type LoadType = (typeof LOAD_TYPES)[number];
+
+export const EQUIPMENT = [
+  'barbell',
+  'dumbbell',
+  'machine',
+  'cable',
+  'bodyweight',
+  'band',
+  'kettlebell',
+  'other',
+] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+
+export const MUSCLE_ROLES = ['primary', 'secondary'] as const;
+export type MuscleRole = (typeof MUSCLE_ROLES)[number];
+
+export const SET_TYPES = ['warmup', 'working', 'drop'] as const;
+export type SetType = (typeof SET_TYPES)[number];
+
+export const AUDIENCES = ['only_me', 'friends', 'everyone'] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+/** Reps in reserve. 5 means "5 or more". Blank is `null`, never 0. */
+export const RIR_VALUES = [0, 1, 2, 3, 4, 5] as const;
+export type Rir = (typeof RIR_VALUES)[number];
+
+/** The 18 muscles, in the order migration 1 adds them. The test suite checks they match. */
+export const MUSCLE_KEYS = [
+  'chest',
+  'front_delts',
+  'side_delts',
+  'rear_delts',
+  'lats',
+  'upper_back',
+  'traps',
+  'biceps',
+  'triceps',
+  'forearms',
+  'abs',
+  'obliques',
+  'lower_back',
+  'glutes',
+  'quads',
+  'hamstrings',
+  'calves',
+  'adductors',
+] as const;
+export type MuscleKey = (typeof MUSCLE_KEYS)[number];
+
+/** UTC time as ISO text, e.g. 2026-12-23T18:04:05.123Z. */
+export type IsoTime = string;
+/** The user's local calendar date, YYYY-MM-DD. */
+export type LocalDate = string;
+
+type Synced = {
+  id: string;
+  createdAt: IsoTime;
+  updatedAt: IsoTime;
+};
+
+export type ExerciseMuscle = { muscle: MuscleKey; role: MuscleRole };
+
+export type Exercise = Synced & {
+  name: string;
+  equipment: Equipment;
+  loadType: LoadType;
+  loadIncrement: number | null;
+  loadIncrementUnit: WeightUnit | null;
+  isCustom: boolean;
+  isArchived: boolean;
+  muscles: ExerciseMuscle[];
+};
+
+/** Targets copied from a routine, so editing the routine never changes history. */
+export type Targets = {
+  sets: number | null;
+  repMin: number | null;
+  repMax: number | null;
+  rir: Rir | null;
+};
+
+export type Workout = Synced & {
+  title: string;
+  startedAt: IsoTime;
+  /** Empty while the workout is unfinished. */
+  endedAt: IsoTime | null;
+  localDate: LocalDate;
+  notes: string | null;
+  audience: Audience;
+  routineId: string | null;
+};
+
+export type WorkoutExercise = Synced & {
+  workoutId: string;
+  exerciseId: string;
+  position: number;
+  notes: string | null;
+  targets: Targets;
+};
+
+export type SetRecord = Synced & {
+  workoutExerciseId: string;
+  position: number;
+  /** As entered, in `weightUnit`; never converted. See `LoadType` for its meaning. */
+  weight: number | null;
+  weightUnit: WeightUnit | null;
+  reps: number | null;
+  rir: Rir | null;
+  setType: SetType;
+  /** Empty until the set is done. */
+  completedAt: IsoTime | null;
+};
+
+export type Routine = Synced & {
+  name: string;
+  notes: string | null;
+};
+
+export type RoutineExercise = Synced & {
+  routineId: string;
+  exerciseId: string;
+  position: number;
+  notes: string | null;
+  targets: Targets;
+};
+
+export type Settings = {
+  weightUnit: WeightUnit;
+  weeklySessionGoal: number;
+  updatedAt: IsoTime;
+};
