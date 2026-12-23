@@ -1,0 +1,6 @@
+node_modules/
+.expo/
+dist/
+package-lock.json
+# Docs are written by hand; keep Prettier from reflowing them.
+*.md
