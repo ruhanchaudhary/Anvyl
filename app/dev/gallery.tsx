@@ -1,257 +1,337 @@
-import { Redirect, Stack } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import {
-  formatStepperValue,
-  stepValue,
-  type StepperConfig,
-} from '../../src/components/stepperValue';
-import { darkColors as c } from '../../src/theme/colors';
-import { DIRECTIONS, type Direction } from '../../src/theme/directions';
+import { AppText, type TextVariant } from '../../src/components/AppText';
+import { Button } from '../../src/components/Button';
+import { Card } from '../../src/components/Card';
+import { Chip } from '../../src/components/Chip';
+import { InlineMessage } from '../../src/components/InlineMessage';
+import { NumberStepper } from '../../src/components/NumberStepper';
+import { Screen } from '../../src/components/Screen';
+import { useTheme, type Theme } from '../../src/theme';
+import { contrastRatio } from '../../src/theme/contrast';
 
 /**
- * Development-only design gallery. Not a tab; open it at /dev/gallery.
- * In a production build it redirects to the app.
+ * Development-only design gallery: every token, component and state. Not a tab; open it at
+ * /dev/gallery. In a production build it redirects to the app.
  */
-export default function GalleryScreen() {
+export default function GalleryRoute() {
   if (!__DEV__) return <Redirect href="/" />;
-  return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Stack.Screen options={{ headerShown: false, title: 'Design gallery' }} />
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.intro}>
-          <Text style={styles.introTitle} accessibilityRole="header">
-            Design gallery (development only)
-          </Text>
-          <Text style={styles.introBody}>
-            Two directions for type, spacing and shape. Colors are shared. All numbers below are
-            sample data.
-          </Text>
-        </View>
-        <View style={styles.columns}>
-          {DIRECTIONS.map((d) => (
-            <DirectionPreview key={d.id} d={d} />
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  return <Gallery />;
 }
 
-function label(d: Direction, text: string) {
-  return d.type.labelUppercase ? text.toUpperCase() : text;
-}
-
-function DirectionPreview({ d }: { d: Direction }) {
-  const t = d.type;
+function Gallery() {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
   return (
-    <View style={[styles.column, { gap: d.space.lg }]}>
-      <View style={styles.directionTag}>
-        <Text style={styles.directionName}>{d.name}</Text>
-        <Text style={styles.directionSummary}>{d.summary}</Text>
-      </View>
-
-      {/* Header */}
-      <View
-        style={{
-          paddingBottom: d.space.md,
-          borderBottomWidth: d.headerRule ? 1 : 0,
-          borderBottomColor: c.border,
-          gap: d.space.xs,
-        }}
-      >
-        <Text
-          style={{
-            color: c.textMuted,
-            fontSize: t.labelSize,
-            letterSpacing: t.labelLetterSpacing,
-            fontWeight: '500',
-          }}
-        >
-          {label(d, 'Sample · Tuesday')}
-        </Text>
-        <Text
-          accessibilityRole="header"
-          style={{ color: c.text, fontSize: t.titleSize, fontWeight: t.titleWeight }}
-        >
-          Today
-        </Text>
-      </View>
-
-      {/* Card */}
-      <View
-        style={{
-          backgroundColor: c.surface,
-          borderRadius: d.radius.card,
-          borderWidth: d.borderWidth,
-          borderColor: c.border,
-          padding: d.space.lg,
-          gap: d.space.md,
-        }}
-      >
-        <View style={styles.rowBetween}>
-          <Text style={{ color: c.text, fontSize: t.bodySize, fontWeight: '600' }}>
-            Bench press (sample)
-          </Text>
-          <Text
-            style={{
-              color: c.textMuted,
-              fontSize: t.labelSize,
-              letterSpacing: t.labelLetterSpacing,
-            }}
-          >
-            {label(d, 'Set 3')}
-          </Text>
-        </View>
-        <View style={[styles.rowBaseline, { gap: d.space.lg }]}>
-          <BigNumber d={d} value="82.5" unit="kg" />
-          <BigNumber d={d} value="8" unit="reps" />
-        </View>
-        <View style={[styles.rowCenter, { gap: d.space.sm }]}>
-          <View style={[styles.heatDot, { backgroundColor: c.heat.orange }]} />
-          <Text style={{ color: c.text, fontSize: t.bodySize - 1 }}>
-            RIR 1 <Text style={{ color: c.textMuted }}>· hard set</Text>
-          </Text>
-        </View>
-      </View>
-
-      {/* NumberStepper */}
-      <View style={{ gap: d.space.sm }}>
-        <Text
-          style={{
-            color: c.textMuted,
-            fontSize: t.labelSize,
-            letterSpacing: t.labelLetterSpacing,
-            fontWeight: '500',
-          }}
-        >
-          {label(d, 'Weight')}
-        </Text>
-        <DraftStepper d={d} config={{ step: 2.5, min: 0, max: 500 }} initial={82.5} unit="kg" />
-        <Text
-          style={{
-            color: c.textMuted,
-            fontSize: t.labelSize,
-            letterSpacing: t.labelLetterSpacing,
-            fontWeight: '500',
-            marginTop: d.space.sm,
-          }}
-        >
-          {label(d, 'Reps')}
-        </Text>
-        <DraftStepper d={d} config={{ step: 1, min: 0, max: 100, integer: true }} initial={8} />
-      </View>
-    </View>
-  );
-}
-
-function BigNumber({ d, value, unit }: { d: Direction; value: string; unit: string }) {
-  const t = d.type;
-  return (
-    <Text>
-      <Text
-        style={{
-          color: c.text,
-          fontFamily: t.numberFamily,
-          fontWeight: t.numberWeight,
-          fontSize: t.numberSize,
-          letterSpacing: t.numberLetterSpacing,
-          fontVariant: ['tabular-nums'],
-        }}
-      >
-        {value}
-      </Text>
-      <Text style={{ color: c.textMuted, fontSize: t.labelSize + 2 }}> {unit}</Text>
-    </Text>
-  );
-}
-
-/** Rough stepper for comparing looks only. The real one (hold, typing, haptics) is stage 2. */
-function DraftStepper({
-  d,
-  config,
-  initial,
-  unit,
-}: {
-  d: Direction;
-  config: StepperConfig;
-  initial: number;
-  unit?: string;
-}) {
-  const [value, setValue] = useState<number | null>(initial);
-  const size = 56;
-  const buttonStyle = {
-    width: size,
-    height: size,
-    borderRadius: d.stepperShape === 'round' ? size / 2 : d.radius.control,
-    backgroundColor: c.surfaceRaised,
-    borderWidth: d.borderWidth,
-    borderColor: c.borderStrong,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  };
-  const unitText = unit ?? 'reps';
-  return (
-    <View
-      style={[
-        styles.rowCenter,
-        {
-          backgroundColor: c.surface,
-          borderRadius: d.radius.card,
-          borderWidth: d.borderWidth,
-          borderColor: c.border,
-          padding: d.space.sm,
-          gap: d.space.sm,
-        },
-      ]}
+    <Screen
+      title="Design gallery"
+      eyebrow="Development only · all values are sample data"
+      bottomInset
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Decrease ${unitText}`}
-        onPress={() => setValue((v) => stepValue(v, -1, config))}
-        style={({ pressed }) => [buttonStyle, pressed && styles.pressed]}
+      <Section title="Colors" styles={styles}>
+        <Card>
+          {colorRows(t).map(([name, hex]) => (
+            <View key={name} style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: hex }]} />
+              <AppText variant="label" style={styles.flex}>
+                {name}
+              </AppText>
+              <AppText variant="label" tone="muted">
+                {hex} · {contrastRatio(hex, t.colors.bg).toFixed(1)}:1 on bg
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      </Section>
+
+      <Section
+        title="Heat scale"
+        note="Only for training effort and progress, always next to a number or label."
+        styles={styles}
       >
-        <Text style={{ color: c.text, fontSize: 28, fontWeight: '400' }}>−</Text>
-      </Pressable>
-      <View style={styles.stepperValue}>
-        <BigNumber d={d} value={formatStepperValue(value)} unit={unitText} />
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Increase ${unitText}`}
-        onPress={() => setValue((v) => stepValue(v, 1, config))}
-        style={({ pressed }) => [buttonStyle, pressed && styles.pressed]}
-      >
-        <Text style={{ color: c.text, fontSize: 28, fontWeight: '400' }}>+</Text>
-      </Pressable>
+        <Card>
+          <View style={styles.heatRow}>
+            {t.colors.heat.map((hex, i) => (
+              <View key={hex} style={styles.heatStop}>
+                <View style={[styles.heatBar, { backgroundColor: hex }]} />
+                <AppText variant="label" tone="muted">
+                  {i + 1}
+                </AppText>
+              </View>
+            ))}
+          </View>
+          <AppText variant="caption" tone="muted">
+            1 dull ember · 3 orange · 5 white-hot
+          </AppText>
+        </Card>
+      </Section>
+
+      <Section title="Type" styles={styles}>
+        <Card>
+          {(Object.keys(t.type) as TextVariant[]).map((v) => (
+            <View key={v} style={styles.typeRow}>
+              <AppText variant="label" tone="muted">
+                {v} · {t.type[v].fontSize}
+              </AppText>
+              <AppText variant={v}>
+                {v.startsWith('number') ? '102.5' : v === 'glyph' ? '+ −' : 'Bench press'}
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      </Section>
+
+      <Section title="Spacing and radius" styles={styles}>
+        <Card>
+          {Object.entries(t.space).map(([name, px]) => (
+            <View key={name} style={styles.swatchRow}>
+              <AppText variant="label" tone="muted" style={styles.tokenName}>
+                {name} {px}
+              </AppText>
+              <View style={[styles.spaceBar, { width: px }]} />
+            </View>
+          ))}
+          <View style={styles.radiusRow}>
+            {Object.entries(t.radius).map(([name, r]) => (
+              <View key={name} style={styles.radiusItem}>
+                <View style={[styles.radiusBox, { borderRadius: Math.min(r, t.space.xl) }]} />
+                <AppText variant="label" tone="muted">
+                  {name}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </Card>
+      </Section>
+
+      <ButtonsSection styles={styles} />
+      <CardsSection styles={styles} />
+      <SteppersSection styles={styles} />
+      <ChipsSection styles={styles} />
+
+      <Section title="Messages" styles={styles}>
+        <InlineMessage tone="warning">Sample warning text.</InlineMessage>
+        <InlineMessage tone="error">Sample error text.</InlineMessage>
+      </Section>
+
+      <Section
+        title="Screen"
+        note="This page is a Screen: safe areas, scrolling, eyebrow and title, and a 640 px maximum width on wide windows."
+        styles={styles}
+      />
+    </Screen>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+function Section({
+  title,
+  note,
+  children,
+  styles,
+}: {
+  title: string;
+  note?: string;
+  children?: ReactNode;
+  styles: Styles;
+}) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="heading" accessibilityRole="header">
+        {title}
+      </AppText>
+      {note ? (
+        <AppText variant="caption" tone="muted">
+          {note}
+        </AppText>
+      ) : null}
+      {children}
     </View>
   );
 }
 
-// Gallery-only layout values. Stage 2 moves the chosen direction into src/theme tokens.
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
-  scroll: { padding: 16, gap: 24, width: '100%', maxWidth: 1040, alignSelf: 'center' },
-  intro: { gap: 6 },
-  introTitle: { color: c.text, fontSize: 18, fontWeight: '600' },
-  introBody: { color: c.textMuted, fontSize: 14, lineHeight: 20 },
-  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
-  column: { flexGrow: 1, flexBasis: 320, maxWidth: 480 },
-  directionTag: {
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderLeftWidth: 2,
-    borderLeftColor: c.borderStrong,
-  },
-  directionName: { color: c.text, fontSize: 15, fontWeight: '700' },
-  directionSummary: { color: c.textMuted, fontSize: 13, lineHeight: 18 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  rowBaseline: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' },
-  rowCenter: { flexDirection: 'row', alignItems: 'center' },
-  heatDot: { width: 10, height: 10, borderRadius: 5 },
-  stepperValue: { flex: 1, alignItems: 'center' },
-  pressed: { opacity: 0.7 },
-});
+function ButtonsSection({ styles }: { styles: Styles }) {
+  const [presses, setPresses] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const bump = () => setPresses((n) => n + 1);
+  return (
+    <Section
+      title="Button"
+      note="Press and hold any enabled button to see its pressed state."
+      styles={styles}
+    >
+      <AppText variant="label" tone="muted">
+        Sample presses: {presses}
+      </AppText>
+      <Button label="Primary" onPress={bump} />
+      <Button label="Secondary" variant="secondary" onPress={bump} />
+      <Button label="Primary disabled" onPress={bump} disabled />
+      <Button label="Secondary disabled" variant="secondary" onPress={bump} disabled />
+      <Button label="Primary loading" onPress={bump} loading />
+      <Button label="Secondary loading" variant="secondary" onPress={bump} loading />
+      <Button
+        label={loading ? 'Stop loading' : 'Load "Save set"'}
+        variant="secondary"
+        onPress={() => setLoading((l) => !l)}
+      />
+      <Button label="Save set" onPress={bump} loading={loading} />
+    </Section>
+  );
+}
+
+function CardsSection({ styles }: { styles: Styles }) {
+  const [taps, setTaps] = useState(0);
+  return (
+    <Section title="Card" styles={styles}>
+      <Card>
+        <AppText variant="bodyStrong">Default card</AppText>
+        <AppText tone="muted">Grouped content on a tone-raised surface.</AppText>
+      </Card>
+      <Card
+        onPress={() => setTaps((n) => n + 1)}
+        accessibilityLabel={`Pressable card, tapped ${taps} times`}
+      >
+        <AppText variant="bodyStrong">Pressable card</AppText>
+        <AppText tone="muted">Has a hairline border. Sample taps: {taps}</AppText>
+      </Card>
+    </Section>
+  );
+}
+
+function SteppersSection({ styles }: { styles: Styles }) {
+  const [kg, setKg] = useState<number | null>(82.5);
+  const [reps, setReps] = useState<number | null>(8);
+  const [lb, setLb] = useState<number | null>(135);
+  const [empty, setEmpty] = useState<number | null>(null);
+  const [low, setLow] = useState<number | null>(0);
+  const [high, setHigh] = useState<number | null>(30);
+  return (
+    <Section
+      title="NumberStepper"
+      note="Tap − or + to step, hold to speed up, tap the number to type. Try 8.5 reps, 999 kg or letters."
+      styles={styles}
+    >
+      <NumberStepper
+        label="Weight"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={kg}
+        onChange={setKg}
+      />
+      <NumberStepper
+        label="Reps"
+        unit="reps"
+        step={1}
+        min={0}
+        max={100}
+        integer
+        value={reps}
+        onChange={setReps}
+      />
+      <NumberStepper
+        label="Weight (pounds)"
+        unit="lb"
+        step={5}
+        min={0}
+        max={1000}
+        value={lb}
+        onChange={setLb}
+      />
+      <NumberStepper
+        label="Empty"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={empty}
+        onChange={setEmpty}
+      />
+      <NumberStepper
+        label="At minimum"
+        unit="reps"
+        step={1}
+        min={0}
+        max={30}
+        integer
+        value={low}
+        onChange={setLow}
+      />
+      <NumberStepper
+        label="At maximum"
+        unit="reps"
+        step={1}
+        min={0}
+        max={30}
+        integer
+        value={high}
+        onChange={setHigh}
+      />
+      <NumberStepper
+        label="Disabled"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={60}
+        onChange={() => {}}
+        disabled
+      />
+    </Section>
+  );
+}
+
+function ChipsSection({ styles }: { styles: Styles }) {
+  const [selected, setSelected] = useState<'chest' | 'back'>('chest');
+  return (
+    <Section title="Chip" styles={styles}>
+      <View style={styles.chipRow}>
+        <Chip label="Chest" selected={selected === 'chest'} onPress={() => setSelected('chest')} />
+        <Chip label="Back" selected={selected === 'back'} onPress={() => setSelected('back')} />
+        <Chip label="Legs (disabled)" disabled onPress={() => {}} />
+      </View>
+      <AppText variant="caption" tone="muted">
+        Default, selected (filled with a check mark) and disabled. Sample labels.
+      </AppText>
+    </Section>
+  );
+}
+
+function colorRows(t: Theme): [string, string][] {
+  const { heat: _heat, ...rest } = t.colors;
+  return Object.entries(rest);
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    section: { gap: t.space.md },
+    flex: { flex: 1 },
+    swatchRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, flexWrap: 'wrap' },
+    swatch: {
+      width: t.space.lg,
+      height: t.space.lg,
+      borderRadius: t.radius.sm,
+      borderWidth: t.layout.hairline,
+      borderColor: t.colors.borderStrong,
+    },
+    heatRow: { flexDirection: 'row', gap: t.space.xs },
+    heatStop: { flex: 1, alignItems: 'center', gap: t.space.xs },
+    heatBar: { alignSelf: 'stretch', height: t.space.lg, borderRadius: t.radius.sm },
+    typeRow: { gap: t.space.xs, paddingVertical: t.space.xs },
+    tokenName: { minWidth: t.space.xxl + t.space.md },
+    spaceBar: { height: t.space.sm, backgroundColor: t.colors.primary, borderRadius: t.radius.sm },
+    radiusRow: { flexDirection: 'row', gap: t.space.md, flexWrap: 'wrap', paddingTop: t.space.sm },
+    radiusItem: { alignItems: 'center', gap: t.space.xs },
+    radiusBox: {
+      width: t.space.xxl,
+      height: t.space.xxl,
+      borderWidth: t.layout.hairline,
+      borderColor: t.colors.borderStrong,
+      backgroundColor: t.colors.surfaceRaised,
+    },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
+  });
