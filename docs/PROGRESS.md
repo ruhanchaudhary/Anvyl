@@ -2,6 +2,114 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 4: Local storage with expo-sqlite (2026-12-23, Ruhan)
+
+Numbered from the 30-step plan; it is the schema half of roadmap 1.3 (step 5 adds the starter exercises). The tables were shown first and approved with changes: 18 muscles, `weight_unit` default lb, `workouts.routine_id` kept and optional, optional load increment, and the drop-set question left open as A7 in PROJECT.md. No new user-facing features: the tabs look and work exactly as before.
+
+**Built:**
+
+- **Tables** (migration 1): muscles, exercises, exercise_muscles, routines, routine_exercises, workouts, workout_exercises, sets, settings, plus schema_migrations. The full list and rules are in PROJECT.md under "Data model". Every table except muscles, settings and schema_migrations has a UUID `id` and `created_at`, `updated_at` and `deleted_at`.
+- **Enforced by the database:**
+  - Valid values: `STRICT` tables plus `CHECK`s on every enum, range, UUID, UTC time and real local date.
+  - Weight and unit together, or neither.
+  - Load increment and its unit together, or neither.
+  - A done set must have reps.
+  - RIR 0 to 5 or blank.
+  - Foreign keys, turned on every time the database opens.
+  - At most one unfinished workout, and unique positions, both ignoring soft-deleted rows.
+  - Indexes for every query below.
+- **Migrations:** numbered, each run once in its own transaction with its log row. A failure rolls back, stops later migrations and shows "Database update N (name) failed and was rolled back. Your saved data was not changed." A database from a newer app version is refused, untouched. Nothing is ever wiped.
+- **Typed repository** (`src/db/`; screens never write SQL; multi-step writes are transactions):
+  - Logging: `createWorkout`, `getUnfinishedWorkout`, `finishWorkout`, `updateWorkout`, `deleteWorkout`, `addWorkoutExercise`, `removeWorkoutExercise`, `reorderWorkoutExercises`, `addSet`, `updateSet`, `deleteSet`, `reorderSets`, `getSets`.
+  - Routines: `createRoutine`, `getRoutine`, `listRoutines`, `updateRoutine`, `deleteRoutine`, `addRoutineExercise`, `updateRoutineExercise`, `removeRoutineExercise`, `reorderRoutineExercises`, and `startWorkoutFromRoutine`, which copies targets so later routine edits never change history.
+  - Exercises and settings: `createExercise`, `getExercise`, `listExercises`, `setExerciseArchived`, `deleteExercise` (refused while a workout or routine uses it; archive instead), `getSettings`, `updateSettings`.
+  - Live workout: `getLiveWorkout`, one query returning the start time and each set's type, RIR and completed time.
+  - Profile: `listFinishedWorkouts` (paged, newest first, safe when two workouts start at the same moment), `getWorkoutDetail`, `getSetsForExercise`.
+  - Progress: `getSetsBetween(from, to)`, one query returning every live set in that local-date range with its exercise and muscle roles. It's raw data; the math comes later in `src/science/`.
+- **One write at a time:** every database call goes through a queue, and a transaction holds it until it finishes. On web, expo-sqlite has no exclusive transaction, and other queries can run in the middle of `withTransactionAsync` (Expo SDK 58 docs), so without the queue a stray query could be committed or rolled back with someone else's transaction.
+- **Reordering** runs in one transaction: every row first moves past the highest position in use, then to its place, so the unique position rule never clashes partway through.
+- **Web:** `metro.config.js` serves SQLite's `.wasm` file and sends the two cross-origin isolation headers, following the Expo SDK 58 expo-sqlite docs (https://docs.expo.dev/versions/latest/sdk/sqlite/#web-setup). Data survives a reload and a browser restart. If storage can't work (no isolation, Safari, some private windows), the database screen shows an error with the reason, and every other screen keeps working, because only screens that call `useDatabase()` wait for storage.
+- **Dev database screen** at `/dev/database` (development only, linked from the gallery): create a sample workout, see it, and delete only that sample. The sample is finished (so it never blocks a real workout) and has its own exercise "Sample bench press (development)". It has warm-up, working and drop sets, in lb and kg, with RIR blank, 2, 0 and 5+. Deleting it soft-deletes the sample workout and its exercise, unless a real workout or routine uses that exercise.
+
+**Files changed:**
+
+- `src/db/migrations/0001_initial.ts`, `migrations/index.ts`: the schema. Never edit after merge.
+- `src/db/migrate.ts`: the migration runner and `getAppliedMigrations`.
+- `src/db/driver.ts`: the small SQL interface and the serial queue with transactions.
+- `src/db/database.ts`, `useDatabase.ts`: open expo-sqlite (WAL on phones, foreign keys on, migrations, lower-case UUIDs from expo-crypto), web support check, and the hook screens use.
+- `src/db/types.ts`, `rows.ts`, `parse.ts`, `context.ts`, `errors.ts`, `positions.ts`: types, row mapping, the injectable clock and IDs, errors and ordering.
+- `src/db/exercises.ts`, `workouts.ts`, `sets.ts`, `routines.ts`, `settings.ts`, `history.ts`, `live.ts`, `progress.ts`, `sample.ts`, `index.ts`: the repository.
+- `src/db/testing/`: a Node SQLite driver, test database and fixtures (tests only).
+- `src/db/*.test.ts`: 121 tests (see below).
+- `app/dev/database.tsx`, `app/_layout.tsx`, `app/dev/gallery.tsx`: the dev screen, its route and a link to it.
+- `metro.config.js`: web setup for expo-sqlite. `app.json`: the expo-sqlite config plugin, added by `npx expo install`.
+- `PROJECT.md`: the final data model, the social model plan, server table draft, A7 (drop sets, step 10) and the step 4 note.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/4-local-storage
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start --clear
+```
+
+Use `--clear` once so Metro picks up the new `metro.config.js`. Press `w`, and use Chrome, Edge or Firefox (not Safari).
+
+- Go to http://localhost:8081/dev/database (or the gallery's "Open database screen"). It says "Saved on this device in anvyl.db", "Updates applied: 1 (initial tables)" and "No sample workout."
+- Click **Create sample workout**. A card shows "Sample workout", today's date, a 45 min span, the sample bench press with "Target 3 sets × 6–10 reps @ RIR 2", and four sets ending "RIR blank", "RIR 2", "RIR 0" and "RIR 5+".
+- Reload the page: the sample is still there. Close the browser tab, open it again: still there.
+- Click Today, Feed, Progress and Profile: all as before.
+- Back on /dev/database, click **Delete sample**: "Deleted 1 workout and 1 exercise. Nothing else was changed." Reload: "No sample workout."
+
+In Expo Go the same taps apply; open the gallery from the dev menu's URL or type the path, then restart the app (not just reload) to check the sample survives.
+
+**Checks done here:** tests (165 pass: 121 new, running the real migrations and SQL on Node's built-in SQLite), type check, lint, Prettier, `npx expo-doctor` (20 of 20), Android and web bundles (`npx expo export`), and `npx @expo/agent-cli status` (Expo Go compatible). With `npx expo start --web` and a script driving headless Chrome at 390 px:
+
+- 16 checks passed on the database screen: isolated page, migration listed, create, all four sets and targets shown, kept after a reload, kept after closing and reopening the browser, the tabs still working, delete, still deleted after a reload, and no console errors or warnings.
+- With the two headers stripped by a proxy, the screen showed the clear storage error, and Today, Feed, Progress and Profile all still worked, with no console errors.
+
+I looked at the screenshots. The script isn't in the repo.
+
+The tests cover:
+
+- a new database
+- running migrations twice
+- a failed migration (rolled back, earlier data kept, recovers when fixed)
+- a newer database
+- one unfinished workout
+- blank RIR, RIR 0 and 5, and rejected RIR 6, −1, 2.5 and text
+- invalid values in every table
+- kg and lb stored exactly (including 22.7)
+- soft deletes, including a deleted workout disappearing from history, progress, per-exercise and live queries
+- archived exercises still showing in old workouts
+- set and exercise order, adding after a delete, and reordering (a check: removing the two-phase step makes 5 tests fail)
+- routine edits and deletes not changing workouts
+- paging with equal start times
+- date ranges that cross a Monday-to-Sunday week and a new year, and a late-night workout whose UTC date is the next day
+
+**Dependencies added:**
+
+- `expo-sqlite` (`npx expo install`, ~58.0): the local database, already chosen in PROJECT.md. React Native has no database of its own. Part of the Expo SDK, runs in Expo Go and on web (with the Metro setup above).
+- `expo-crypto` (`npx expo install`, ~58.0): `randomUUID()` for IDs made on the device. React Native has no secure random UUID, and `Math.random` isn't safe for IDs that must never clash during sync. Part of the Expo SDK, runs in Expo Go and on web.
+- No test dependency: Jest uses Node's built-in `node:sqlite` (Node 22.5 or newer; we have 24). A small type file (`src/db/testing/node-sqlite.d.ts`) declares just the parts used, because the project's tsconfig loads only Jest's types.
+
+**Known issues:**
+
+- Not yet tested on a phone. Everything above was checked in Chrome on Windows. Untested: expo-sqlite in Expo Go on Android and iOS, data surviving an app restart on a phone, WAL mode, upper-case UUIDs from iOS being lowered, and the dev screen's layout on real devices.
+- Tested in Chrome only. Firefox and Edge should work; Safari is expected to show the storage error, because it doesn't support `Cross-Origin-Embedder-Policy: credentialless`.
+- A web deployment must send the same two headers (the Expo docs say so; `expo-router`'s `headers` option covers Expo Hosting). Not needed until we deploy web.
+- Node prints "SQLite is an experimental feature" once per test file. It's harmless; `node:sqlite` is still marked experimental in Node 24.
+- Positions can have gaps after deletes (0, 2, 3). Order is still correct, and the next reorder renumbers 0, 1, 2.
+- `getSetsBetween` returns sets not done yet and the workout in progress too (raw data); the science functions must filter on `completedAt` and `setType`. `getSetsForExercise` returns done sets only.
+- The sample is found by its notes text and exercise name. That's fine for a dev tool, but a real user could in theory type the same notes.
+- The database doesn't check that a done set on an external-load exercise has a weight; that crosses tables. The logging screen (step 6) should require it.
+- Drop sets and the training math: open as A7, settled in step 10.
+- No `needs source` items in this step.
+
 ## Step 3.5: Final navigation and screen structure (2026-12-23, Ruhan)
 
 Numbered from the 30-step plan. Built in two stages: three draft logo marks in the gallery, then, after Ruhan picked **C. Blocks**, the navigation built around it. No logging, database, accounts, messaging or charts.
