@@ -1,0 +1,337 @@
+import { Redirect } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppText, type TextVariant } from '../../src/components/AppText';
+import { Button } from '../../src/components/Button';
+import { Card } from '../../src/components/Card';
+import { Chip } from '../../src/components/Chip';
+import { InlineMessage } from '../../src/components/InlineMessage';
+import { NumberStepper } from '../../src/components/NumberStepper';
+import { Screen } from '../../src/components/Screen';
+import { useTheme, type Theme } from '../../src/theme';
+import { contrastRatio } from '../../src/theme/contrast';
+
+/**
+ * Development-only design gallery: every token, component and state. Not a tab; open it at
+ * /dev/gallery. In a production build it redirects to the app.
+ */
+export default function GalleryRoute() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <Gallery />;
+}
+
+function Gallery() {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
+  return (
+    <Screen
+      title="Design gallery"
+      eyebrow="Development only · all values are sample data"
+      bottomInset
+    >
+      <Section title="Colors" styles={styles}>
+        <Card>
+          {colorRows(t).map(([name, hex]) => (
+            <View key={name} style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: hex }]} />
+              <AppText variant="label" style={styles.flex}>
+                {name}
+              </AppText>
+              <AppText variant="label" tone="muted">
+                {hex} · {contrastRatio(hex, t.colors.bg).toFixed(1)}:1 on bg
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      </Section>
+
+      <Section
+        title="Heat scale"
+        note="Only for training effort and progress, always next to a number or label."
+        styles={styles}
+      >
+        <Card>
+          <View style={styles.heatRow}>
+            {t.colors.heat.map((hex, i) => (
+              <View key={hex} style={styles.heatStop}>
+                <View style={[styles.heatBar, { backgroundColor: hex }]} />
+                <AppText variant="label" tone="muted">
+                  {i + 1}
+                </AppText>
+              </View>
+            ))}
+          </View>
+          <AppText variant="caption" tone="muted">
+            1 dull ember · 3 orange · 5 white-hot
+          </AppText>
+        </Card>
+      </Section>
+
+      <Section title="Type" styles={styles}>
+        <Card>
+          {(Object.keys(t.type) as TextVariant[]).map((v) => (
+            <View key={v} style={styles.typeRow}>
+              <AppText variant="label" tone="muted">
+                {v} · {t.type[v].fontSize}
+              </AppText>
+              <AppText variant={v}>
+                {v.startsWith('number') ? '102.5' : v === 'glyph' ? '+ −' : 'Bench press'}
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      </Section>
+
+      <Section title="Spacing and radius" styles={styles}>
+        <Card>
+          {Object.entries(t.space).map(([name, px]) => (
+            <View key={name} style={styles.swatchRow}>
+              <AppText variant="label" tone="muted" style={styles.tokenName}>
+                {name} {px}
+              </AppText>
+              <View style={[styles.spaceBar, { width: px }]} />
+            </View>
+          ))}
+          <View style={styles.radiusRow}>
+            {Object.entries(t.radius).map(([name, r]) => (
+              <View key={name} style={styles.radiusItem}>
+                <View style={[styles.radiusBox, { borderRadius: Math.min(r, t.space.xl) }]} />
+                <AppText variant="label" tone="muted">
+                  {name}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </Card>
+      </Section>
+
+      <ButtonsSection styles={styles} />
+      <CardsSection styles={styles} />
+      <SteppersSection styles={styles} />
+      <ChipsSection styles={styles} />
+
+      <Section title="Messages" styles={styles}>
+        <InlineMessage tone="warning">Sample warning text.</InlineMessage>
+        <InlineMessage tone="error">Sample error text.</InlineMessage>
+      </Section>
+
+      <Section
+        title="Screen"
+        note="This page is a Screen: safe areas, scrolling, eyebrow and title, and a 640 px maximum width on wide windows."
+        styles={styles}
+      />
+    </Screen>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+function Section({
+  title,
+  note,
+  children,
+  styles,
+}: {
+  title: string;
+  note?: string;
+  children?: ReactNode;
+  styles: Styles;
+}) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="heading" accessibilityRole="header">
+        {title}
+      </AppText>
+      {note ? (
+        <AppText variant="caption" tone="muted">
+          {note}
+        </AppText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+function ButtonsSection({ styles }: { styles: Styles }) {
+  const [presses, setPresses] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const bump = () => setPresses((n) => n + 1);
+  return (
+    <Section
+      title="Button"
+      note="Press and hold any enabled button to see its pressed state."
+      styles={styles}
+    >
+      <AppText variant="label" tone="muted">
+        Sample presses: {presses}
+      </AppText>
+      <Button label="Primary" onPress={bump} />
+      <Button label="Secondary" variant="secondary" onPress={bump} />
+      <Button label="Primary disabled" onPress={bump} disabled />
+      <Button label="Secondary disabled" variant="secondary" onPress={bump} disabled />
+      <Button label="Primary loading" onPress={bump} loading />
+      <Button label="Secondary loading" variant="secondary" onPress={bump} loading />
+      <Button
+        label={loading ? 'Stop loading' : 'Load "Save set"'}
+        variant="secondary"
+        onPress={() => setLoading((l) => !l)}
+      />
+      <Button label="Save set" onPress={bump} loading={loading} />
+    </Section>
+  );
+}
+
+function CardsSection({ styles }: { styles: Styles }) {
+  const [taps, setTaps] = useState(0);
+  return (
+    <Section title="Card" styles={styles}>
+      <Card>
+        <AppText variant="bodyStrong">Default card</AppText>
+        <AppText tone="muted">Grouped content on a tone-raised surface.</AppText>
+      </Card>
+      <Card
+        onPress={() => setTaps((n) => n + 1)}
+        accessibilityLabel={`Pressable card, tapped ${taps} times`}
+      >
+        <AppText variant="bodyStrong">Pressable card</AppText>
+        <AppText tone="muted">Has a hairline border. Sample taps: {taps}</AppText>
+      </Card>
+    </Section>
+  );
+}
+
+function SteppersSection({ styles }: { styles: Styles }) {
+  const [kg, setKg] = useState<number | null>(82.5);
+  const [reps, setReps] = useState<number | null>(8);
+  const [lb, setLb] = useState<number | null>(135);
+  const [empty, setEmpty] = useState<number | null>(null);
+  const [low, setLow] = useState<number | null>(0);
+  const [high, setHigh] = useState<number | null>(30);
+  return (
+    <Section
+      title="NumberStepper"
+      note="Tap − or + to step, hold to speed up, tap the number to type. Try 8.5 reps, 999 kg or letters."
+      styles={styles}
+    >
+      <NumberStepper
+        label="Weight"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={kg}
+        onChange={setKg}
+      />
+      <NumberStepper
+        label="Reps"
+        unit="reps"
+        step={1}
+        min={0}
+        max={100}
+        integer
+        value={reps}
+        onChange={setReps}
+      />
+      <NumberStepper
+        label="Weight (pounds)"
+        unit="lb"
+        step={5}
+        min={0}
+        max={1000}
+        value={lb}
+        onChange={setLb}
+      />
+      <NumberStepper
+        label="Empty"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={empty}
+        onChange={setEmpty}
+      />
+      <NumberStepper
+        label="At minimum"
+        unit="reps"
+        step={1}
+        min={0}
+        max={30}
+        integer
+        value={low}
+        onChange={setLow}
+      />
+      <NumberStepper
+        label="At maximum"
+        unit="reps"
+        step={1}
+        min={0}
+        max={30}
+        integer
+        value={high}
+        onChange={setHigh}
+      />
+      <NumberStepper
+        label="Disabled"
+        unit="kg"
+        step={2.5}
+        min={0}
+        max={500}
+        value={60}
+        onChange={() => {}}
+        disabled
+      />
+    </Section>
+  );
+}
+
+function ChipsSection({ styles }: { styles: Styles }) {
+  const [selected, setSelected] = useState<'chest' | 'back'>('chest');
+  return (
+    <Section title="Chip" styles={styles}>
+      <View style={styles.chipRow}>
+        <Chip label="Chest" selected={selected === 'chest'} onPress={() => setSelected('chest')} />
+        <Chip label="Back" selected={selected === 'back'} onPress={() => setSelected('back')} />
+        <Chip label="Legs (disabled)" disabled onPress={() => {}} />
+      </View>
+      <AppText variant="caption" tone="muted">
+        Default, selected (filled with a check mark) and disabled. Sample labels.
+      </AppText>
+    </Section>
+  );
+}
+
+function colorRows(t: Theme): [string, string][] {
+  const { heat: _heat, ...rest } = t.colors;
+  return Object.entries(rest);
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    section: { gap: t.space.md },
+    flex: { flex: 1 },
+    swatchRow: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm, flexWrap: 'wrap' },
+    swatch: {
+      width: t.space.lg,
+      height: t.space.lg,
+      borderRadius: t.radius.sm,
+      borderWidth: t.layout.hairline,
+      borderColor: t.colors.borderStrong,
+    },
+    heatRow: { flexDirection: 'row', gap: t.space.xs },
+    heatStop: { flex: 1, alignItems: 'center', gap: t.space.xs },
+    heatBar: { alignSelf: 'stretch', height: t.space.lg, borderRadius: t.radius.sm },
+    typeRow: { gap: t.space.xs, paddingVertical: t.space.xs },
+    tokenName: { minWidth: t.space.xxl + t.space.md },
+    spaceBar: { height: t.space.sm, backgroundColor: t.colors.primary, borderRadius: t.radius.sm },
+    radiusRow: { flexDirection: 'row', gap: t.space.md, flexWrap: 'wrap', paddingTop: t.space.sm },
+    radiusItem: { alignItems: 'center', gap: t.space.xs },
+    radiusBox: {
+      width: t.space.xxl,
+      height: t.space.xxl,
+      borderWidth: t.layout.hairline,
+      borderColor: t.colors.borderStrong,
+      backgroundColor: t.colors.surfaceRaised,
+    },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
+  });
