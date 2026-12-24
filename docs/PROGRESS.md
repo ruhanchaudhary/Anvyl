@@ -2,6 +2,61 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 6, stage 1: Live workout, the anvil in action (2026-12-24, Ruhan)
+
+Numbered from the 30-step plan. Built on `step/5.5-muscle-picker`, so merge that first. **Stage 2 (completing the logging) is not started; it waits for Ruhan's review of this stage.**
+
+**Built:**
+
+- **Starting:** pressing the anvil on Today opens a workout. The anvil lifts to the top, the tabs fade and the logging rises. Closing (or Android's back button) reverses it.
+- **Logging:** add exercises with `ExerciseList`, or create one from there. Log weight, reps and RIR (0 to 5+, or blank). Each set is saved right away. The next set starts from the last one's numbers. Tapping an exercise below makes it the current one.
+- **Heat** (`src/science/workoutHeat.ts`): lower RIR adds more; warmups, blank RIR and RIR 4+ add little and are capped together; time adds at most 0.15. Levels: Cold, Warm, Hot, Blazing, White-hot, always shown in words. All numbers are product choices, not science.
+- **Flare:** logging a set makes the anvil flare and settle, with a haptic, both stronger at low RIR. A flare never makes the mist.
+- **Calm:** the pulse eases to a stop 30 seconds after the last touch, and everything pauses in the background. With reduce motion there is no lift, pulse, mist or flare. Lite mode applies.
+- **Size:** the anvil is as large as it can be while the active set still fits, and small while the keyboard is open.
+- **Development only,** at the bottom of the workout: "Play demo workout" (easy, normal, hard; about 30 seconds; never writes to the database) and "Discard this workout".
+
+**Brought forward from stage 2, because stage 1 can't be used without it:** pressing the anvil again reopens the unfinished workout, so Today already says "Resume workout" and shows its heat.
+
+**Files changed:**
+
+- `src/science/workoutHeat.ts`: heat, levels and flare strength.
+- `src/workout/`: `useWorkout.ts` (load and save), `session.ts` (what Today and the workout share while running), `stage.ts` (anvil size), `demo.ts`, `useDemo.ts`, `useCalm.ts`, `format.ts`.
+- `src/components/`: `WorkoutStage.tsx` (the frame and its animation), `SetLogger.tsx`, `RirPicker.tsx`, `Anvil.tsx`, `WorkoutDevTools.tsx`, `useKeyboardOpen.ts`. `NumberStepper.tsx` now passes on each usable number while it is typed, so "Log set" works with the keyboard open.
+- `src/visuals/`: flare and calm in `BurningAnvil.tsx`; `SkiaPart.tsx` remembers what it loaded, so the second anvil appears at once.
+- `src/db/workouts.ts`: `openWorkout`, the unfinished workout or a new one.
+- `app/workout.tsx`, `app/(tabs)/index.tsx`, `app/_layout.tsx`, `app/library/new.tsx`.
+
+**How to test:**
+
+```sh
+git switch step/6-live-workout
+npm install
+npm test
+npx expo start --clear
+```
+
+- Today: press the anvil. Close it with the X, and press it again.
+- In the workout, scroll to the bottom, pick Hard and tap **Play demo workout**. Watch the anvil for 30 seconds. Repeat with Easy.
+- Tap **Close demo**, then **Add exercise**. Enter weight and reps, pick RIR 0 and tap **Log set**. Then try RIR 5+ and blank.
+- Leave the phone alone for 30 seconds: the pulse stops. Touch the screen: it starts.
+- Close and reopen the app: Today says "Resume workout", and the sets are there.
+- **Discard this workout** starts over.
+
+**Checks done here:** 309 unit tests, type check, lint, Prettier, and Android, iOS and web production builds. In headless Chrome at 360 × 640 and 430 × 932: opening, closing, typing, logging, blank RIR, a refused number, creating an exercise, refresh and discard, with no console errors. The active set fits at both sizes, and at 360 × 740 with text at 1.5×. The lift took 468 ms, and the anvil was visible in every frame. The three demos end at Warm, Blazing and White-hot; Hard gets there after 28.8 of 30 seconds.
+
+**Still to test on a phone** (nothing here has run on one): how heavy the lift feels and whether it stutters; the haptics; the real keyboard, above all on Android; whether taps in the third of a second while closing are missed; the notch and status bar; the system's large text; VoiceOver and TalkBack; creating an exercise from the workout on iPhone; the frame rate at White-hot; battery use.
+
+**Dependencies added:** none. Zustand is still not installed: the little that screens share fits in `session.ts`.
+
+**Known issues:**
+
+- Every set counts as a working set, and a lift can be logged without a weight, until stage 2.
+- There is no way to finish a workout until stage 2. In a production build there would be no way to end one at all, so don't release this stage.
+- Drop sets heat the anvil like working sets. That is only about the glow; A7 stays open.
+- On web, refreshing the page sometimes shows "couldn't open local storage", because the old page still holds the file. "Try again" fixes it. No data is lost. Phones don't use this storage.
+- Settings has no kg or lb choice yet, so new sets use lb.
+
 ## Step 5.5: Muscle picker (2026-12-24, Ruhan)
 
 Numbered from the 30-step plan. Built on `step/5.25-visual-lab`, so merge that first. Ruhan approved the three colors in the gallery before the rest was built.

@@ -81,14 +81,15 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 
 | Tab | What it holds |
 | --- | --- |
-| Today | Only the large Anvyl logo, which is the button, with a small "Start workout" label (or "Resume workout" when one is open). No cards or stats. It opens the workout full screen. |
+| Today | Only the large burning anvil (cold until work is logged), which is the button, with a small "Start workout" label (or "Resume workout" when one is open). No cards or stats. It opens the workout full screen. |
 | Feed | Friends' sessions. A messages button at the top right opens Messages (Direct and Groups). |
 | Progress | In order: the body map (the hero, most of the first screen, with a Heat / Change switch and a week scrubber), Lifts (what moved, held or stalled), and the Weekly score. |
 | Profile | Name, photo and streak, then two views: Sessions (past workouts) and Lifts (best and recent numbers per exercise). Settings is a gear at the top right. The exercise library opens from Lifts. |
 
 Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
-- While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until workouts exist.
+- While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until step 6, stage 2.
+- Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
 - Profile keeps its current view in the URL (`/profile?view=lifts`).
 
@@ -144,7 +145,8 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 - Stepper buttons are at least 56 px; every other target at least 44 px.
 - Press feedback starts on touch and never delays the action: a tone change, plus a short shrink on cards and stepper buttons. With reduce motion on, there is no shrink.
-- A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web.
+- A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web. Logging a set gives a firmer one at lower RIR (`setHaptic`).
+- The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
 
 **Accessibility.**
 
@@ -164,7 +166,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 | State | Zustand |
 | Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
-| Body map and burning anvil | @shopify/react-native-skia 2.14 (the version Expo SDK 58 recommends; don't move to Skia 3 before an SDK step). Still in the development lab only |
+| Body map and burning anvil | @shopify/react-native-skia 2.14 (the version Expo SDK 58 recommends; don't move to Skia 3 before an SDK step). Used through `SkiaPart`: the anvil by `Anvil` on Today and in the workout, the body map by `MuscleMap` |
 | Gestures | react-native-gesture-handler |
 | Icons and logo | react-native-svg |
 | Tests | Jest |
@@ -196,6 +198,7 @@ src/state/        Zustand stores
 src/components/   Shared UI
 src/theme/        Colors, type, spacing, motion
 src/library/      Exercise search, form logic and labels
+src/workout/      The live workout: loading and saving it, what Today shares with it, and the demo
 src/visuals/      Body map and burning anvil (Skia), their artwork, and the lab
 src/content/      Evidence cards
 docs/             PROGRESS.md
@@ -290,6 +293,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 4 (2026-12-23): local storage.** Step 4 of the 30-step plan builds the SQLite tables, migrations and typed repository (the schema half of roadmap 1.3). Step 5 adds the starter exercise list, and step 10 is the training math step.
 
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
+
+**Step 6 (2026-12-24, in progress): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2, after Ruhan's review: set types, editing, resuming, the WorkoutBar and finishing.
 
 **Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
 
