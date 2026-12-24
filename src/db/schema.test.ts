@@ -199,6 +199,9 @@ describe('exercises', () => {
     ['custom flag 2', { is_custom: 2 }],
     ['archived flag 2', { is_archived: 2 }],
     ['blank name', { name: '' }],
+    ['unknown movement', { movement: 'both' }],
+    ['unknown weight entry', { weight_entry: 'per_leg' }],
+    ['nicknames that are not a list', { nicknames: '"RDL"' }],
   ])('rejects %s', async (_label, values) => {
     await rejects(exercise(values));
   });
@@ -214,9 +217,18 @@ describe('exercises', () => {
     await link({ id: id(80) });
     await expect(link({ muscle_key: 'pecs' })).rejects.toThrow(/FOREIGN KEY/);
     await rejects(link({ muscle_key: 'triceps', role: 'main' }));
-    await expect(link({ role: 'secondary' })).rejects.toThrow(/UNIQUE/);
+    await expect(link({ role: 'secondary', level: 1 })).rejects.toThrow(/UNIQUE/);
     await db.driver.run('UPDATE exercise_muscles SET deleted_at = ? WHERE id = ?', [T2, id(80)]);
-    await link({ role: 'secondary' });
+    await link({ role: 'secondary', level: 1 });
+  });
+
+  it('gives every secondary muscle a level of 1 or 2, and primary muscles none', async () => {
+    const link = (values: Record<string, SqlValue>) =>
+      insert('exercise_muscles', { exercise_id: EXERCISE, ...values });
+    await rejects(link({ muscle_key: 'chest', role: 'secondary' }));
+    await rejects(link({ muscle_key: 'chest', role: 'secondary', level: 3 }));
+    await rejects(link({ muscle_key: 'chest', role: 'primary', level: 1 }));
+    await link({ muscle_key: 'chest', role: 'secondary', level: 2 });
   });
 });
 

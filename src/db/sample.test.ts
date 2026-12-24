@@ -47,7 +47,8 @@ it('deletes only the sample workout and its exercise', async () => {
   expect(await deleteSampleWorkout(db)).toEqual({ workouts: 1, exercises: 1 });
   expect(await getSampleWorkout(db)).toBeNull();
   expect(await getExercise(db, sampleExerciseId)).toBeNull();
-  expect((await listExercises(db)).map((e) => e.id)).toEqual([realExercise.id]);
+  const custom = (await listExercises(db)).filter((e) => e.isCustom);
+  expect(custom.map((e) => e.id)).toEqual([realExercise.id]);
   expect((await listFinishedWorkouts(db)).workouts.map((w) => w.id)).toEqual([real.workout.id]);
   expect(await deleteSampleWorkout(db)).toEqual({ workouts: 0, exercises: 0 });
 });

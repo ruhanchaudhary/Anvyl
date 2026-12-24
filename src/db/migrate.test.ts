@@ -15,7 +15,7 @@ function open() {
 describe('runMigrations', () => {
   it('builds a new database from nothing', async () => {
     const { driver, close } = open();
-    expect(await runMigrations(driver, now)).toEqual([1]);
+    expect(await runMigrations(driver, now)).toEqual([1, 2]);
 
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
@@ -35,6 +35,7 @@ describe('runMigrations', () => {
     const log = await driver.all('SELECT id, name, applied_at FROM schema_migrations');
     expect(log).toEqual([
       { id: 1, name: 'initial tables', applied_at: '2026-12-23T12:00:00.000Z' },
+      { id: 2, name: 'exercise library', applied_at: '2026-12-23T12:00:00.000Z' },
     ]);
     close();
   });
@@ -64,7 +65,7 @@ describe('runMigrations', () => {
     expect(await driver.first('SELECT weekly_session_goal FROM settings')).toEqual({
       weekly_session_goal: 5,
     });
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }, { id: 2 }]);
     close();
   });
 
@@ -74,48 +75,48 @@ describe('runMigrations', () => {
     await driver.run('UPDATE settings SET weekly_session_goal = 4');
 
     const broken: Migration = {
-      id: 2,
+      id: 3,
       name: 'broken',
       sql: 'CREATE TABLE extra (x INTEGER) STRICT; INSERT INTO no_such_table VALUES (1);',
     };
     const failure = runMigrations(driver, now, [...MIGRATIONS, broken]);
     await expect(failure).rejects.toBeInstanceOf(MigrationError);
     await expect(failure).rejects.toThrow(
-      /Database update 2 \(broken\) failed and was rolled back\. Your saved data was not changed\./,
+      /Database update 3 \(broken\) failed and was rolled back\. Your saved data was not changed\./,
     );
 
     // Its first statement was undone, it isn't logged, and older data is untouched.
     expect(await driver.first("SELECT name FROM sqlite_master WHERE name = 'extra'")).toBeNull();
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }, { id: 2 }]);
     expect(await driver.first('SELECT weekly_session_goal FROM settings')).toEqual({
       weekly_session_goal: 4,
     });
 
     // A fixed version of the migration then applies normally.
     const fixed: Migration = {
-      id: 2,
+      id: 3,
       name: 'fixed',
       sql: 'CREATE TABLE extra (x INTEGER) STRICT;',
     };
-    expect(await runMigrations(driver, now, [...MIGRATIONS, fixed])).toEqual([2]);
+    expect(await runMigrations(driver, now, [...MIGRATIONS, fixed])).toEqual([3]);
     close();
   });
 
   it('stops at the first failure and does not run later migrations', async () => {
     const { driver, close } = open();
-    const later: Migration = { id: 3, name: 'later', sql: 'CREATE TABLE later (x INTEGER);' };
-    const broken: Migration = { id: 2, name: 'broken', sql: 'NOT SQL' };
+    const later: Migration = { id: 4, name: 'later', sql: 'CREATE TABLE later (x INTEGER);' };
+    const broken: Migration = { id: 3, name: 'broken', sql: 'NOT SQL' };
     await expect(runMigrations(driver, now, [...MIGRATIONS, broken, later])).rejects.toThrow(
       MigrationError,
     );
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([{ id: 1 }, { id: 2 }]);
     expect(await driver.first("SELECT name FROM sqlite_master WHERE name = 'later'")).toBeNull();
     close();
   });
 
   it('refuses a database from a newer app version without touching it', async () => {
     const { driver, close } = open();
-    const newer: Migration = { id: 2, name: 'newer', sql: 'CREATE TABLE newer (x INTEGER);' };
+    const newer: Migration = { id: 3, name: 'newer', sql: 'CREATE TABLE newer (x INTEGER);' };
     await runMigrations(driver, now, [...MIGRATIONS, newer]);
     await expect(runMigrations(driver, now)).rejects.toThrow(/newer version of the app/);
     expect(
@@ -126,7 +127,7 @@ describe('runMigrations', () => {
 
   it('rejects migrations that are not numbered 1, 2, 3 in order', async () => {
     const { driver, close } = open();
-    const skip: Migration = { id: 3, name: 'skip', sql: 'SELECT 1;' };
+    const skip: Migration = { id: 4, name: 'skip', sql: 'SELECT 1;' };
     await expect(runMigrations(driver, now, [...MIGRATIONS, skip])).rejects.toThrow(/in order/);
     close();
   });

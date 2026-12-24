@@ -27,6 +27,17 @@ export type Equipment = (typeof EQUIPMENT)[number];
 export const MUSCLE_ROLES = ['primary', 'secondary'] as const;
 export type MuscleRole = (typeof MUSCLE_ROLES)[number];
 
+/** How hard a secondary muscle works: 1 works hard but isn't the target, 2 works less. */
+export const SECONDARY_LEVELS = [1, 2] as const;
+export type SecondaryLevel = (typeof SECONDARY_LEVELS)[number];
+
+export const MOVEMENTS = ['compound', 'isolation'] as const;
+export type Movement = (typeof MOVEMENTS)[number];
+
+/** Whether a set's weight is the whole load, or one side of a pair (two dumbbells, two cables). */
+export const WEIGHT_ENTRIES = ['total', 'per_hand'] as const;
+export type WeightEntry = (typeof WEIGHT_ENTRIES)[number];
+
 export const SET_TYPES = ['warmup', 'working', 'drop'] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
@@ -71,12 +82,18 @@ type Synced = {
   updatedAt: IsoTime;
 };
 
-export type ExerciseMuscle = { muscle: MuscleKey; role: MuscleRole };
+/** Only secondary muscles have a level. */
+export type ExerciseMuscle =
+  | { muscle: MuscleKey; role: 'primary' }
+  | { muscle: MuscleKey; role: 'secondary'; level: SecondaryLevel };
 
 export type Exercise = Synced & {
   name: string;
+  nicknames: string[];
   equipment: Equipment;
   loadType: LoadType;
+  movement: Movement;
+  weightEntry: WeightEntry;
   loadIncrement: number | null;
   loadIncrementUnit: WeightUnit | null;
   isCustom: boolean;
