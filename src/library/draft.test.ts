@@ -1,16 +1,18 @@
 /** @jest-environment node */
-import { createExercise } from '../db/exercises';
+import { createExercise, listExercises } from '../db/exercises';
 import { createTestDb } from '../db/testing/testDb';
 import {
   checkDraft,
   draftFrom,
+  draftLevels,
   emptyDraft,
   musclesChanged,
   resolveOptions,
-  togglePrimary,
-  toggleSecondary,
+  removeMuscle,
+  toggleMuscle,
   type ExerciseDraft,
 } from './draft';
+import { groupByLevel, levelsOf, MUSCLE_LEVELS } from './labels';
 
 const draft = (over: Partial<ExerciseDraft> = {}): ExerciseDraft => ({
   ...emptyDraft('Zercher squat'),
@@ -73,18 +75,73 @@ it.each(['0', '-5', 'five', '1001', '1e3', '5.', '.'])('rejects "%s" as the weig
   expect(result.ok ? null : result.errors.increment).toMatch(/above 0/);
 });
 
-it('keeps each muscle in one place', () => {
-  let d = toggleSecondary(draft(), 'glutes', 1);
-  expect(d.secondary).toEqual({ glutes: 1 });
-  d = toggleSecondary(d, 'glutes', 2);
-  expect(d.secondary).toEqual({ glutes: 2 });
-  d = togglePrimary(d, 'glutes');
-  expect([d.primary, d.secondary]).toEqual([['quads', 'glutes'], {}]);
-  d = toggleSecondary(d, 'quads', 1);
-  expect([d.primary, d.secondary]).toEqual([['glutes'], { quads: 1 }]);
-  d = toggleSecondary(d, 'quads', 1);
-  expect(d.secondary).toEqual({});
-  expect(togglePrimary(d, 'glutes').primary).toEqual([]);
+describe('picking muscles', () => {
+  it('gives a muscle the picked level, and several can share one', () => {
+    let d = toggleMuscle(emptyDraft(), 'chest', 'primary');
+    d = toggleMuscle(d, 'triceps', 1);
+    d = toggleMuscle(d, 'side_delts', 1);
+    d = toggleMuscle(d, 'abs', 2);
+    expect(draftLevels(d)).toEqual({ chest: 'primary', triceps: 1, side_delts: 1, abs: 2 });
+  });
+
+  it.each([
+    ['primary', 1],
+    ['primary', 2],
+    [1, 'primary'],
+    [1, 2],
+    [2, 'primary'],
+    [2, 1],
+  ] as const)('moves a muscle from %s to %s, never keeping both', (from, to) => {
+    const before = toggleMuscle(draft(), 'glutes', from);
+    const after = toggleMuscle(before, 'glutes', to);
+    expect(draftLevels(after)).toEqual({ quads: 'primary', glutes: to });
+    expect(after.primary.includes('glutes') && 'glutes' in after.secondary).toBe(false);
+    // The draft it came from is untouched.
+    expect(draftLevels(before)).toEqual({ quads: 'primary', glutes: from });
+  });
+
+  it.each(MUSCLE_LEVELS)('removes a muscle tapped again at %s', (level) => {
+    const d = toggleMuscle(toggleMuscle(draft(), 'glutes', level), 'glutes', level);
+    expect(draftLevels(d)).toEqual({ quads: 'primary' });
+  });
+
+  it('removes a muscle at any level from its chip', () => {
+    const d = draft({ primary: ['quads', 'glutes'], secondary: { abs: 1, calves: 2 } });
+    expect(draftLevels(removeMuscle(removeMuscle(d, 'quads'), 'calves'))).toEqual({
+      glutes: 'primary',
+      abs: 1,
+    });
+    expect(draftLevels(removeMuscle(d, 'lats'))).toEqual(draftLevels(d));
+  });
+
+  it('asks for a primary muscle once the last one is moved or removed', () => {
+    for (const d of [toggleMuscle(draft(), 'quads', 1), removeMuscle(draft(), 'quads')]) {
+      const result = checkDraft(d);
+      expect(result.ok ? null : result.errors.primary).toMatch(/at least one primary/);
+    }
+  });
+
+  it('groups muscles by level in a fixed order, leaving out empty levels', () => {
+    expect(groupByLevel({ abs: 2, triceps: 'primary', chest: 'primary' })).toEqual([
+      { level: 'primary', muscles: ['chest', 'triceps'] },
+      { level: 2, muscles: ['abs'] },
+    ]);
+    expect(groupByLevel({})).toEqual([]);
+  });
+});
+
+it('loads the muscles of a saved exercise, ready to change', async () => {
+  const db = await createTestDb();
+  const bench = (await listExercises(db)).find((e) => e.name === 'Barbell bench press');
+  if (!bench) throw new Error('Expected the built-in bench press');
+  const d = draftFrom(bench);
+  expect(draftLevels(d)).toEqual(levelsOf(bench.muscles));
+  expect(draftLevels(d).chest).toBe('primary');
+  const changed = checkDraft(toggleMuscle(d, 'chest', 2));
+  expect(changed.ok).toBe(false);
+  const moved = checkDraft(toggleMuscle(d, 'abs', 2));
+  expect(moved.ok && musclesChanged(bench.muscles, moved.input.muscles)).toBe(true);
+  db.close();
 });
 
 it('saves an exercise and opens it again unchanged', async () => {

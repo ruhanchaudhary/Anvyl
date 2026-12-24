@@ -85,4 +85,8 @@ export const layout = {
   /** The body map hero takes this share of the window height, but never less than heroMin. */
   heroFraction: 0.62,
   heroMin: 360,
+  /** The body map in the exercise form: tall enough to tap small muscles, with room to scroll. */
+  muscleMapPicker: 480,
+  /** The color of a muscle level, next to its name. */
+  levelDot: 14,
 } as const;

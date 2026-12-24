@@ -1,10 +1,12 @@
-import type {
-  Equipment,
-  Exercise,
-  LoadType,
-  Movement,
-  MuscleKey,
-  SecondaryLevel,
+import {
+  MUSCLE_KEYS,
+  type Equipment,
+  type Exercise,
+  type ExerciseMuscle,
+  type LoadType,
+  type Movement,
+  type MuscleKey,
+  type SecondaryLevel,
 } from '../db/types';
 
 // Words the screens use for stored values. A test checks the muscle names match the database's.
@@ -68,6 +70,23 @@ export const MUSCLE_LEVEL_NAMES: Record<MuscleLevel, string> = {
 
 export function primaryMuscles(exercise: Pick<Exercise, 'muscles'>): MuscleKey[] {
   return exercise.muscles.filter((m) => m.role === 'primary').map((m) => m.muscle);
+}
+
+export type MuscleLevels = Partial<Record<MuscleKey, MuscleLevel>>;
+
+/** The level of every muscle an exercise uses. */
+export function levelsOf(muscles: readonly ExerciseMuscle[]): MuscleLevels {
+  return Object.fromEntries(
+    muscles.map((m) => [m.muscle, m.role === 'primary' ? 'primary' : m.level]),
+  );
+}
+
+/** The levels that have muscles, in order, for lists. */
+export function groupByLevel(levels: MuscleLevels): { level: MuscleLevel; muscles: MuscleKey[] }[] {
+  return MUSCLE_LEVELS.map((level) => ({
+    level,
+    muscles: MUSCLE_KEYS.filter((m) => levels[m] === level),
+  })).filter((group) => group.muscles.length > 0);
 }
 
 export function muscleList(muscles: readonly MuscleKey[]): string {
