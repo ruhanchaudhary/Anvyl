@@ -11,9 +11,12 @@ export type SkiaPartProps<P extends object> = {
   failed: (error: string, retry: () => void) => ReactNode;
 };
 
+/** What each `load` gave, so a second use of the same function draws at once, with no flash. */
+const ready = new WeakMap<() => Promise<unknown>, unknown>();
+
 /** Loads Skia, then one component that uses it. A failure stays inside this part of the screen. */
 export function SkiaPart<P extends object>({ load, props, loading, failed }: SkiaPartProps<P>) {
-  const [Loaded, setLoaded] = useState<ComponentType<P> | null>(null);
+  const [Loaded, setLoaded] = useState(() => (ready.get(load) as ComponentType<P>) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -22,6 +25,7 @@ export function SkiaPart<P extends object>({ load, props, loading, failed }: Ski
     loadSkia()
       .then(load)
       .then((module) => {
+        ready.set(load, module.default);
         if (current) setLoaded(() => module.default);
       })
       .catch((e: unknown) => {

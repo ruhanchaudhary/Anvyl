@@ -16,6 +16,14 @@ export function heavyHaptic(): void {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
 
+/** A set was logged: firmer the harder it was. `strength` is 0 to 1. Nothing on web. */
+export function setHaptic(strength: number): void {
+  if (Platform.OS === 'web') return;
+  const { Heavy, Medium, Light } = Haptics.ImpactFeedbackStyle;
+  const style = strength >= 0.85 ? Heavy : strength >= 0.55 ? Medium : Light;
+  Haptics.impactAsync(style).catch(() => {});
+}
+
 /** A light tap: a muscle was picked, or the body map settled after a turn. Nothing on web. */
 export function lightHaptic(): void {
   if (Platform.OS === 'web') return;

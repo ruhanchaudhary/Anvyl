@@ -3,15 +3,30 @@ import {
   approach,
   clamp01,
   fadeToBack,
+  flaredHeat,
   heatColor,
   hexToRgb,
   isBack,
+  MIST_FROM,
   pulseShare,
   settleTurn,
   turnView,
 } from './heat';
 
 const stops = darkColors.heat.map(hexToRgb);
+
+describe('flaredHeat', () => {
+  it('leaves the heat alone without a flare, and adds to it with one', () => {
+    expect(flaredHeat(0.4, 0)).toBe(0.4);
+    expect(flaredHeat(0.4, 1)).toBeGreaterThan(flaredHeat(0.4, 0.5));
+    expect(flaredHeat(0.4, 0.5)).toBeGreaterThan(0.4);
+  });
+
+  it('never makes mist by itself, and never dims hotter metal', () => {
+    expect(flaredHeat(0.8, 1)).toBe(MIST_FROM);
+    expect(flaredHeat(0.95, 1)).toBe(0.95);
+  });
+});
 
 describe('heat', () => {
   it('starts at the first stop and ends at the last', () => {
