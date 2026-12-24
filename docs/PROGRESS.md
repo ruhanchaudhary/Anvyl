@@ -2,15 +2,78 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 6, stage 2: Live workout, the logging completed (2026-12-24, Ruhan)
+
+On the same branch as stage 1, `step/6-live-workout`. Ruhan chose to test on a phone only after this stage, so **neither stage has run on a phone yet**.
+
+**Built:**
+
+- **Heat, retuned** at Ruhan's request: about 11 sets at RIR 0 to 1 (8 or 9 exercises, 1 or 2 sets each) now reach White-hot in about 50 minutes. Easy workouts still can't. The Hard demo is now this workout.
+- **Sets:** one active set, with a Warmup switch beside "Log set". The next set copies the last, so a matching one takes one tap. A lift with weight needs a weight; bodyweight and assisted ones don't. The label says what to enter: total, per hand, added weight or assistance.
+- **RIR** is explained the first time, until the first set is logged. After that the text is behind an info button. It says a blank RIR won't count as a hard set.
+- **Editing:** tap a set to change, move or delete it. The "..." button moves or removes an exercise. Deleting shows Undo for 8 seconds. Heat follows every change.
+- **Resuming:** a set being entered is saved too, and elapsed time comes from the saved start time. Closing shows the bar above the tabs, on every tab.
+- **Finishing** always asks first. It names sets not marked done and leaves them out, offers to discard an empty workout, and if the last set was over 3 hours ago offers to end there. The summary shows duration, exercises and sets done, with a success haptic, while the anvil cools for about half a minute.
+
+**Files changed:**
+
+- `src/db/logging.ts`: undone sets, undo and finishing. `src/db/migrations/0004_rir_explained.ts`: one new setting. Never edit after merge.
+- `src/workout/logging.ts`: copying, checks, ordering and the summary. Pure and tested. `useSave.ts`: one save at a time. `useWorkout.ts`, `session.ts`, `format.ts` extended.
+- `src/components/`: `ActionDialog.tsx`, `UndoBar.tsx`, `WorkoutExerciseCard.tsx`, `WorkoutSummary.tsx`, `BackCloses.tsx`, `useScrollTop.ts`; `SetLogger.tsx`, `RirPicker.tsx`, `WorkoutStage.tsx`, `WorkoutBar.tsx`, `TodayButton.tsx` extended.
+- `app/workout.tsx`, `app/(tabs)/_layout.tsx` (the bar), `app/(tabs)/index.tsx`.
+- `src/science/workoutHeat.ts`, `src/workout/demo.ts`: the new heat values.
+
+**How to test:**
+
+```sh
+git switch step/6-live-workout
+npm install
+npm test
+npx expo start --clear
+```
+
+- Press the anvil, add Barbell bench press, and read the RIR sentence. Enter weight and reps, tap **Log set**, then tap it again: a second set, with one tap.
+- Tap **Warmup** and log. Tap a logged set: change it, move it, delete it, then **Undo**.
+- Add Pull-up and Dumbbell bench press, and compare the weight labels. Use "..." to move and remove one.
+- Tap + on reps, then force-close the app. Reopen it: the bar and "Resume workout" show, and the changed reps are still there.
+- Go to Feed and open the workout from the bar.
+- **Finish workout:** it names the set you didn't log. Finish, and watch the anvil cool.
+- Start again and finish at once: it offers to discard.
+
+**Checks done here:** 333 unit tests, type check, lint, Prettier, and Android, iOS and web production builds. The tests cover restart and resume, blank RIR, RIR 0 and 5+, kg and lb, deleting and undoing, reordering, an empty workout and an overnight one. In headless Chrome at 360 × 640 and 430 × 932: all of the steps above, the overnight question with the clock moved 9 hours, refresh on the summary, and no console errors.
+
+**Still to test on a phone** (both stages):
+
+- How heavy the lift feels, whether it stutters, and whether taps in the third of a second while closing are missed.
+- Every haptic: press, each RIR, warmup, finishing.
+- The real keyboard, above all on Android: does it cover the reps field, and does "Log set" work while it is open?
+- Force-closing the app in the middle of a set, and leaving it overnight.
+- The system's large text. In Chrome at 360 × 740 with 1.5× text the button ended 5 px below the screen, but Chrome doesn't shrink the anvil for large text and phones do. With the RIR sentence also open it may need a scroll.
+- The notch, the status bar, and the undo bar above the home indicator.
+- VoiceOver and TalkBack, including whether they stay inside the finish question.
+- Opening from the bar, and creating an exercise from the workout on iPhone.
+- The frame rate and battery use at White-hot, with and without Lite mode.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- Settings has no kg or lb choice yet, so a first set starts in lb. Sets saved in kg stay in kg and are copied in kg.
+- Closing the workout while changing a logged set drops that change without asking.
+- A finished workout can't be reopened or edited.
+- Drop sets can't be logged. They are still stored and shown if a workout has them (A7).
+- On web, refreshing sometimes shows "couldn't open local storage", because the old page still holds the file. "Try again" fixes it. Phones don't use this storage.
+- A database opened on this branch can't be opened by an older branch (migration 4), as in step 5.5.
+
 ## Step 6, stage 1: Live workout, the anvil in action (2026-12-24, Ruhan)
 
-Numbered from the 30-step plan. Built on `step/5.5-muscle-picker`, so merge that first. **Stage 2 (completing the logging) is not started; it waits for Ruhan's review of this stage.**
+Numbered from the 30-step plan. Built on `step/5.5-muscle-picker`, so merge that first. Stage 2 is the entry above.
 
 **Built:**
 
 - **Starting:** pressing the anvil on Today opens a workout. The anvil lifts to the top, the tabs fade and the logging rises. Closing (or Android's back button) reverses it.
 - **Logging:** add exercises with `ExerciseList`, or create one from there. Log weight, reps and RIR (0 to 5+, or blank). Each set is saved right away. The next set starts from the last one's numbers. Tapping an exercise below makes it the current one.
-- **Heat** (`src/science/workoutHeat.ts`): lower RIR adds more; warmups, blank RIR and RIR 4+ add little and are capped together; time adds at most 0.15. Levels: Cold, Warm, Hot, Blazing, White-hot, always shown in words. All numbers are product choices, not science.
+- **Heat** (`src/science/workoutHeat.ts`): lower RIR adds more; warmups, blank RIR and RIR 4+ add little and are capped together; time adds at most 0.15. (Stage 2 raised the values.) Levels: Cold, Warm, Hot, Blazing, White-hot, always shown in words. All numbers are product choices, not science.
 - **Flare:** logging a set makes the anvil flare and settle, with a haptic, both stronger at low RIR. A flare never makes the mist.
 - **Calm:** the pulse eases to a stop 30 seconds after the last touch, and everything pauses in the background. With reduce motion there is no lift, pulse, mist or flare. Lite mode applies.
 - **Size:** the anvil is as large as it can be while the active set still fits, and small while the keyboard is open.
@@ -51,11 +114,8 @@ npx expo start --clear
 
 **Known issues:**
 
-- Every set counts as a working set, and a lift can be logged without a weight, until stage 2.
-- There is no way to finish a workout until stage 2. In a production build there would be no way to end one at all, so don't release this stage.
 - Drop sets heat the anvil like working sets. That is only about the glow; A7 stays open.
 - On web, refreshing the page sometimes shows "couldn't open local storage", because the old page still holds the file. "Try again" fixes it. No data is lost. Phones don't use this storage.
-- Settings has no kg or lb choice yet, so new sets use lb.
 
 ## Step 5.5: Muscle picker (2026-12-24, Ruhan)
 

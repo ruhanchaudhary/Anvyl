@@ -88,7 +88,8 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 
 Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
-- While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until step 6, stage 2.
+- While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today.
+- Closing a workout leaves it running. Finishing shows a short summary at `/workout?done=<id>`, so a refresh shows it again.
 - Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
 - Profile keeps its current view in the URL (`/profile?view=lifts`).
@@ -206,7 +207,7 @@ docs/             PROGRESS.md
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -219,6 +220,9 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
   - bodyweight: extra weight added (empty means none)
   - assisted: the amount of assistance
 - **RIR** is a whole number from 0 to 5, or blank. 5 means "5 or more". Blank is stored as empty and is never treated as 0.
+- **A set being entered** in a workout is a row with no `completed_at`, after the exercise's done sets, and an exercise has at most one. It survives closing the app and counts for nothing. Finishing removes it, and exercises with no done sets.
+- **A done set** needs reps, and an external lift also needs a weight above 0 (the app checks the weight; the database doesn't).
+- **Undo** brings a soft-deleted set or exercise back to its old place.
 - **Nothing calculated is stored:** no volume, bests, weekly sets, streaks, scores, workout intensity or duration. Duration is `ended_at` minus `started_at`.
 - **The database enforces** valid values (`CHECK`s on `STRICT` tables), foreign keys (turned on every time it opens), and these rules:
   - At most one unfinished workout (`ended_at` empty), ignoring soft-deleted ones.
@@ -243,7 +247,7 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
-| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0) |
+| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0) |
 | `schema_migrations` | id, name, applied_at |
 
 Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one.
@@ -294,7 +298,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
 
-**Step 6 (2026-12-24, in progress): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2, after Ruhan's review: set types, editing, resuming, the WorkoutBar and finishing.
+**Step 6 (2026-12-24): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2: set types, editing with undo, reordering, resuming, the bar above the tabs and finishing. The final session card, last session's numbers, the rest timer and suggestions are later steps.
 
 **Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
 
