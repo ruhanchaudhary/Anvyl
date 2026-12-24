@@ -29,7 +29,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { stackFallback } from '../navigation/routes';
-import { heatLevel } from '../science/workoutHeat';
 import { useTheme, type Theme } from '../theme';
 import { useReducedMotion } from '../theme/useReducedMotion';
 import { ANVIL_MARK_SHARE } from '../visuals/presets';
@@ -44,8 +43,14 @@ export type WorkoutStageHandle = { close: () => void };
 
 export type WorkoutStageProps = {
   heat: number;
+  /** The heat in words, under the anvil. */
+  status: string;
   flare: Flare | null;
   calm: boolean;
+  /** The workout is over: the anvil slowly goes cold. */
+  cooling: boolean;
+  /** See `StageInput`. */
+  extra: number;
   /** Any touch, anywhere on the screen. */
   onTouch: () => void;
   /** Called as the screen starts to close. */
@@ -67,8 +72,11 @@ const CENTER = 0.55;
  */
 export function WorkoutStage({
   heat,
+  status,
   flare,
   calm,
+  cooling,
+  extra,
   onTouch,
   onClose,
   children,
@@ -83,20 +91,21 @@ export function WorkoutStage({
   const root = useRef<ComponentRef<typeof View>>(null);
   const started = useRef(false);
 
-  const [origin] = useState(() => getSession().origin);
+  const [origin] = useState(() => getSession().origin?.place ?? null);
   const lifts = origin !== null && !reduceMotion;
   /** 0 with the anvil on Today, 1 with the workout open. */
   const progress = useSharedValue(lifts ? 0 : 1);
   /** Where this screen starts in the window, which is what `origin` is measured from. */
   const offset = useSharedValue({ x: 0, y: 0 });
-  /** The anvil starts at its pressed size but goes back to its full one. */
-  const homeSize = useSharedValue(origin?.pressedSize ?? 0);
+  /** Where the anvil comes from, and goes back to. */
+  const home = useSharedValue(origin ?? { centerX: 0, centerY: 0, size: 0 });
 
   const height = anvilHeight({
     windowHeight: window.height,
     insets: insets.top + insets.bottom,
     fontScale: PixelRatio.getFontScale(),
     keyboardOpen,
+    extra,
   });
   const shownHeight = useSharedValue(height);
   useEffect(() => {
@@ -134,12 +143,19 @@ export function WorkoutStage({
   }, []);
 
   const closing = useRef(false);
+  /** Going back to Today, which shows an unheated anvil: finish cooling on the way. */
+  const [landing, setLanding] = useState(false);
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
     onClose?.();
-    if (!lifts) return leave();
-    homeSize.set(origin.size);
+    // Today's anvil has moved if the bar above the tabs came or went, and the bar itself is gone
+    // once the workout is over.
+    const { origin: from, today, open: unfinished } = getSession();
+    const target = from?.from === 'today' ? (today ?? from.place) : unfinished ? from?.place : null;
+    if (!lifts || target == null) return leave();
+    home.set(target);
+    setLanding(true);
     progress.set(
       withTiming(
         0,
@@ -150,7 +166,7 @@ export function WorkoutStage({
         },
       ),
     );
-  }, [homeSize, leave, lifts, onClose, origin, progress, t]);
+  }, [home, leave, lifts, onClose, progress, t]);
   useImperativeHandle(ref, () => ({ close }), [close]);
 
   // Android's back button closes the same way as the close button.
@@ -177,9 +193,9 @@ export function WorkoutStage({
       origin === null
         ? { x: endX, y: endY, scale: endScale }
         : {
-            x: origin.centerX - offset.get().x,
-            y: origin.centerY - offset.get().y,
-            scale: homeSize.get() / (canvas * ANVIL_MARK_SHARE),
+            x: home.get().centerX - offset.get().x,
+            y: home.get().centerY - offset.get().y,
+            scale: home.get().size / (canvas * ANVIL_MARK_SHARE),
           };
     return {
       transform: [
@@ -198,7 +214,6 @@ export function WorkoutStage({
   }));
   const spaceStyle = useAnimatedStyle(() => ({ height: shownHeight.get() }));
 
-  const level = heatLevel(heat).name;
   return (
     <View
       ref={root}
@@ -212,7 +227,7 @@ export function WorkoutStage({
     >
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
       <Animated.View pointerEvents="none" style={[styles.anvil, anvilStyle]}>
-        <Anvil size={canvas} heat={heat} flare={flare} calm={calm} />
+        <Anvil size={canvas} heat={heat} flare={flare} calm={calm} cooling={cooling && !landing} />
       </Animated.View>
       <Animated.View
         style={[
@@ -232,7 +247,7 @@ export function WorkoutStage({
           accessibilityLiveRegion="polite"
           style={styles.level}
         >
-          {`Heat: ${level}`}
+          {status}
         </AppText>
         {children}
       </Animated.View>

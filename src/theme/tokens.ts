@@ -97,6 +97,8 @@ export const layout = {
   anvilKeyboard: 72,
   anvilMin: 112,
   anvilMax: 240,
+  /** How much a dialog hides what is behind it. */
+  scrimOpacity: 0.8,
   /** The color of a muscle level, next to its name. */
   levelDot: 14,
 } as const;

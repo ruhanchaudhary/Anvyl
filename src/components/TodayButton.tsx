@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
@@ -13,8 +22,14 @@ export type TodayButtonProps = {
   state: TodayButtonState;
   /** `place` is where the mark is in the window right now, or null if it can't be measured. */
   onPress: (place: MarkPlace | null) => void;
+  ref?: Ref<TodayButtonHandle>;
   /** Drawn instead of the plain mark, centered on the same spot. It may be larger. */
   children?: ReactNode;
+};
+
+export type TodayButtonHandle = {
+  /** Gives the mark's place at rest, however far it is pressed in right now. */
+  measure: (use: (place: MarkPlace) => void) => void;
 };
 
 export type MarkPlace = { centerX: number; centerY: number; size: number };
@@ -31,7 +46,7 @@ const LABELS: Record<TodayButtonState, string> = {
  * the tone changes. "Resume" adds a ring around the mark and changes the label, so the
  * state is never shown by color alone.
  */
-export function TodayButton({ state, onPress, children }: TodayButtonProps) {
+export function TodayButton({ state, onPress, children, ref }: TodayButtonProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const reduceMotion = useReducedMotion();
@@ -69,6 +84,19 @@ export function TodayButton({ state, onPress, children }: TodayButtonProps) {
       onPress(width > 0 ? { centerX: x + width / 2, centerY: y + height / 2, size: width } : null),
     );
   };
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      measure: (use) =>
+        mark.current?.measureInWindow((x, y, width, height) => {
+          if (width > 0) {
+            use({ centerX: x + width / 2, centerY: y + height / 2, size: t.layout.logoHero });
+          }
+        }),
+    }),
+    [t],
+  );
 
   const label = LABELS[state];
   return (

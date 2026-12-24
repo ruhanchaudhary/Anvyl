@@ -297,7 +297,7 @@ function WorkoutBarSection({ styles }: { styles: Styles }) {
   return (
     <Section
       title="Workout in progress bar"
-      note="Sits directly above the tab bar while a workout is open. Gallery only until step 6, stage 2. The time is sample data."
+      note="Sits directly above the tab bar while a workout is open.  The time is sample data."
       styles={styles}
     >
       <WorkoutBar elapsedLabel="Sample · 24 min" onPress={() => router.push('/workout')} />

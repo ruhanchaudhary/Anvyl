@@ -24,6 +24,12 @@ export function setHaptic(strength: number): void {
   Haptics.impactAsync(style).catch(() => {});
 }
 
+/** The workout was finished and saved. Nothing on web. */
+export function successHaptic(): void {
+  if (Platform.OS === 'web') return;
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+}
+
 /** A light tap: a muscle was picked, or the body map settled after a turn. Nothing on web. */
 export function lightHaptic(): void {
   if (Platform.OS === 'web') return;
