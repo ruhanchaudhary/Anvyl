@@ -52,11 +52,13 @@ describe('heat', () => {
 });
 
 describe('turning', () => {
-  it('narrows to nothing and swaps sides at the halfway point', () => {
-    expect(turnView(0)).toEqual({ back: false, width: 1, shade: 0 });
+  it('narrows to a sliver and swaps sides at the halfway point', () => {
+    expect(turnView(0)).toEqual({ back: false, width: 1, shade: 0, turned: 0 });
     expect(turnView(0.49).back).toBe(false);
     expect(turnView(0.51).back).toBe(true);
-    expect(turnView(0.5).width).toBeCloseTo(0);
+    expect(turnView(0.5).width).toBeCloseTo(0.16);
+    expect(turnView(0.25).turned).toBeGreaterThan(0);
+    expect(turnView(0.75).turned).toBeLessThan(0);
     expect(turnView(1).width).toBe(1);
     expect(turnView(-1).back).toBe(true);
     expect(turnView(2).back).toBe(false);

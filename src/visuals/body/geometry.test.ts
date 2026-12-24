@@ -1,4 +1,11 @@
-import { compose, parseTransform, readPath, signedDistance } from './geometry';
+import {
+  compose,
+  grainAngle,
+  parseTransform,
+  readPath,
+  signedDistance,
+  thickness,
+} from './geometry';
 
 const square = 'M0 0 C1 0 2 0 3 0 C3 1 3 2 3 3 C2 3 1 3 0 3 C0 2 0 1 0 0 Z';
 const none = parseTransform(undefined);
@@ -20,6 +27,50 @@ describe('transforms', () => {
       dy: 6,
     });
     expect(both).toEqual({ scale: 0.5, dx: 12, dy: 23 });
+  });
+});
+
+describe('grain', () => {
+  const angleOf = (points: [number, number][]) => grainAngle([points.map(([x, y]) => ({ x, y }))]);
+
+  it('runs along the longest direction', () => {
+    expect(
+      angleOf([
+        [0, 0],
+        [10, 0],
+        [10, 1],
+        [0, 1],
+      ]),
+    ).toBeCloseTo(0);
+    expect(
+      angleOf([
+        [0, 0],
+        [1, 0],
+        [1, 10],
+        [0, 10],
+      ]),
+    ).toBeCloseTo(Math.PI / 2);
+    expect(
+      angleOf([
+        [0, 10],
+        [10, 0],
+        [11, 1],
+        [1, 11],
+      ]),
+    ).toBeCloseTo((3 * Math.PI) / 4);
+  });
+});
+
+describe('thickness', () => {
+  it('measures how thick a strip is, not how big its box is', () => {
+    const strip = [
+      { x: 0, y: 0 },
+      { x: 1000, y: 0 },
+      { x: 1000, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    expect(thickness([strip])).toBeCloseTo(10, 0);
+    expect(thickness([])).toBe(0);
   });
 });
 

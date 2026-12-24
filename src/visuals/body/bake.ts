@@ -2,6 +2,8 @@ import {
   BlendMode,
   BlurStyle,
   ClipOp,
+  FilterMode,
+  MipmapMode,
   PaintStyle,
   Skia,
   StrokeJoin,
@@ -11,11 +13,13 @@ import {
   type SkPath,
   type SkRect,
   type SkRSXform,
+  type SkShader,
 } from '@shopify/react-native-skia';
 
 import { MUSCLE_KEYS } from '../../db/types';
 import type { ColorScheme } from '../../theme';
-import { VIEW_HEIGHT, VIEW_WIDTH, type BodyFigure } from './artwork';
+import { VIEW_HEIGHT, VIEW_WIDTH, type BodyFigure, type BodyShape } from './artwork';
+import { ID_STEP } from './muscleShader';
 
 /**
  * Blurs are the slow part of a glow, so each muscle's light is blurred once, into a small white
@@ -38,15 +42,12 @@ export type BakedMuscle = {
 };
 
 export type BakedSide = {
-  /** The cold figure: body, steel muscles and outlines. */
+  /** The body and the parts we don't track. */
   base: SkImage;
   silhouette: SkPath;
   muscles: BakedMuscle[];
-  /** Each muscle's whole shape, and the same with its outline. In the order of `muscles`. */
-  solids: Sprites;
-  outlinedSolids: Sprites;
-  /** Light inside each muscle, brightest in the middle. In the order of `muscles`. */
-  cores: Sprites;
+  /** What the muscle shader reads: see muscleShader.ts. */
+  surface: [relief: SkShader, parts: SkShader];
 };
 
 function svgPath(svg: string): SkPath {
@@ -69,7 +70,7 @@ export function bakeSide(
   pixelsPerUnit: number,
 ): BakedSide {
   const silhouette = svgPath(figure.silhouette.svg);
-  const shapes = figure.shapes.map((s) => ({ muscle: s.muscle, path: svgPath(s.svg) }));
+  const shapes = figure.shapes.map((s) => ({ ...s, path: svgPath(s.svg) }));
 
   const base = render(VIEW_WIDTH * pixelsPerUnit, VIEW_HEIGHT * pixelsPerUnit, (canvas) => {
     canvas.scale(pixelsPerUnit, pixelsPerUnit);
@@ -86,26 +87,12 @@ export function bakeSide(
     line.setStrokeWidth(3);
     canvas.drawPath(silhouette, line);
 
+    fill.setColor(Skia.Color(steel.untracked));
+    line.setColor(Skia.Color(steel.outlineUntracked));
+    line.setStrokeWidth(1.5);
     for (const { muscle, path } of shapes) {
-      const box = path.getBounds();
-      if (muscle === null) {
-        fill.setShader(null);
-        fill.setColor(Skia.Color(steel.untracked));
-      } else {
-        // Lit from the top left, like the anvil.
-        fill.setShader(
-          Skia.Shader.MakeLinearGradient(
-            Skia.Point(box.x, box.y),
-            Skia.Point(box.x + box.width * 0.4, box.y + box.height),
-            [Skia.Color(steel.muscleLight), Skia.Color(steel.muscleDark)],
-            null,
-            TileMode.Clamp,
-          ),
-        );
-      }
+      if (muscle !== null) continue;
       canvas.drawPath(path, fill);
-      line.setColor(Skia.Color(muscle === null ? steel.outlineUntracked : steel.outline));
-      line.setStrokeWidth(muscle === null ? 1.5 : OUTLINE);
       canvas.drawPath(path, line);
     }
   });
@@ -118,66 +105,90 @@ export function bakeSide(
     return [{ index, path: builder.build() }];
   });
 
-  return {
-    base,
-    silhouette,
-    muscles,
-    solids: bakeSolids(muscles, pixelsPerUnit, false),
-    outlinedSolids: bakeSolids(muscles, pixelsPerUnit, true),
-    cores: bakeCores(muscles),
-  };
+  return { base, silhouette, muscles, surface: bakeSurface(shapes, pixelsPerUnit) };
 }
 
 const OUTLINE = 2.2;
 
-/** Sharp shapes, so they are baked at the size they are shown. */
-function bakeSolids(
-  muscles: readonly BakedMuscle[],
+/** The two pictures the muscle shader reads. */
+function bakeSurface(
+  shapes: readonly (BodyShape & { path: SkPath })[],
   pixelsPerUnit: number,
-  outlined: boolean,
-): Sprites {
-  const fill = Skia.Paint();
-  fill.setAntiAlias(true);
-  fill.setColor(Skia.Color('white'));
-  const line = fill.copy();
-  line.setStyle(PaintStyle.Stroke);
-  line.setStrokeWidth(OUTLINE + 0.2);
-  return bakeSprites(muscles, pixelsPerUnit, 3, (canvas, path) => {
-    canvas.drawPath(path, fill);
-    if (outlined) canvas.drawPath(path, line);
-  });
-}
+): BakedSide['surface'] {
+  const tracked = shapes.filter((s) => s.muscle !== null);
+  const width = VIEW_WIDTH * pixelsPerUnit;
+  const height = VIEW_HEIGHT * pixelsPerUnit;
 
-/** Light inside each muscle that fades toward its edges, which cool first. */
-function bakeCores(muscles: readonly BakedMuscle[]): Sprites {
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  const edge = Skia.Paint();
-  edge.setAntiAlias(true);
-  edge.setStyle(PaintStyle.Stroke);
-  edge.setBlendMode(BlendMode.DstOut);
-  return bakeSprites(muscles, 0.8, 2, (canvas, path) => {
-    canvas.save();
-    canvas.clipPath(path, ClipOp.Intersect, true);
-    paint.setColor(Skia.Color('white'));
-    canvas.drawPath(path, paint);
-    // A crisp cool rim, then a wide soft falloff that gives big muscles some roundness.
-    for (const [strokeWidth, sigma, alpha] of [
-      [12, 5, 0.9],
-      [34, 14, 0.5],
-    ] as const) {
-      edge.setStrokeWidth(strokeWidth);
-      edge.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, true));
-      edge.setColor(Float32Array.of(0, 0, 0, alpha));
-      canvas.drawPath(path, edge);
+  const relief = render(width, height, (canvas) => {
+    canvas.clear(Skia.Color('black'));
+    canvas.scale(pixelsPerUnit, pixelsPerUnit);
+    const fill = Skia.Paint();
+    fill.setAntiAlias(true);
+    const add = fill.copy();
+    add.setBlendMode(BlendMode.Plus);
+    const line = add.copy();
+    line.setStyle(PaintStyle.Stroke);
+    line.setStrokeWidth(OUTLINE);
+    line.setColor(Float32Array.of(0, 0, 1, 1));
+    const edge = fill.copy();
+    edge.setStyle(PaintStyle.Stroke);
+
+    for (const { path, thickness } of tracked) {
+      // Lower toward the edge: a crisp rim, then a slope that reaches the middle of the muscle.
+      const slope = Math.min(26, Math.max(4, thickness * 0.55));
+      canvas.save();
+      canvas.clipPath(path, ClipOp.Intersect, true);
+      fill.setColor(Float32Array.of(1, 0, 0, 1));
+      canvas.drawPath(path, fill);
+      for (const [strokeWidth, sigma, alpha] of [
+        [slope, slope * 0.42, 0.8],
+        [slope * 0.32, slope * 0.13, 0.85],
+      ] as const) {
+        edge.setStrokeWidth(strokeWidth);
+        edge.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, true));
+        edge.setColor(Float32Array.of(0, 0, 0, alpha));
+        canvas.drawPath(path, edge);
+      }
+      canvas.restore();
+      add.setColor(Float32Array.of(0, 1, 1, 1));
+      canvas.drawPath(path, add);
+      canvas.drawPath(path, line);
     }
-    canvas.restore();
   });
+
+  // Exact values, so no smoothing. Each part reaches past its edge to cover its outline.
+  const parts = render(width, height, (canvas) => {
+    canvas.clear(Skia.Color('black'));
+    canvas.scale(pixelsPerUnit, pixelsPerUnit);
+    const fill = Skia.Paint();
+    fill.setAntiAlias(false);
+    const line = fill.copy();
+    line.setStyle(PaintStyle.Stroke);
+    line.setStrokeWidth(OUTLINE + 2);
+    for (const { path, muscle, grain, share } of tracked) {
+      const id = muscle === null ? 0 : MUSCLE_KEYS.indexOf(muscle) + 1;
+      const color = Float32Array.of((id * ID_STEP) / 255, grain / Math.PI, share, 1);
+      fill.setColor(color);
+      line.setColor(color);
+      canvas.drawPath(path, line);
+      canvas.drawPath(path, fill);
+    }
+  });
+
+  const shader = (image: SkImage, filter: FilterMode) =>
+    image.makeShaderOptions(
+      TileMode.Clamp,
+      TileMode.Clamp,
+      filter,
+      MipmapMode.None,
+      Skia.Matrix().scale(1 / pixelsPerUnit, 1 / pixelsPerUnit),
+    );
+  return [shader(relief, FilterMode.Linear), shader(parts, FilterMode.Nearest)];
 }
 
 /** Light that spills past each muscle's edges: a tight bright rim and a wide soft one. */
 export function bakeHalos(muscles: readonly BakedMuscle[], glowSize: number): Sprites {
-  const wide = 6 + glowSize * 42;
+  const wide = 7 + glowSize * 50;
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
   // Blurred pictures hold no fine detail, so they can be small.

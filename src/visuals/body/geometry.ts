@@ -102,6 +102,40 @@ function cubic(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
   };
 }
 
+/** Which way an outline is longest, as an angle from 0 to pi. Muscle fibers are drawn this way. */
+export function grainAngle(polygons: readonly Point[][]): number {
+  const points = polygons.flat();
+  const mean = { x: 0, y: 0 };
+  for (const p of points) {
+    mean.x += p.x / points.length;
+    mean.y += p.y / points.length;
+  }
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (const p of points) {
+    xx += (p.x - mean.x) ** 2;
+    yy += (p.y - mean.y) ** 2;
+    xy += (p.x - mean.x) * (p.y - mean.y);
+  }
+  const angle = Math.atan2(2 * xy, xx - yy) / 2;
+  return angle < 0 ? angle + Math.PI : angle;
+}
+
+/** Roughly how thick an outline is: exact for a long strip, half the width of a circle. */
+export function thickness(polygons: readonly Point[][]): number {
+  let area = 0;
+  let length = 0;
+  for (const polygon of polygons) {
+    polygon.forEach((a, i) => {
+      const b = polygon[(i + 1) % polygon.length] ?? a;
+      area += (a.x * b.y - b.x * a.y) / 2;
+      length += Math.hypot(b.x - a.x, b.y - a.y);
+    });
+  }
+  return length === 0 ? 0 : (2 * Math.abs(area)) / length;
+}
+
 /** Distance from a point to the edge of the outline: negative inside, positive outside. */
 export function signedDistance(polygons: readonly Point[][], p: Point): number {
   let nearest = Infinity;

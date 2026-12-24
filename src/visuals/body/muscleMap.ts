@@ -55,6 +55,16 @@ export const SHAPE_TO_MUSCLE: Readonly<Record<string, MuscleKey | null>> = {
   achilles_tendon: null,
 };
 
+/**
+ * How much of its muscle's heat a shape shows, from 0 to 1. The brachialis is its own muscle that
+ * works in most curls, and the developers count it as half a set for biceps.
+ */
+const HEAT_SHARE: Readonly<Record<string, number>> = { brachialis: 0.5 };
+
+export function heatShare(muscleId: string): number {
+  return HEAT_SHARE[muscleId] ?? 1;
+}
+
 /** The muscle a shape belongs to, or null if we don't track it. Throws for an unknown shape. */
 export function muscleForShape(muscleId: string, subregion: string | null): MuscleKey | null {
   const specific = subregion === null ? undefined : SHAPE_TO_MUSCLE[`${muscleId}/${subregion}`];

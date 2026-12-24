@@ -1,3 +1,5 @@
+import { metalFunctions } from '../metalShader';
+
 /**
  * The burning anvil, drawn by one shader. It works out each pixel's distance to the three blocks
  * of the Anvyl mark, so the bevels, the cooler edges and the spilled light need no blurs.
@@ -53,24 +55,7 @@ uniform float3 c2;
 uniform float3 c3;
 uniform float3 c4;
 
-float hash(float2 p) {
-  float3 q = fract(float3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-float noise(float2 p) {
-  float2 i = floor(p);
-  float2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x),
-             mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
-}
-float cloud(float2 p) {
-  return ${
-    lite ? 'noise(p)' : '0.55 * noise(p) + 0.3 * noise(p * 2.1 + 7.3) + 0.15 * noise(p * 4.3 + 1.7)'
-  };
-}
-
+${metalFunctions(lite)}
 float edge(float2 p, float2 a, float2 b, float nearest) {
   float2 e = b - a;
   float2 v = p - a;
@@ -105,14 +90,6 @@ float heatAt(float2 p) {
   float uneven = cloud(p * float2(0.1, 0.16) + float2(3.1, uTime * 0.03)) - 0.5;
   return uHeat + spread * (0.62 - reach + uneven * 0.4) + uneven * 0.1 * uHeat
          - reach * 0.1 * uHeat;
-}
-
-float3 glowColor(float t) {
-  float3 c = mix(cFirst, c0, smoothstep(0.16, 0.42, t));
-  c = mix(c, c1, smoothstep(0.38, 0.54, t));
-  c = mix(c, c2, smoothstep(0.52, 0.68, t));
-  c = mix(c, c3, smoothstep(0.66, 0.83, t));
-  return mix(c, c4, smoothstep(0.78, 0.95, t));
 }
 
 float3 metal(float2 p, float d) {

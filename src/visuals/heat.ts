@@ -49,11 +49,26 @@ export function pulseShare(heat: number): number {
   return smoothstep(0.7, 1, heat);
 }
 
+/** How wide the figure still looks when seen exactly from the side. */
+const SIDE_WIDTH = 0.16;
+
+export type TurnView = {
+  back: boolean;
+  width: number;
+  shade: number;
+  /** Which way the shown side has turned, -1 to 1. 0 faces straight ahead. */
+  turned: number;
+};
+
 /** How the figure looks partway through a turn. 0 is the front, 1 the back, 2 the front again. */
-export function turnView(turn: number): { back: boolean; width: number; shade: number } {
+export function turnView(turn: number): TurnView {
   'worklet';
   const cos = Math.cos(turn * Math.PI);
-  return { back: cos < 0, width: Math.abs(cos), shade: 1 - Math.abs(cos) };
+  const face = Math.abs(cos);
+  // A body has depth, so side-on it is narrow but never disappears.
+  const width = Math.sqrt(face * face + (1 - face * face) * SIDE_WIDTH * SIDE_WIDTH);
+  const turned = Math.sin(turn * Math.PI) * (cos < 0 ? -1 : 1);
+  return { back: cos < 0, width, shade: 1 - face, turned };
 }
 
 /** With reduce motion on: how visible the back is while one side fades into the other. */

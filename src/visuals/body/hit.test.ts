@@ -14,7 +14,14 @@ function box(muscle: MuscleKey | null, x: number, y: number, w: number, h: numbe
     line(x, y + h, x, y),
     'Z',
   ].join(' ');
-  return { ...readPath(d, parseTransform(undefined)), id: `${muscle}`, muscle };
+  return {
+    ...readPath(d, parseTransform(undefined)),
+    id: `${muscle}`,
+    muscle,
+    share: 1,
+    grain: 0,
+    thickness: 1,
+  };
 }
 
 const figure = (...shapes: BodyShape[]): BodyFigure => ({

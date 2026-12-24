@@ -2,7 +2,7 @@ import { MUSCLE_KEYS, type MuscleKey } from '../../db/types';
 import { getFigure, VIEW_HEIGHT, VIEW_WIDTH, type BodySex, type BodySide } from './artwork';
 import femaleJson from '../artwork/female-map-data.json';
 import maleJson from '../artwork/male-map-data.json';
-import { muscleForShape, SHAPE_TO_MUSCLE } from './muscleMap';
+import { heatShare, muscleForShape, SHAPE_TO_MUSCLE } from './muscleMap';
 
 const SEXES: BodySex[] = ['male', 'female'];
 const SIDES: BodySide[] = ['front', 'back'];
@@ -54,6 +54,12 @@ describe('muscle mapping', () => {
     expect(muscleForShape('trapezius', 'middle_lower')).toBe('upper_back');
     expect(muscleForShape('trapezius', 'upper')).toBe('traps');
     expect(muscleForShape('trapezius', 'upper_lateral')).toBe('traps');
+  });
+
+  it('shows the brachialis at half the heat of the biceps', () => {
+    expect(muscleForShape('brachialis', null)).toBe('biceps');
+    expect(heatShare('brachialis')).toBe(0.5);
+    expect(heatShare('biceps_brachii')).toBe(1);
   });
 
   it('keeps shapes we do not track neutral', () => {
