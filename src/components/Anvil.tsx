@@ -17,6 +17,8 @@ export type AnvilProps = {
   heat: number;
   flare?: Flare | null;
   calm?: boolean;
+  /** Changes heat very slowly, after a workout. */
+  cooling?: boolean;
 };
 
 const load = () =>
@@ -27,7 +29,7 @@ const load = () =>
  * pauses when its screen is covered or the app is in the background. Where Skia can't run, and
  * while it loads, the plain Anvyl mark stands in the same place.
  */
-export function Anvil({ size, heat, flare = null, calm = false }: AnvilProps) {
+export function Anvil({ size, heat, flare = null, calm = false, cooling = false }: AnvilProps) {
   const t = useTheme();
   const settings = useSettings();
   const active = useScreenActive();
@@ -45,6 +47,7 @@ export function Anvil({ size, heat, flare = null, calm = false }: AnvilProps) {
     heat,
     flare,
     calm,
+    cooling,
     look: ANVIL_LOOK_DEFAULT,
     width: size,
     height: size,

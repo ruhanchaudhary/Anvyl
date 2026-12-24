@@ -28,10 +28,14 @@ export type BurningAnvilProps = {
   flare?: Flare | null;
   /** Lets the pulse and drift ease to a stop, after which nothing is redrawn. The glow stays. */
   calm?: boolean;
+  /** Changes heat very slowly, like metal left to cool. */
+  cooling?: boolean;
   onStats?: (stats: SharedValue<FrameStats>) => void;
 };
 
 const HEAT_FLOW = 0.45;
+/** The same for metal left to cool after a workout: about half a minute to go cold. */
+const COOLING_FLOW = 7;
 /** Seconds a flare takes to rise and to fade. Both ease, so the light never jumps. */
 const FLARE_RISE = 0.06;
 const FLARE_FADE = 0.55;
@@ -64,6 +68,7 @@ export function BurningAnvil({
   active,
   flare = null,
   calm = false,
+  cooling = false,
   onStats,
 }: BurningAnvilProps) {
   const { colors } = useTheme();
@@ -71,6 +76,7 @@ export function BurningAnvil({
 
   const goalHeat = useSharedValue(clamp01(heat));
   const shownHeat = useSharedValue(clamp01(heat));
+  const flow = cooling ? COOLING_FLOW : HEAT_FLOW;
   useEffect(() => {
     goalHeat.set(clamp01(heat));
     // Nobody is watching a paused anvil, so it is already at the right heat when it comes back.
@@ -99,7 +105,7 @@ export function BurningAnvil({
       'worklet';
       const target = goalHeat.get();
       const shown = shownHeat.get();
-      if (shown !== target) shownHeat.set(approach(shown, target, seconds, HEAT_FLOW));
+      if (shown !== target) shownHeat.set(approach(shown, target, seconds, flow));
       const flaring = flareGoal.get() > 0 || shownFlare.get() > 0;
       if (flaring) {
         shownFlare.set(approach(shownFlare.get(), flareGoal.get(), seconds, FLARE_RISE));
@@ -134,6 +140,7 @@ export function BurningAnvil({
       pulseRate,
       reduceMotion,
       lite,
+      flow,
     ],
   );
   const stats = useFrameLoop(active, step);
