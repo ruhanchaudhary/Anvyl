@@ -2,7 +2,7 @@ import type { SqlExecutor } from './driver';
 import { InvalidOperationError } from './errors';
 
 /** Tables whose rows are ordered by `position` within a parent. */
-type Ordered =
+export type Ordered =
   | { table: 'workout_exercises'; parent: 'workout_id' }
   | { table: 'sets'; parent: 'workout_exercise_id' }
   | { table: 'routine_exercises'; parent: 'routine_id' };

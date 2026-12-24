@@ -275,7 +275,7 @@ export async function readWorkout(tx: SqlExecutor, id: string): Promise<Workout 
   return row === null ? null : toWorkout(row);
 }
 
-async function mustReadWorkout(tx: SqlExecutor, id: string): Promise<Workout> {
+export async function mustReadWorkout(tx: SqlExecutor, id: string): Promise<Workout> {
   const workout = await readWorkout(tx, id);
   if (workout === null) throw new NotFoundError('Workout', id);
   return workout;
