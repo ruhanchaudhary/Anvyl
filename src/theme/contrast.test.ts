@@ -59,6 +59,10 @@ describe('dark color tokens', () => {
     }
   });
 
+  it('a cold muscle has an outline of at least 3:1 on the background', () => {
+    expect(contrastRatio(c.steel.outline, c.bg)).toBeGreaterThanOrEqual(3);
+  });
+
   it('secondary button and chip outlines are at least 3:1 on the background', () => {
     expect(contrastRatio(c.borderStrong, c.bg)).toBeGreaterThanOrEqual(3);
   });
