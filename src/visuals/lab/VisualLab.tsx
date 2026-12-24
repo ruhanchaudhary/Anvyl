@@ -3,7 +3,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -19,6 +18,7 @@ import { InlineMessage } from '../../components/InlineMessage';
 import { Screen } from '../../components/Screen';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { TextField } from '../../components/TextField';
+import { Toggle } from '../../components/Toggle';
 import { MUSCLE_KEYS, type MuscleKey } from '../../db/types';
 import { MUSCLE_NAMES } from '../../library/labels';
 import { useTheme, type Theme } from '../../theme';
@@ -279,14 +279,12 @@ export default function VisualLab() {
             note="Steady glow. Front and back fade instead of turning."
             value={reduceMotion}
             onChange={setReduceChoice}
-            styles={styles}
           />
           <Toggle
             label="Lite mode"
             note="No mist and a cheaper glow, for slower phones."
             value={lite}
             onChange={setLite}
-            styles={styles}
           />
 
           {visual === 'body' ? (
@@ -313,33 +311,6 @@ export default function VisualLab() {
 }
 
 type Styles = ReturnType<typeof makeStyles>;
-
-function Toggle(props: {
-  label: string;
-  note: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-  styles: Styles;
-}) {
-  const t = useTheme();
-  return (
-    <View style={props.styles.toggle}>
-      <View style={props.styles.flex}>
-        <AppText variant="bodyStrong">{props.label}</AppText>
-        <AppText variant="caption" tone="muted">
-          {props.note}
-        </AppText>
-      </View>
-      <Switch
-        accessibilityLabel={props.label}
-        value={props.value}
-        onValueChange={props.onChange}
-        trackColor={{ false: t.colors.surfacePressed, true: t.colors.primaryPressed }}
-        thumbColor={t.colors.text}
-      />
-    </View>
-  );
-}
 
 /** Turns the current values into a named constant to paste into presets.ts. */
 function SaveLook({ visual, look, styles }: { visual: Visual; look: Look; styles: Styles }) {
@@ -434,10 +405,4 @@ const makeStyles = (t: Theme) =>
     controls: { gap: t.space.md, paddingBottom: t.space.xxl },
     wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
     group: { gap: t.space.sm },
-    toggle: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: t.space.md,
-      minHeight: t.layout.minTouchTarget,
-    },
   });
