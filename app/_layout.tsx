@@ -16,12 +16,13 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        {/* Full screen above the tabs; it covers the tab bar. */}
+        {/* Covers the tabs. See-through and with its own animation: the anvil lifts out of Today. */}
         <Stack.Screen
           name="workout"
           options={{
-            presentation: 'fullScreenModal',
-            animation: reduceMotion ? 'none' : 'slide_from_bottom',
+            presentation: 'transparentModal',
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
             gestureEnabled: false,
           }}
         />

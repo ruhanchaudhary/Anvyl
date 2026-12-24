@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
@@ -11,8 +11,13 @@ export type TodayButtonState = 'start' | 'resume';
 
 export type TodayButtonProps = {
   state: TodayButtonState;
-  onPress: () => void;
+  /** `place` is where the mark is in the window right now, or null if it can't be measured. */
+  onPress: (place: MarkPlace | null) => void;
+  /** Drawn instead of the plain mark, centered on the same spot. It may be larger. */
+  children?: ReactNode;
 };
+
+export type MarkPlace = { centerX: number; centerY: number; size: number };
 
 const LABELS: Record<TodayButtonState, string> = {
   start: 'Start workout',
@@ -26,7 +31,7 @@ const LABELS: Record<TodayButtonState, string> = {
  * the tone changes. "Resume" adds a ring around the mark and changes the label, so the
  * state is never shown by color alone.
  */
-export function TodayButton({ state, onPress }: TodayButtonProps) {
+export function TodayButton({ state, onPress, children }: TodayButtonProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const reduceMotion = useReducedMotion();
@@ -57,10 +62,18 @@ export function TodayButton({ state, onPress }: TodayButtonProps) {
     }).start();
   };
 
+  const mark = useRef<ComponentRef<typeof View>>(null);
+  const press = () => {
+    if (mark.current === null) return onPress(null);
+    mark.current.measureInWindow((x, y, width, height) =>
+      onPress(width > 0 ? { centerX: x + width / 2, centerY: y + height / 2, size: width } : null),
+    );
+  };
+
   const label = LABELS[state];
   return (
     <Pressable
-      onPress={onPress}
+      onPress={press}
       onPressIn={pressIn}
       onPressOut={pressOut}
       accessibilityRole="button"
@@ -71,10 +84,14 @@ export function TodayButton({ state, onPress }: TodayButtonProps) {
         <>
           <Animated.View style={{ transform: [{ scale }] }}>
             <View style={[styles.ring, state === 'resume' && styles.ringOn]}>
-              <AnvylLogo
-                size={t.layout.logoHero}
-                color={pressed ? t.colors.primaryPressed : t.colors.text}
-              />
+              <View ref={mark} collapsable={false} style={styles.mark}>
+                {children ?? (
+                  <AnvylLogo
+                    size={t.layout.logoHero}
+                    color={pressed ? t.colors.primaryPressed : t.colors.text}
+                  />
+                )}
+              </View>
             </View>
           </Animated.View>
           <AppText variant="labelStrong" tone="muted">
@@ -94,6 +111,12 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.pill,
       borderWidth: t.layout.indicator,
       borderColor: 'transparent',
+    },
+    mark: {
+      width: t.layout.logoHero,
+      height: t.layout.logoHero,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     ringOn: { borderColor: t.colors.primary },
   });
