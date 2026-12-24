@@ -57,6 +57,12 @@ export const motion = {
   pressedScale: 0.96,
   /** The Today logo button sinks further, then springs back: weighty but quick. */
   heavyPressedScale: 0.92,
+  /** The anvil lifting from Today into a workout, and settling back. Opening the screen adds about
+   * 0.1 s before the lift, and the whole must stay under 0.6 s. */
+  durationLift: 440,
+  durationSettle: 320,
+  /** A slow, heavy start and a long, soft landing (a cubic bezier). */
+  liftCurve: [0.5, 0.02, 0.12, 1],
   springSpeed: 24,
   springBounciness: 6,
 } as const;
@@ -85,4 +91,14 @@ export const layout = {
   /** The body map hero takes this share of the window height, but never less than heroMin. */
   heroFraction: 0.62,
   heroMin: 360,
+  /** The body map in the exercise form: tall enough to tap small muscles, with room to scroll. */
+  muscleMapPicker: 480,
+  /** The anvil above a workout: with the keyboard open, and its smallest and largest height. */
+  anvilKeyboard: 72,
+  anvilMin: 112,
+  anvilMax: 240,
+  /** How much a dialog hides what is behind it. */
+  scrimOpacity: 0.8,
+  /** The color of a muscle level, next to its name. */
+  levelDot: 14,
 } as const;

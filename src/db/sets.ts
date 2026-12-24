@@ -19,6 +19,12 @@ export type NewSet = {
 
 export type SetChanges = Partial<NewSet>;
 
+/** Only the entered values, dropping anything else on the object. */
+export function setValues(input: NewSet): NewSet {
+  const { weight, weightUnit, reps, rir, setType } = input;
+  return { weight, weightUnit, reps, rir, setType };
+}
+
 export async function addSetTx(
   db: Db,
   tx: SqlExecutor,
@@ -56,26 +62,33 @@ export function addSet(db: Db, workoutExerciseId: string, input: NewSet): Promis
 
 /** Changes only the fields given. `rir: null` clears RIR; leaving `rir` out keeps it. */
 export function updateSet(db: Db, id: string, changes: SetChanges): Promise<SetRecord> {
-  return db.driver.transaction(async (tx) => {
-    await mustReadSet(tx, id);
-    const assignments: string[] = [];
-    const values: SqlValue[] = [];
-    const assign = (column: string, value: SqlValue) => {
-      assignments.push(`${column} = ?`);
-      values.push(value);
-    };
-    if (changes.weight !== undefined) assign('weight', changes.weight);
-    if (changes.weightUnit !== undefined) assign('weight_unit', changes.weightUnit);
-    if (changes.reps !== undefined) assign('reps', changes.reps);
-    if (changes.rir !== undefined) assign('rir', changes.rir);
-    if (changes.setType !== undefined) assign('set_type', changes.setType);
-    if (changes.completedAt !== undefined) {
-      assign('completed_at', changes.completedAt?.toISOString() ?? null);
-    }
-    assign('updated_at', nowIso(db));
-    await tx.run(`UPDATE sets SET ${assignments.join(', ')} WHERE id = ?`, [...values, id]);
-    return mustReadSet(tx, id);
-  });
+  return db.driver.transaction((tx) => updateSetTx(db, tx, id, changes));
+}
+
+export async function updateSetTx(
+  db: Db,
+  tx: SqlExecutor,
+  id: string,
+  changes: SetChanges,
+): Promise<SetRecord> {
+  await mustReadSet(tx, id);
+  const assignments: string[] = [];
+  const values: SqlValue[] = [];
+  const assign = (column: string, value: SqlValue) => {
+    assignments.push(`${column} = ?`);
+    values.push(value);
+  };
+  if (changes.weight !== undefined) assign('weight', changes.weight);
+  if (changes.weightUnit !== undefined) assign('weight_unit', changes.weightUnit);
+  if (changes.reps !== undefined) assign('reps', changes.reps);
+  if (changes.rir !== undefined) assign('rir', changes.rir);
+  if (changes.setType !== undefined) assign('set_type', changes.setType);
+  if (changes.completedAt !== undefined) {
+    assign('completed_at', changes.completedAt?.toISOString() ?? null);
+  }
+  assign('updated_at', nowIso(db));
+  await tx.run(`UPDATE sets SET ${assignments.join(', ')} WHERE id = ?`, [...values, id]);
+  return mustReadSet(tx, id);
 }
 
 /** Soft-deletes a set. The others keep their order. */

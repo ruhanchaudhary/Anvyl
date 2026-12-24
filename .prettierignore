@@ -4,3 +4,6 @@ dist/
 package-lock.json
 # Docs are written by hand; keep Prettier from reflowing them.
 *.md
+
+# Third-party artwork, kept byte-for-byte as published.
+src/visuals/artwork/*.json

@@ -10,6 +10,7 @@ import type {
   WeightEntry,
   WeightUnit,
 } from '../db/types';
+import { levelsOf, type MuscleLevel, type MuscleLevels } from './labels';
 
 /**
  * What's typed into the custom exercise form. `null` means "not chosen, use the default", so
@@ -137,26 +138,32 @@ function draftMuscles(d: ExerciseDraft): ExerciseMuscle[] {
   return muscles;
 }
 
-/** Picks or unpicks a primary muscle. A picked one stops being secondary. */
-export function togglePrimary(d: ExerciseDraft, muscle: MuscleKey): ExerciseDraft {
-  if (d.primary.includes(muscle)) {
-    return { ...d, primary: d.primary.filter((m) => m !== muscle) };
-  }
-  const secondary = { ...d.secondary };
-  delete secondary[muscle];
-  return { ...d, primary: [...d.primary, muscle], secondary };
+/** The level of every muscle chosen so far. */
+export function draftLevels(d: ExerciseDraft): MuscleLevels {
+  return levelsOf(draftMuscles(d));
 }
 
-/** Picks a secondary muscle at a level, moves it there, or unpicks it if it's already there. */
-export function toggleSecondary(
+/**
+ * What tapping a muscle does while a level is picked: gives it that level, moves it there from
+ * another level, or removes it if it already has that level.
+ */
+export function toggleMuscle(
   d: ExerciseDraft,
   muscle: MuscleKey,
-  level: SecondaryLevel,
+  level: MuscleLevel,
 ): ExerciseDraft {
+  const had = draftLevels(d)[muscle];
+  const cleared = removeMuscle(d, muscle);
+  if (had === level) return cleared;
+  return level === 'primary'
+    ? { ...cleared, primary: [...cleared.primary, muscle] }
+    : { ...cleared, secondary: { ...cleared.secondary, [muscle]: level } };
+}
+
+export function removeMuscle(d: ExerciseDraft, muscle: MuscleKey): ExerciseDraft {
   const secondary = { ...d.secondary };
-  if (secondary[muscle] === level) delete secondary[muscle];
-  else secondary[muscle] = level;
-  return { ...d, secondary, primary: d.primary.filter((m) => m !== muscle) };
+  delete secondary[muscle];
+  return { ...d, primary: d.primary.filter((m) => m !== muscle), secondary };
 }
 
 /** True when saving would change which muscles past sets count toward. Order doesn't matter. */

@@ -16,8 +16,10 @@ import { WorkoutBar } from '../../src/components/WorkoutBar';
 import { NumberStepper } from '../../src/components/NumberStepper';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
+import { MUSCLE_LEVELS, MUSCLE_LEVEL_NAMES } from '../../src/library/labels';
 import { useTheme, type Theme } from '../../src/theme';
 import { contrastRatio } from '../../src/theme/contrast';
+import { SkiaPart } from '../../src/visuals/SkiaPart';
 
 /**
  * Development-only design gallery: every token, component and state. Not a tab; open it at
@@ -44,6 +46,17 @@ function Gallery() {
           onPress={() => router.push('/dev/database')}
         />
       </Section>
+      <Section
+        title="Visual lab"
+        note="The glowing body map and the burning anvil."
+        styles={styles}
+      >
+        <Button
+          label="Open visual lab"
+          variant="secondary"
+          onPress={() => router.push('/dev/visual-lab')}
+        />
+      </Section>
       <LogoSection styles={styles} />
       <TodayButtonSection styles={styles} />
       <WorkoutBarSection styles={styles} />
@@ -65,6 +78,8 @@ function Gallery() {
           ))}
         </Card>
       </Section>
+
+      <LevelColorsSection styles={styles} />
 
       <Section
         title="Heat scale"
@@ -174,6 +189,57 @@ function Section({
   );
 }
 
+function LevelColorsSection({ styles }: { styles: Styles }) {
+  const t = useTheme();
+  const reserved: [string, string][] = [
+    ['Heat', t.colors.heat[2]],
+    ['Warning', t.colors.warning],
+    ['Error', t.colors.danger],
+  ];
+  return (
+    <Section
+      title="Muscle levels"
+      note="How much an exercise uses a muscle. Not effort, so no heat colors and no pulse. Always next to the level's name."
+      styles={styles}
+    >
+      <Card>
+        {MUSCLE_LEVELS.map((level) => (
+          <View key={level} style={styles.swatchRow}>
+            <View style={[styles.swatch, { backgroundColor: t.colors.muscleLevel[level] }]} />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {MUSCLE_LEVEL_NAMES[level]}
+            </AppText>
+            <AppText variant="label" tone="muted">
+              {t.colors.muscleLevel[level]}
+            </AppText>
+          </View>
+        ))}
+        <SkiaPart
+          load={() => import('../../src/visuals/lab/LevelSample')}
+          props={{}}
+          loading={<AppText tone="muted">Loading the body map…</AppText>}
+          failed={(error) => (
+            <InlineMessage tone="error">{`The body map can't run here. ${error}`}</InlineMessage>
+          )}
+        />
+        <AppText variant="label" tone="muted">
+          To compare: colors that already mean something else
+        </AppText>
+        <View style={styles.logoRow}>
+          {reserved.map(([name, hex]) => (
+            <View key={name} style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: hex }]} />
+              <AppText variant="label" tone="muted">
+                {name}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      </Card>
+    </Section>
+  );
+}
+
 function LogoSection({ styles }: { styles: Styles }) {
   const t = useTheme();
   const { logoHero, logoSmall } = t.layout;
@@ -208,7 +274,7 @@ function TodayButtonSection({ styles }: { styles: Styles }) {
   return (
     <Section
       title="Today button"
-      note="The whole Today screen. Press and hold to feel the sink and spring (no motion with reduce motion on). Each opens the workout placeholder. Today shows Start until workouts exist."
+      note="The whole Today screen. Press and hold to feel the sink and spring (no motion with reduce motion on). Each opens the real workout. Today draws the burning anvil in place of the plain mark."
       styles={styles}
     >
       <Card>
@@ -231,7 +297,7 @@ function WorkoutBarSection({ styles }: { styles: Styles }) {
   return (
     <Section
       title="Workout in progress bar"
-      note="Sits directly above the tab bar while a workout is open. Gallery only until step 6. The time is sample data."
+      note="Sits directly above the tab bar while a workout is open.  The time is sample data."
       styles={styles}
     >
       <WorkoutBar elapsedLabel="Sample · 24 min" onPress={() => router.push('/workout')} />
@@ -481,8 +547,9 @@ function TextFieldSection({ styles }: { styles: Styles }) {
 }
 
 function colorRows(t: Theme): [string, string][] {
-  const { heat: _heat, ...rest } = t.colors;
-  return Object.entries(rest);
+  const { heat: _heat, muscleLevel: _level, steel, ...rest } = t.colors;
+  const steelRows = Object.entries(steel).map(([k, hex]): [string, string] => [`steel.${k}`, hex]);
+  return [...Object.entries(rest), ...steelRows];
 }
 
 const makeStyles = (t: Theme) =>

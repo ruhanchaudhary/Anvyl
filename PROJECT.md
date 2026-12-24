@@ -64,6 +64,12 @@ It says "likely", never "certainly". If there is too little data, it says so and
 ### (f) Muscle body map
 A glowing body map driven by weekly effective sets per muscle, as defined under "Training math definitions". It shows training done, not muscle growth, and says so. In Progress, the user drags across weeks to watch muscles heat up or cool down (Heat), or sees only what changed since the week before (Change).
 
+It can show a male or a female body, front and back; dragging sideways turns it. Users choose under "Body shown" in Settings (default male); onboarding (step 26 of the 30-step plan) will ask too. The choice only picks the drawing: it never changes any training math. Settings also has Lite mode, a simpler glow for slower phones.
+
+The same figure shows an exercise's muscles, on every exercise page and in the custom exercise form, where tapping picks them. There it uses the level colors, never heat.
+
+**Active body map (planned, step 13):** Profile shows how recently each muscle was trained, while Progress shows work done per week. Hard sets add heat, and one easy set can't make a muscle white-hot. Heat fades smoothly by one level for every 2 days the muscle isn't trained. Wording: "Heat shows how recently you trained a muscle. It isn't a measure of muscle gained or lost." The rate is a product choice, not a scientific claim.
+
 ### (g) Weekly score (formerly the Strict tab)
 Scores the week against science-based lifting principles. Each principle shows its own result, so the total is never a mystery number. Draft principles: effort, weekly sets per muscle, frequency, rep ranges, progression and consistency. Since step 3.5 it is a section of the Progress tab, not a tab of its own.
 
@@ -82,14 +88,16 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 
 | Tab | What it holds |
 | --- | --- |
-| Today | Only the large Anvyl logo, which is the button, with a small "Start workout" label (or "Resume workout" when one is open). No cards or stats. It opens the workout full screen. |
+| Today | Only the large burning anvil (cold until work is logged), which is the button, with a small "Start workout" label (or "Resume workout" when one is open). No cards or stats. It opens the workout full screen. |
 | Feed | Friends' sessions. A messages button at the top right opens Messages (Direct and Groups). |
 | Progress | In order: the body map (the hero, most of the first screen, with a Heat / Change switch and a week scrubber), Lifts (what moved, held or stalled), and the Weekly score. |
 | Profile | Name, photo and streak, then two views: Sessions (past workouts) and Lifts (best and recent numbers per exercise). Settings is a gear at the top right. The exercise library opens from Lifts. |
 
 Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
-- While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until workouts exist.
+- While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today.
+- Closing a workout leaves it running. Finishing shows a short summary at `/workout?done=<id>`, so a refresh shows it again.
+- Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
 - Profile keeps its current view in the URL (`/profile?view=lifts`).
 
@@ -126,6 +134,8 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 - The interface is cool, near-black steel with quiet neutral text.
 - The heat scale (`colors.heat`, five stops from dull ember through orange to pale white-hot) is only for training effort and progress. Never use it for decoration, headings or ordinary buttons. Heat always sits next to a number or label.
+- An exercise's muscles use `colors.muscleLevel` instead: cyan for Primary, green for Secondary 1, violet for Secondary 2 (approved by Ruhan, 2026-12-24). They glow steadily, never pulse, and always sit next to the level's name. Never use them for effort.
+- Unheated metal in the body map and the anvil uses `colors.steel`. Its `firstGlow` (dull red) sits below the coolest heat stop.
 - Primary buttons are pale steel (`colors.primary`). Secondary buttons are outlined.
 - Warnings (`colors.warning`) and errors (`colors.danger`) have their own colors and always show the word "Warning" or "Error" (use `InlineMessage`).
 
@@ -143,7 +153,8 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 - Stepper buttons are at least 56 px; every other target at least 44 px.
 - Press feedback starts on touch and never delays the action: a tone change, plus a short shrink on cards and stepper buttons. With reduce motion on, there is no shrink.
-- A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web.
+- A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web. Logging a set gives a firmer one at lower RIR (`setHaptic`).
+- The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
 
 **Accessibility.**
 
@@ -163,11 +174,17 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 | State | Zustand |
 | Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
-| Body map | react-native-svg |
+| Body map and burning anvil | @shopify/react-native-skia 2.14 (the version Expo SDK 58 recommends; don't move to Skia 3 before an SDK step). Used through `SkiaPart`: the anvil by `Anvil` on Today and in the workout, the body map by `MuscleMap` |
+| Gestures | react-native-gesture-handler |
+| Icons and logo | react-native-svg |
 | Tests | Jest |
 | Accounts and friend feed | Supabase, from Phase 4 |
 
 **Local-first** means SQLite on the phone is the source of truth. Logging, the coach and the body map all work offline and without an account.
+
+**Skia.** It is included in Expo Go. On web it is an 8 MB WebAssembly file that must load before any code that imports Skia, so every screen that uses it goes through `src/visuals/SkiaGate.tsx`. If it can't load, that screen says so and the rest of the app keeps working.
+
+**Body artwork.** `src/visuals/artwork/` holds unmodified copies of the male and female map data from [Open Muscle Map](https://github.com/PerspicaciousGuy/Open-Muscle-Map), commit `df85e6c6cfecb14f66fd0b39a8d409a417cc6407`, under the MIT license. The license notice must stay with the files and appear in the app's acknowledgements before the artwork ships (step 26 or earlier). Only `src/visuals/body/` knows about the files, so the art can be replaced behind `BodyMap`. `src/visuals/body/muscleMap.ts` decides which of our 18 muscles each shape belongs to. Brachialis belongs to Biceps and shows half its heat, because we count it as half a set for biceps.
 
 ### Running and building
 
@@ -180,7 +197,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 ```
 app/              Expo Router screens; thin, no training math
-app/dev/          Development-only routes (design gallery); redirect away in production
+app/dev/          Development-only routes (design gallery, database, visual lab); redirect away in production
 assets/           App icon, splash and favicon images
 src/navigation/   Route lists and other navigation config
 src/science/      Pure training math, with unit tests beside it
@@ -189,13 +206,15 @@ src/state/        Zustand stores
 src/components/   Shared UI
 src/theme/        Colors, type, spacing, motion
 src/library/      Exercise search, form logic and labels
+src/workout/      The live workout: loading and saving it, what Today shares with it, and the demo
+src/visuals/      Body map and burning anvil (Skia), their artwork, and the lab
 src/content/      Evidence cards
 docs/             PROGRESS.md
 ```
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -208,6 +227,9 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
   - bodyweight: extra weight added (empty means none)
   - assisted: the amount of assistance
 - **RIR** is a whole number from 0 to 5, or blank. 5 means "5 or more". Blank is stored as empty and is never treated as 0.
+- **A set being entered** in a workout is a row with no `completed_at`, after the exercise's done sets, and an exercise has at most one. It survives closing the app and counts for nothing. Finishing removes it, and exercises with no done sets.
+- **A done set** needs reps, and an external lift also needs a weight above 0 (the app checks the weight; the database doesn't).
+- **Undo** brings a soft-deleted set or exercise back to its old place.
 - **Nothing calculated is stored:** no volume, bests, weekly sets, streaks, scores, workout intensity or duration. Duration is `ended_at` minus `started_at`.
 - **The database enforces** valid values (`CHECK`s on `STRICT` tables), foreign keys (turned on every time it opens), and these rules:
   - At most one unfinished workout (`ended_at` empty), ignoring soft-deleted ones.
@@ -232,14 +254,14 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
-| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3) |
+| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0) |
 | `schema_migrations` | id, name, applied_at |
 
 Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one.
 
 Evidence cards ship as content files, not database rows: id, title, body, topic, sources (title, authors, year, link), reviewed_by, reviewed_on.
 
-On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
+On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers on every page for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
 
 ### Social model (plan only, nothing built)
 
@@ -289,8 +311,8 @@ Put your name in the Owner column when you start a step. The other developer rev
 | 3.5 | Logo and final navigation (done) | Ruhan |
 | 4 | SQLite tables, migrations and repository (done) | Ruhan |
 | 5 | Exercise library: 87 built-in exercises, search, filters, custom exercises (done) | Ruhan |
-| 5.25 | Visual lab: prove the glowing body map and the burning anvil on a development-only screen | Ruhan |
-| 5.5 | Muscle picker on the body map for custom exercises | |
+| 5.25 | Visual lab: prove the glowing body map and the burning anvil on a development-only screen (done) | Ruhan |
+| 5.5 | Muscle picker on the body map for custom exercises (done) | Ruhan |
 
 **Done when** the app opens in Expo Go on both phones and saved data survives a restart.
 
@@ -298,7 +320,8 @@ Put your name in the Owner column when you start a step. The other developer rev
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 6 | Focus mode and live logging: start, resume and finish a workout; log sets in 2 taps or fewer when values repeat; first version of the burning anvil | |
+| 6 | Focus mode and live logging: start, resume and finish a workout; log sets in 2 taps or fewer when values repeat; first version of the burning anvil (done) | Ruhan |
+| 6.1 | Workout feel: level-up effects, background glow and a clear next-exercise button | Ruhan |
 | 7 | Last session's numbers and the rest timer | |
 | 8 | Workout history in Profile > Sessions, with editing | |
 | 9 | Routines, with 3 starter routines | |
@@ -312,7 +335,7 @@ Put your name in the Owner column when you start a step. The other developer rev
 | --- | --- | --- |
 | 11 | Progression engine | |
 | 12 | Next-set suggestions in the workout, with reasons | |
-| 13 | Body map in Progress: weekly glow, Heat / Change views and the week scrubber | |
+| 13 | Active body map on Profile, and the body map in Progress: weekly glow, Heat / Change views and the week scrubber | |
 | 14 | Strength trend charts | |
 | 15 | Plateau Doctor | |
 | 16 | Fatigue check-in and deload suggestions | |

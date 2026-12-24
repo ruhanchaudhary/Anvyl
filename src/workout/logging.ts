@@ -1,0 +1,118 @@
+import type { WorkoutDetail } from '../db/history';
+import type { LoadType, Rir, SetRecord, SetType, WeightUnit } from '../db/types';
+
+/** The set being entered or edited. A weight always has a unit here, even while it is empty. */
+export type SetDraft = {
+  weight: number | null;
+  weightUnit: WeightUnit;
+  reps: number | null;
+  rir: Rir | null;
+  setType: SetType;
+};
+
+type SetLike = Pick<SetRecord, 'weight' | 'weightUnit' | 'reps' | 'rir' | 'setType'>;
+
+export function draftOf(set: SetLike, unit: WeightUnit): SetDraft {
+  const { weight, weightUnit, reps, rir, setType } = set;
+  return { weight, weightUnit: weightUnit ?? unit, reps, rir, setType };
+}
+
+/** The next set copies the last one done, so a matching set takes one tap. */
+export function nextDraft(done: readonly SetLike[], unit: WeightUnit): SetDraft {
+  const last = done[done.length - 1];
+  if (last === undefined) {
+    return { weight: null, weightUnit: unit, reps: null, rir: null, setType: 'working' };
+  }
+  const draft = draftOf(last, unit);
+  return { ...draft, setType: draft.setType === 'warmup' ? 'warmup' : 'working' };
+}
+
+export function sameDraft(a: SetDraft, b: SetDraft): boolean {
+  return (
+    a.weight === b.weight &&
+    a.weightUnit === b.weightUnit &&
+    a.reps === b.reps &&
+    a.rir === b.rir &&
+    a.setType === b.setType
+  );
+}
+
+/** What is missing before a set can be saved as done, or null if nothing is. */
+export function missing(loadType: LoadType, draft: SetDraft): string | null {
+  const weight = loadType === 'external' && !(draft.weight !== null && draft.weight > 0);
+  const reps = !(draft.reps !== null && draft.reps > 0);
+  if (weight && reps) return 'weight and reps';
+  if (weight) return 'weight';
+  return reps ? 'reps' : null;
+}
+
+/** `ids` with one of them moved up (-1) or down (1). Unchanged at either end. */
+export function moved(ids: readonly string[], id: string, by: -1 | 1): string[] {
+  const next = [...ids];
+  const from = next.indexOf(id);
+  const to = from + by;
+  const other = next[to];
+  if (from < 0 || other === undefined) return next;
+  next[to] = id;
+  next[from] = other;
+  return next;
+}
+
+type Exercises = Pick<WorkoutDetail, 'exercises'>['exercises'];
+
+export const doneSets = (sets: readonly SetRecord[]) => sets.filter((s) => s.completedAt !== null);
+export const undoneSet = (sets: readonly SetRecord[]) => sets.find((s) => s.completedAt === null);
+
+/** After this long without a set, finishing asks when the workout really ended. */
+export const LONG_BREAK_MS = 3 * 60 * 60_000;
+
+export type FinishCheck = {
+  done: number;
+  /** Names of exercises with a set that was entered but not marked done. */
+  undone: string[];
+  /** Set only if the last set was over 3 hours ago. */
+  lastSetAt: Date | null;
+};
+
+export function checkFinish(exercises: Exercises, now: Date): FinishCheck {
+  let done = 0;
+  let last = -Infinity;
+  const undone: string[] = [];
+  for (const item of exercises) {
+    for (const set of item.sets) {
+      if (set.completedAt !== null) {
+        done += 1;
+        last = Math.max(last, new Date(set.completedAt).getTime());
+      } else if (set.reps !== null || set.weight !== null || set.rir !== null) {
+        undone.push(item.exercise.name);
+      }
+    }
+  }
+  const longAgo = done > 0 && now.getTime() - last > LONG_BREAK_MS;
+  return { done, undone, lastSetAt: longAgo ? new Date(last) : null };
+}
+
+export type Summary = { minutes: number; exercises: number; sets: number };
+
+export function summarize({ workout, exercises }: Pick<WorkoutDetail, 'workout' | 'exercises'>) {
+  const counts = exercises.map((e) => doneSets(e.sets).length).filter((n) => n > 0);
+  const summary: Summary = {
+    minutes: minutesBetween(new Date(workout.startedAt), new Date(workout.endedAt ?? NaN)),
+    exercises: counts.length,
+    sets: counts.reduce((a, b) => a + b, 0),
+  };
+  return summary;
+}
+
+/** Whole minutes, and 0 if the clock went back. */
+export function minutesBetween(from: Date, to: Date): number {
+  return Math.max(Math.floor((to.getTime() - from.getTime()) / 60_000), 0) || 0;
+}
+
+export function durationText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
+}
+
+export const countText = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

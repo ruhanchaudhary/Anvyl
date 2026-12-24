@@ -52,11 +52,23 @@ describe('dark color tokens', () => {
     }
   });
 
+  it('every muscle level color is at least 3:1 on surfaces and pressed controls', () => {
+    for (const color of Object.values(c.muscleLevel)) {
+      for (const surface of [...Object.values(surfaces), c.surfacePressed]) {
+        expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('heat runs from dull to bright', () => {
     const lum = c.heat.map(relativeLuminance);
     for (let i = 1; i < lum.length; i++) {
       expect(lum[i]).toBeGreaterThan(lum[i - 1] ?? 0);
     }
+  });
+
+  it('a cold muscle has an outline of at least 3:1 on the background', () => {
+    expect(contrastRatio(c.steel.outline, c.bg)).toBeGreaterThanOrEqual(3);
   });
 
   it('secondary button and chip outlines are at least 3:1 on the background', () => {

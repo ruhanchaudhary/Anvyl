@@ -6,6 +6,7 @@ export * from './types';
 export * from './exercises';
 export * from './workouts';
 export * from './sets';
+export * from './logging';
 export * from './routines';
 export * from './settings';
 export * from './history';

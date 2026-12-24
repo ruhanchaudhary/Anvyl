@@ -1,10 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
 
-export type Segment<T extends string> = { value: T; label: string };
+export type Segment<T extends string> = {
+  value: T;
+  label: string;
+  /** A small decoration before the label, such as a color. */
+  mark?: ReactNode;
+};
 
 export type SegmentedControlProps<T extends string> = {
   segments: readonly Segment<T>[];
@@ -40,9 +45,11 @@ export function SegmentedControl<T extends string>({
             style={({ pressed }) => [
               styles.segment,
               selected && styles.selected,
+              s.mark !== undefined && styles.marked,
               pressed && !selected && styles.pressed,
             ]}
           >
+            {s.mark}
             <AppText
               variant={selected ? 'labelStrong' : 'label'}
               tone={selected ? 'onPrimary' : 'muted'}
@@ -73,6 +80,13 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    // Longer labels get more of the width, so they stay on one line on a small phone.
+    marked: {
+      flexDirection: 'row',
+      flexBasis: 'auto',
+      gap: t.space.xs,
+      paddingHorizontal: t.space.xs,
     },
     selected: { backgroundColor: t.colors.primary },
     pressed: { backgroundColor: t.colors.surfaceRaised },

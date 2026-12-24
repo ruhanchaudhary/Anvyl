@@ -68,6 +68,13 @@ export function createWorkout(db: Db, input: NewWorkout = {}): Promise<Workout> 
   return db.driver.transaction((tx) => insertWorkoutTx(db, tx, input));
 }
 
+/** The workout in progress, or a new empty one if there is none. */
+export function openWorkout(db: Db): Promise<Workout> {
+  return db.driver.transaction(
+    async (tx) => (await readUnfinished(tx)) ?? insertWorkoutTx(db, tx, {}),
+  );
+}
+
 /**
  * Starts a workout from a routine, copying each routine exercise and its targets, so editing the
  * routine later never changes this workout.
@@ -268,7 +275,7 @@ export async function readWorkout(tx: SqlExecutor, id: string): Promise<Workout 
   return row === null ? null : toWorkout(row);
 }
 
-async function mustReadWorkout(tx: SqlExecutor, id: string): Promise<Workout> {
+export async function mustReadWorkout(tx: SqlExecutor, id: string): Promise<Workout> {
   const workout = await readWorkout(tx, id);
   if (workout === null) throw new NotFoundError('Workout', id);
   return workout;
