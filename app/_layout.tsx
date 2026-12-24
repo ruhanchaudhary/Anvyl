@@ -27,7 +27,10 @@ export default function RootLayout() {
         />
         <Stack.Screen name="messages" />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="library" />
+        <Stack.Screen name="library/index" />
+        <Stack.Screen name="library/new" />
+        <Stack.Screen name="library/[id]" />
+        <Stack.Screen name="library/edit/[id]" />
         <Stack.Screen name="dev/gallery" />
         <Stack.Screen name="dev/database" />
       </Stack>
