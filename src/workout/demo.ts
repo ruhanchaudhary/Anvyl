@@ -32,7 +32,8 @@ function plan(minutes: number, warmups: number, rirs: readonly (Rir | null)[]): 
 export const DEMO_PLANS: Record<DemoKind, DemoPlan> = {
   easy: plan(40, 2, [5, 5, 4, 5, null, 5, 4, 5, 5, 4, null, 5]),
   normal: plan(50, 3, [4, 3, 3, 2, 3, 3, 2, 2, 3, 3, 2, 3, 2, 2, 1]),
-  hard: plan(60, 3, [2, 2, 1, 1, 2, 1, 0, 2, 1, 1, 0, 1, 2, 1, 0, 1, 1, 0, 0]),
+  // 8 or 9 exercises with 1 or 2 sets each, all close to failure.
+  hard: plan(60, 2, [1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
 };
 
 export type DemoMoment = { startedAt: Date; now: Date; sets: HeatSet[] };

@@ -62,6 +62,15 @@ describe('workoutHeat', () => {
     expect(heatLevel(heat(light, 600)).name).toBe('Hot');
   });
 
+  it('reaches White-hot with few sets if they are all close to failure', () => {
+    // 8 or 9 exercises, 1 or 2 sets each, at RIR 0 to 1.
+    const sets = (n: number) => Array.from({ length: n }, (_, i) => done(i % 2 === 0 ? 1 : 0));
+    expect(heatLevel(heat(sets(11), 50)).name).toBe('White-hot');
+    expect(heatLevel(heat(sets(13), 45)).name).toBe('White-hot');
+    // One set each still gets most of the way.
+    expect(heatLevel(heat(sets(8), 40)).name).toBe('Blazing');
+  });
+
   it('stops at 1', () => {
     expect(heat(many(100, done(0)), 90)).toBe(1);
   });

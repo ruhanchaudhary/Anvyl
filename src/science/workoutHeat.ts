@@ -8,12 +8,16 @@ import type { Rir } from '../db/types';
  * science: heat says nothing about how good a workout was, and must never be shown as if it did.
  */
 
-/** Heat from one completed working set. Closer to failure is hotter. 5 means "5 or more". */
+/**
+ * Heat from one completed working set. Closer to failure is hotter. 5 means "5 or more".
+ * Set so that about 11 sets at RIR 0 to 1 (say 8 or 9 exercises with 1 or 2 sets each) reach
+ * White-hot within an hour, as Ruhan asked on 2026-12-24.
+ */
 export const HEAT_PER_WORKING_SET: Readonly<Record<Rir, number>> = {
-  0: 0.05,
-  1: 0.046,
-  2: 0.04,
-  3: 0.03,
+  0: 0.076,
+  1: 0.07,
+  2: 0.05,
+  3: 0.034,
   4: 0.014,
   5: 0.008,
 };
