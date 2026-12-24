@@ -15,7 +15,8 @@ export const LOOK_RANGES: Record<keyof Look, { min: number; max: number; step: n
 };
 
 /**
- * Named looks. To keep one from the lab: press "Save these values", copy the line it prints in
+ * Named looks. The two defaults were approved by Ruhan on 2026-12-24, so ask before changing them.
+ * To keep another one from the lab: type a name, press "Save values", copy the line it prints in
  * the terminal running `npx expo start`, and paste it here.
  */
 export const BODY_LOOK_DEFAULT: Look = { pulseSpeed: 20, glowSize: 0.45, mist: 0 };
