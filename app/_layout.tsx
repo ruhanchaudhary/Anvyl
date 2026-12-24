@@ -33,6 +33,7 @@ export default function RootLayout() {
         <Stack.Screen name="library/edit/[id]" />
         <Stack.Screen name="dev/gallery" />
         <Stack.Screen name="dev/database" />
+        <Stack.Screen name="dev/visual-lab" />
       </Stack>
       <StatusBar style="light" />
     </>

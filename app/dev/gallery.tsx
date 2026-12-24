@@ -44,6 +44,17 @@ function Gallery() {
           onPress={() => router.push('/dev/database')}
         />
       </Section>
+      <Section
+        title="Visual lab"
+        note="The glowing body map and the burning anvil."
+        styles={styles}
+      >
+        <Button
+          label="Open visual lab"
+          variant="secondary"
+          onPress={() => router.push('/dev/visual-lab')}
+        />
+      </Section>
       <LogoSection styles={styles} />
       <TodayButtonSection styles={styles} />
       <WorkoutBarSection styles={styles} />
@@ -481,8 +492,9 @@ function TextFieldSection({ styles }: { styles: Styles }) {
 }
 
 function colorRows(t: Theme): [string, string][] {
-  const { heat: _heat, ...rest } = t.colors;
-  return Object.entries(rest);
+  const { heat: _heat, steel, ...rest } = t.colors;
+  const steelRows = Object.entries(steel).map(([k, hex]): [string, string] => [`steel.${k}`, hex]);
+  return [...Object.entries(rest), ...steelRows];
 }
 
 const makeStyles = (t: Theme) =>
