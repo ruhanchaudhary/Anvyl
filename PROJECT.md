@@ -171,7 +171,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 **Skia.** It is included in Expo Go. On web it is an 8 MB WebAssembly file that must load before any code that imports Skia, so every screen that uses it goes through `src/visuals/SkiaGate.tsx`. If it can't load, that screen says so and the rest of the app keeps working.
 
-**Body artwork.** `src/visuals/artwork/` holds unmodified copies of the male and female map data from [Open Muscle Map](https://github.com/PerspicaciousGuy/Open-Muscle-Map), commit `df85e6c6cfecb14f66fd0b39a8d409a417cc6407`, under the MIT license. The license notice must stay with the files and appear in the app's acknowledgements before the artwork ships (step 26 or earlier). Only `src/visuals/body/` knows about the files, so the art can be replaced behind `BodyMap`. `src/visuals/body/muscleMap.ts` decides which of our 18 muscles each shape belongs to.
+**Body artwork.** `src/visuals/artwork/` holds unmodified copies of the male and female map data from [Open Muscle Map](https://github.com/PerspicaciousGuy/Open-Muscle-Map), commit `df85e6c6cfecb14f66fd0b39a8d409a417cc6407`, under the MIT license. The license notice must stay with the files and appear in the app's acknowledgements before the artwork ships (step 26 or earlier). Only `src/visuals/body/` knows about the files, so the art can be replaced behind `BodyMap`. `src/visuals/body/muscleMap.ts` decides which of our 18 muscles each shape belongs to. Brachialis belongs to Biceps and shows half its heat, because we count it as half a set for biceps.
 
 ### Running and building
 
