@@ -4,22 +4,37 @@ import { BackButton } from '../../src/components/BackButton';
 import { ExerciseForm } from '../../src/components/ExerciseForm';
 import { LoadStatus } from '../../src/components/LoadStatus';
 import { Screen } from '../../src/components/Screen';
-import { createExercise } from '../../src/db';
+import { addWorkoutExercise, createExercise, getUnfinishedWorkout } from '../../src/db';
 import { useExercises } from '../../src/library/useExercises';
-import { LIBRARY_FALLBACK } from '../../src/navigation/routes';
+import { LIBRARY_FALLBACK, stackFallback } from '../../src/navigation/routes';
 
-/** Creates a custom exercise, starting from the name searched for, if any. */
+/**
+ * Creates a custom exercise, starting from the name searched for, if any. Opened from a workout
+ * (`for=workout`), it also adds the exercise there and goes back.
+ */
 export default function NewExerciseScreen() {
-  const { name } = useLocalSearchParams<{ name?: string }>();
+  const { name, for: opener } = useLocalSearchParams<{ name?: string; for?: string }>();
+  const forWorkout = opener === 'workout';
   const state = useExercises();
   return (
-    <Screen title="New exercise" bottomInset leading={<BackButton fallback={LIBRARY_FALLBACK} />}>
+    <Screen
+      title="New exercise"
+      bottomInset
+      leading={<BackButton fallback={forWorkout ? stackFallback('workout') : LIBRARY_FALLBACK} />}
+    >
       {state.status === 'ready' ? (
         <ExerciseForm
           all={state.exercises}
           initialName={name}
           onSave={async (input) => {
             const created = await createExercise(state.db, input);
+            if (forWorkout) {
+              const workout = await getUnfinishedWorkout(state.db);
+              if (workout !== null) await addWorkoutExercise(state.db, workout.id, created.id);
+              if (router.canGoBack()) router.back();
+              else router.replace('/workout');
+              return;
+            }
             // Replaces the form, so Back goes to the library.
             router.replace({ pathname: '/library/[id]', params: { id: created.id } });
           }}

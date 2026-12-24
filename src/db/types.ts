@@ -164,5 +164,7 @@ export type Settings = {
   bodyShown: BodyShown;
   /** Draws the glowing visuals more cheaply, for slower phones. */
   liteMode: boolean;
+  /** The workout has explained what RIR means. */
+  rirExplained: boolean;
   updatedAt: IsoTime;
 };

@@ -1,0 +1,152 @@
+import { useMemo, useState } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
+
+import type { Exercise } from '../db/types';
+import { useTheme, type Theme } from '../theme';
+import { weightLabel, weightStep } from '../workout/format';
+import { missing, type SetDraft } from '../workout/logging';
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { Chip } from './Chip';
+import { IconButton } from './IconButton';
+import { NumberStepper } from './NumberStepper';
+import { RirPicker } from './RirPicker';
+
+export type SetLoggerProps = {
+  exercise: Exercise;
+  /** 1 for the exercise's first set. */
+  setNumber: number;
+  draft: SetDraft;
+  onChange: (draft: SetDraft) => void;
+  /** Logs the set, or saves the changes to one already logged. */
+  onSave: () => void;
+  /** Given while a logged set is being changed. */
+  editing?: {
+    onCancel: () => void;
+    onDelete: () => void;
+    /** Left out at the first or last place. */
+    onUp?: () => void;
+    onDown?: () => void;
+  };
+  onAddExercise: () => void;
+  rirExplained: boolean;
+  onExplainRir: () => void;
+};
+
+const MAX_WEIGHT = 9999;
+const MAX_REPS = 999;
+
+/** The active set: large controls for weight, reps and RIR, and the button that saves it. */
+export function SetLogger({
+  exercise,
+  setNumber,
+  draft,
+  onChange,
+  onSave,
+  editing,
+  onAddExercise,
+  rirExplained,
+  onExplainRir,
+}: SetLoggerProps) {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
+  const [typing, setTyping] = useState({ weight: true, reps: true });
+  const needs = missing(exercise.loadType, draft);
+  const warmup = draft.setType === 'warmup';
+
+  const save = () => {
+    // Closes the keyboard so the anvil can be seen, and shows what is wrong with a bad number.
+    Keyboard.dismiss();
+    // A bad number was just put back to the old one. Don't log that one unseen: ask for a second tap.
+    if (typing.weight && typing.reps) onSave();
+    else setTyping({ weight: true, reps: true });
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.heading}>
+        <AppText variant="heading" numberOfLines={2} style={styles.fill}>
+          {exercise.name}
+        </AppText>
+        <AppText variant="label" tone="muted">
+          {editing ? `Editing set ${setNumber}` : `Set ${setNumber}`}
+        </AppText>
+        <IconButton icon="plus" accessibilityLabel="Add exercise" onPress={onAddExercise} />
+      </View>
+      <NumberStepper
+        label={weightLabel(exercise)}
+        value={draft.weight}
+        onChange={(weight) => onChange({ ...draft, weight })}
+        onTyping={(valid) => setTyping((v) => ({ ...v, weight: valid }))}
+        step={weightStep(exercise, draft.weightUnit)}
+        min={0}
+        max={MAX_WEIGHT}
+        unit={draft.weightUnit}
+      />
+      <NumberStepper
+        label="Reps"
+        value={draft.reps}
+        onChange={(reps) => onChange({ ...draft, reps })}
+        onTyping={(valid) => setTyping((v) => ({ ...v, reps: valid }))}
+        step={1}
+        min={0}
+        max={MAX_REPS}
+        unit="reps"
+        integer
+      />
+      <RirPicker
+        value={draft.rir}
+        onChange={(rir) => onChange({ ...draft, rir })}
+        explained={rirExplained}
+        onExplain={onExplainRir}
+      />
+      <View style={styles.save}>
+        <Chip
+          label="Warmup"
+          selected={warmup}
+          onPress={() => onChange({ ...draft, setType: warmup ? 'working' : 'warmup' })}
+        />
+        <View style={styles.fill}>
+          <Button
+            label={
+              needs !== null
+                ? `Enter ${needs}`
+                : editing
+                  ? 'Save changes'
+                  : warmup
+                    ? 'Log warmup'
+                    : 'Log set'
+            }
+            disabled={needs !== null}
+            onPress={save}
+          />
+        </View>
+      </View>
+      {editing ? (
+        <View style={styles.chips}>
+          <Chip label="Cancel" onPress={editing.onCancel} />
+          <Chip label="Delete set" onPress={editing.onDelete} />
+          <Chip
+            label="Move up"
+            disabled={editing.onUp === undefined}
+            onPress={() => editing.onUp?.()}
+          />
+          <Chip
+            label="Move down"
+            disabled={editing.onDown === undefined}
+            onPress={() => editing.onDown?.()}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    wrap: { gap: t.space.sm },
+    heading: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+    fill: { flex: 1 },
+    save: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
+  });

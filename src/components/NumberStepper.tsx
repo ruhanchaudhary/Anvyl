@@ -29,6 +29,11 @@ export type NumberStepperProps = {
   /** Whole numbers only (reps). */
   integer?: boolean;
   disabled?: boolean;
+  /**
+   * Called while typing: whether what is typed so far can be used. After a bad number it stays
+   * false when the field closes, so a button can tell that the number shown isn't the one typed.
+   */
+  onTyping?: (valid: boolean) => void;
 };
 
 type Direction = 1 | -1;
@@ -48,6 +53,7 @@ export function NumberStepper({
   unit,
   integer = false,
   disabled = false,
+  onTyping,
 }: NumberStepperProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
@@ -65,6 +71,8 @@ export function NumberStepper({
     valueRef.current = value;
   }, [value]);
 
+  const beforeEdit = useRef(value);
+
   const applyStep = useCallback(
     (direction: Direction): boolean => {
       if (disabled) return false;
@@ -72,28 +80,44 @@ export function NumberStepper({
       if (next === valueRef.current) return false;
       valueRef.current = next;
       setError(null);
+      // If the number is being typed, show the new one instead of putting the old one back later.
+      setDraft(formatStepperValue(next));
+      onTyping?.(true);
       onChange(next);
       stepHaptic();
       return true;
     },
-    [config, disabled, onChange],
+    [config, disabled, onChange, onTyping],
   );
 
   const hold = useHoldRepeat(applyStep);
 
   const beginEdit = () => {
     if (disabled) return;
+    beforeEdit.current = value;
     setDraft(formatStepperValue(value));
     setError(null);
+    onTyping?.(true);
     setEditing(true);
+  };
+
+  // Each usable number is passed on while typing, so a button tapped with the keyboard still open
+  // sees it. A bad one puts the old value back when the field closes.
+  const type = (typed: string) => {
+    setDraft(typed);
+    const result = parseStepperInput(typed, config);
+    onTyping?.(result.ok);
+    if (result.ok && result.value !== valueRef.current) {
+      valueRef.current = result.value;
+      onChange(result.value);
+    }
   };
 
   const commitEdit = () => {
     setEditing(false);
     const result = parseStepperInput(draft, config);
-    if (result.ok) {
-      if (result.value !== valueRef.current) onChange(result.value);
-    } else {
+    if (!result.ok) {
+      if (beforeEdit.current !== valueRef.current) onChange(beforeEdit.current);
       setError(stepperErrorMessage(result.reason, config, unit));
     }
   };
@@ -120,7 +144,7 @@ export function NumberStepper({
             <TextInput
               autoFocus
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={type}
               onBlur={commitEdit}
               selectTextOnFocus
               keyboardType={integer ? 'number-pad' : 'decimal-pad'}

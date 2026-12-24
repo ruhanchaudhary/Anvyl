@@ -51,3 +51,11 @@ describe('localDateOf', () => {
     expect(localDateOf(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31');
   });
 });
+
+it('remembers that RIR was explained', async () => {
+  const db = await createTestDb();
+  expect((await getSettings(db)).rirExplained).toBe(false);
+  await updateSettings(db, { rirExplained: true });
+  expect((await updateSettings(db, { liteMode: true })).rirExplained).toBe(true);
+  db.close();
+});

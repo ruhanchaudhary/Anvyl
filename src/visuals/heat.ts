@@ -43,6 +43,17 @@ export function approach(value: number, target: number, seconds: number, tau: nu
   return Math.abs(next - target) < 0.002 ? target : next;
 }
 
+/** Where the mist starts. A flare never pushes the anvil past it, so only real heat makes mist. */
+export const MIST_FROM = 0.86;
+/** The most heat a flare can add for a moment. */
+const FLARE_HEAT = 0.34;
+
+/** The heat to draw while a flare (0 to 1) burns on top of the workout's own heat. */
+export function flaredHeat(heat: number, flare: number): number {
+  'worklet';
+  return Math.max(heat, Math.min(heat + flare * FLARE_HEAT, MIST_FROM));
+}
+
 /** How strongly a muscle pulses: only the hottest do, easing in above 0.7. */
 export function pulseShare(heat: number): number {
   'worklet';

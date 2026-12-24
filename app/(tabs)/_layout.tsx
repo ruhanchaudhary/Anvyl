@@ -1,16 +1,40 @@
-import { Tabs } from 'expo-router';
+import { router, usePathname } from 'expo-router';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '../../src/components/icons/Icon';
+import type { MarkPlace } from '../../src/components/TodayButton';
+import { WorkoutBar } from '../../src/components/WorkoutBar';
 import { TABS } from '../../src/navigation/tabs';
 import { useTheme, type Theme } from '../../src/theme';
+import { durationText } from '../../src/workout/logging';
+import { getSession, updateSession, useSession } from '../../src/workout/session';
+import { useLiveSession } from '../../src/workout/useWorkout';
 
 export default function TabLayout() {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
+  const pathname = usePathname();
+  const { open, minutes } = useSession();
+  useLiveSession();
+  const reopen = (place: MarkPlace | null) => {
+    // On Today the large anvil lifts, not the small one in the bar.
+    const { today } = getSession();
+    const large = pathname === '/' && today !== null;
+    updateSession({
+      origin: large ? { from: 'today', place: today } : place && { from: 'bar', place },
+    });
+    router.push('/workout');
+  };
   return (
     <Tabs
+      tabBar={(props) => (
+        <>
+          {open ? <WorkoutBar elapsedLabel={durationText(minutes)} onPress={reopen} /> : null}
+          <BottomTabBar {...props} />
+        </>
+      )}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: t.colors.bg },

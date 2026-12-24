@@ -1,3 +1,4 @@
+import { MIST_FROM } from '../heat';
 import { metalFunctions } from '../metalShader';
 
 /**
@@ -138,7 +139,7 @@ ${
   lite
     ? ''
     : `
-    float top = smoothstep(0.86, 1.0, uHeat) * uMist;
+    float top = smoothstep(${MIST_FROM}, 1.0, uHeat) * uMist;
     if (top > 0.0) {
       float2 q = p * 0.06 + float2(sin(uTime * 0.11) * 0.3, uTime * 0.05);
       float drift = cloud(q + 0.9 * cloud(q * 1.3 + float2(uTime * 0.02, 4.0)));

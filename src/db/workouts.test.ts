@@ -13,6 +13,7 @@ import {
   deleteWorkout,
   finishWorkout,
   getUnfinishedWorkout,
+  openWorkout,
   removeWorkoutExercise,
   reorderWorkoutExercises,
   updateWorkout,
@@ -47,6 +48,17 @@ describe('workouts', () => {
   it('takes the local date from the device time zone by default', async () => {
     const w = await createWorkout(db);
     expect(w.localDate).toBe(localDateOf(new Date('2026-12-21T10:00:00.000Z')));
+  });
+
+  it('opens a new workout, then the same one again until it ends', async () => {
+    const first = await openWorkout(db);
+    db.advance(60_000);
+    expect(await openWorkout(db)).toEqual(first);
+    // Two presses at once still make only one workout.
+    const both = await Promise.all([openWorkout(db), openWorkout(db)]);
+    expect(both.map((w) => w.id)).toEqual([first.id, first.id]);
+    await finishWorkout(db, first.id);
+    expect((await openWorkout(db)).id).not.toBe(first.id);
   });
 
   it('allows only one unfinished workout', async () => {

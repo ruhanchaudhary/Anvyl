@@ -274,7 +274,7 @@ function TodayButtonSection({ styles }: { styles: Styles }) {
   return (
     <Section
       title="Today button"
-      note="The whole Today screen. Press and hold to feel the sink and spring (no motion with reduce motion on). Each opens the workout placeholder. Today shows Start until workouts exist."
+      note="The whole Today screen. Press and hold to feel the sink and spring (no motion with reduce motion on). Each opens the real workout. Today draws the burning anvil in place of the plain mark."
       styles={styles}
     >
       <Card>
@@ -297,7 +297,7 @@ function WorkoutBarSection({ styles }: { styles: Styles }) {
   return (
     <Section
       title="Workout in progress bar"
-      note="Sits directly above the tab bar while a workout is open. Gallery only until step 6. The time is sample data."
+      note="Sits directly above the tab bar while a workout is open.  The time is sample data."
       styles={styles}
     >
       <WorkoutBar elapsedLabel="Sample · 24 min" onPress={() => router.push('/workout')} />

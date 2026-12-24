@@ -8,6 +8,10 @@ import { MUSCLE_KEYS } from './types';
 
 const now = () => new Date('2026-12-23T12:00:00.000Z');
 
+/** Every migration's row, and the number the next one would get. */
+const LOGGED = MIGRATIONS.map(({ id }) => ({ id }));
+const NEXT = MIGRATIONS.length + 1;
+
 function open() {
   return openNodeDriver();
 }
@@ -15,7 +19,7 @@ function open() {
 describe('runMigrations', () => {
   it('builds a new database from nothing', async () => {
     const { driver, close } = open();
-    expect(await runMigrations(driver, now)).toEqual([1, 2, 3]);
+    expect(await runMigrations(driver, now)).toEqual([1, 2, 3, 4]);
 
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
@@ -37,6 +41,7 @@ describe('runMigrations', () => {
       { id: 1, name: 'initial tables', applied_at: '2026-12-23T12:00:00.000Z' },
       { id: 2, name: 'exercise library', applied_at: '2026-12-23T12:00:00.000Z' },
       { id: 3, name: 'body map settings', applied_at: '2026-12-23T12:00:00.000Z' },
+      { id: 4, name: 'RIR explained', applied_at: '2026-12-23T12:00:00.000Z' },
     ]);
     close();
   });
@@ -62,7 +67,7 @@ describe('runMigrations', () => {
     const { driver, close } = open();
     await runMigrations(driver, now, MIGRATIONS.slice(0, 2));
     await driver.run("UPDATE settings SET weight_unit = 'kg', weekly_session_goal = 5");
-    expect(await runMigrations(driver, now)).toEqual([3]);
+    expect(await runMigrations(driver, now)).toEqual([3, 4]);
     expect(
       await driver.all(
         'SELECT weight_unit, weekly_session_goal, body_shown, lite_mode FROM settings',
@@ -79,11 +84,7 @@ describe('runMigrations', () => {
     expect(await driver.first('SELECT weekly_session_goal FROM settings')).toEqual({
       weekly_session_goal: 5,
     });
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([
-      { id: 1 },
-      { id: 2 },
-      { id: 3 },
-    ]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual(LOGGED);
     close();
   });
 
@@ -93,56 +94,52 @@ describe('runMigrations', () => {
     await driver.run('UPDATE settings SET weekly_session_goal = 4');
 
     const broken: Migration = {
-      id: 4,
+      id: NEXT,
       name: 'broken',
       sql: 'CREATE TABLE extra (x INTEGER) STRICT; INSERT INTO no_such_table VALUES (1);',
     };
     const failure = runMigrations(driver, now, [...MIGRATIONS, broken]);
     await expect(failure).rejects.toBeInstanceOf(MigrationError);
     await expect(failure).rejects.toThrow(
-      /Database update 4 \(broken\) failed and was rolled back\. Your saved data was not changed\./,
+      /Database update 5 \(broken\) failed and was rolled back\. Your saved data was not changed\./,
     );
 
     // Its first statement was undone, it isn't logged, and older data is untouched.
     expect(await driver.first("SELECT name FROM sqlite_master WHERE name = 'extra'")).toBeNull();
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([
-      { id: 1 },
-      { id: 2 },
-      { id: 3 },
-    ]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual(LOGGED);
     expect(await driver.first('SELECT weekly_session_goal FROM settings')).toEqual({
       weekly_session_goal: 4,
     });
 
     // A fixed version of the migration then applies normally.
     const fixed: Migration = {
-      id: 4,
+      id: NEXT,
       name: 'fixed',
       sql: 'CREATE TABLE extra (x INTEGER) STRICT;',
     };
-    expect(await runMigrations(driver, now, [...MIGRATIONS, fixed])).toEqual([4]);
+    expect(await runMigrations(driver, now, [...MIGRATIONS, fixed])).toEqual([NEXT]);
     close();
   });
 
   it('stops at the first failure and does not run later migrations', async () => {
     const { driver, close } = open();
-    const later: Migration = { id: 5, name: 'later', sql: 'CREATE TABLE later (x INTEGER);' };
-    const broken: Migration = { id: 4, name: 'broken', sql: 'NOT SQL' };
+    const later: Migration = {
+      id: NEXT + 1,
+      name: 'later',
+      sql: 'CREATE TABLE later (x INTEGER);',
+    };
+    const broken: Migration = { id: NEXT, name: 'broken', sql: 'NOT SQL' };
     await expect(runMigrations(driver, now, [...MIGRATIONS, broken, later])).rejects.toThrow(
       MigrationError,
     );
-    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual([
-      { id: 1 },
-      { id: 2 },
-      { id: 3 },
-    ]);
+    expect(await driver.all('SELECT id FROM schema_migrations')).toEqual(LOGGED);
     expect(await driver.first("SELECT name FROM sqlite_master WHERE name = 'later'")).toBeNull();
     close();
   });
 
   it('refuses a database from a newer app version without touching it', async () => {
     const { driver, close } = open();
-    const newer: Migration = { id: 4, name: 'newer', sql: 'CREATE TABLE newer (x INTEGER);' };
+    const newer: Migration = { id: NEXT, name: 'newer', sql: 'CREATE TABLE newer (x INTEGER);' };
     await runMigrations(driver, now, [...MIGRATIONS, newer]);
     await expect(runMigrations(driver, now)).rejects.toThrow(/newer version of the app/);
     expect(
@@ -153,7 +150,7 @@ describe('runMigrations', () => {
 
   it('rejects migrations that are not numbered 1, 2, 3 in order', async () => {
     const { driver, close } = open();
-    const skip: Migration = { id: 5, name: 'skip', sql: 'SELECT 1;' };
+    const skip: Migration = { id: NEXT + 1, name: 'skip', sql: 'SELECT 1;' };
     await expect(runMigrations(driver, now, [...MIGRATIONS, skip])).rejects.toThrow(/in order/);
     close();
   });

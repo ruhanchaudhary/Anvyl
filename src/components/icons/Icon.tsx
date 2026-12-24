@@ -17,7 +17,9 @@ export type IconName =
   | 'back'
   | 'close'
   | 'chevronRight'
-  | 'plus';
+  | 'plus'
+  | 'info'
+  | 'more';
 
 /** A gear outline: 8 teeth around a ring, built once from angles. */
 function gearPath(): string {
@@ -46,6 +48,8 @@ const PATHS: Record<Exclude<IconName, 'profile' | 'settings'>, string> = {
   close: 'M6 6 L18 18 M18 6 L6 18',
   chevronRight: 'M9 5 L16 12 L9 19',
   plus: 'M12 5 V19 M5 12 H19',
+  info: 'M12 3 A9 9 0 0 1 12 21 A9 9 0 0 1 12 3 Z M12 11 V16 M12 7.5 V7.51',
+  more: 'M5 12 H5.01 M12 12 H12.01 M19 12 H19.01',
 };
 
 const GEAR = gearPath();
