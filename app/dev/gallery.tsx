@@ -16,8 +16,10 @@ import { WorkoutBar } from '../../src/components/WorkoutBar';
 import { NumberStepper } from '../../src/components/NumberStepper';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
+import { MUSCLE_LEVELS, MUSCLE_LEVEL_NAMES } from '../../src/library/labels';
 import { useTheme, type Theme } from '../../src/theme';
 import { contrastRatio } from '../../src/theme/contrast';
+import { SkiaPart } from '../../src/visuals/SkiaPart';
 
 /**
  * Development-only design gallery: every token, component and state. Not a tab; open it at
@@ -76,6 +78,8 @@ function Gallery() {
           ))}
         </Card>
       </Section>
+
+      <LevelColorsSection styles={styles} />
 
       <Section
         title="Heat scale"
@@ -182,6 +186,57 @@ function Section({
       ) : null}
       {children}
     </View>
+  );
+}
+
+function LevelColorsSection({ styles }: { styles: Styles }) {
+  const t = useTheme();
+  const reserved: [string, string][] = [
+    ['Heat', t.colors.heat[2]],
+    ['Warning', t.colors.warning],
+    ['Error', t.colors.danger],
+  ];
+  return (
+    <Section
+      title="Muscle levels"
+      note="How much an exercise uses a muscle. Not effort, so no heat colors and no pulse. Always next to the level's name."
+      styles={styles}
+    >
+      <Card>
+        {MUSCLE_LEVELS.map((level) => (
+          <View key={level} style={styles.swatchRow}>
+            <View style={[styles.swatch, { backgroundColor: t.colors.muscleLevel[level] }]} />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {MUSCLE_LEVEL_NAMES[level]}
+            </AppText>
+            <AppText variant="label" tone="muted">
+              {t.colors.muscleLevel[level]}
+            </AppText>
+          </View>
+        ))}
+        <SkiaPart
+          load={() => import('../../src/visuals/lab/LevelSample')}
+          props={{}}
+          loading={<AppText tone="muted">Loading the body map…</AppText>}
+          failed={(error) => (
+            <InlineMessage tone="error">{`The body map can't run here. ${error}`}</InlineMessage>
+          )}
+        />
+        <AppText variant="label" tone="muted">
+          To compare: colors that already mean something else
+        </AppText>
+        <View style={styles.logoRow}>
+          {reserved.map(([name, hex]) => (
+            <View key={name} style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: hex }]} />
+              <AppText variant="label" tone="muted">
+                {name}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      </Card>
+    </Section>
   );
 }
 
@@ -492,7 +547,7 @@ function TextFieldSection({ styles }: { styles: Styles }) {
 }
 
 function colorRows(t: Theme): [string, string][] {
-  const { heat: _heat, steel, ...rest } = t.colors;
+  const { heat: _heat, muscleLevel: _level, steel, ...rest } = t.colors;
   const steelRows = Object.entries(steel).map(([k, hex]): [string, string] => [`steel.${k}`, hex]);
   return [...Object.entries(rest), ...steelRows];
 }

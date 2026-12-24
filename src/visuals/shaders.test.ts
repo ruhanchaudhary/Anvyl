@@ -8,7 +8,8 @@ import { muscleShader } from './body/muscleShader';
 describe('shaders', () => {
   it.each([
     ['anvil', anvilShader],
-    ['muscles', muscleShader],
+    ['muscles by heat', (lite: boolean) => muscleShader(lite, 'heat')],
+    ['muscles by level', (lite: boolean) => muscleShader(lite, 'levels')],
   ] as const)('%s compiles, in full and in lite', async (_name, source) => {
     const kit = await CanvasKitInit();
     for (const lite of [false, true]) {

@@ -52,6 +52,14 @@ describe('dark color tokens', () => {
     }
   });
 
+  it('every muscle level color is at least 3:1 on surfaces and pressed controls', () => {
+    for (const color of Object.values(c.muscleLevel)) {
+      for (const surface of [...Object.values(surfaces), c.surfacePressed]) {
+        expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('heat runs from dull to bright', () => {
     const lum = c.heat.map(relativeLuminance);
     for (let i = 1; i < lum.length; i++) {

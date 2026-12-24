@@ -12,13 +12,17 @@ export const ID_STEP = 8;
  * - uParts: red is which muscle (1 for the first, times ID_STEP), green the direction its fibers
  *   run (0 to 1 is half a turn), blue how much of the muscle's heat this part shows.
  *
- * The number of values here must match `muscleUniforms`.
+ * By heat, a muscle glows like hot metal. By level, it is lit in the color of its level, in `uTint`,
+ * and `uHeat` is how far that light is turned on.
+ *
+ * The uniforms here must match the list in BodyMap.tsx.
  */
-export function muscleShader(lite: boolean): string {
+export function muscleShader(lite: boolean, mode: 'heat' | 'levels'): string {
   return `
 uniform shader uRelief;
 uniform shader uParts;
 uniform float uHeat[${MUSCLE_KEYS.length}];
+${mode === 'levels' ? `uniform float3 uTint[${MUSCLE_KEYS.length}];` : ''}
 uniform float uBeat;     // the pulse right now, -1 to 1
 uniform float uTime;     // seconds
 uniform float uTurn;     // how far the figure is turned, -1 to 1
@@ -39,10 +43,14 @@ half4 main(float2 p) {
   float3 part = float3(uParts.eval(p).rgb);
   int id = int(part.r * 255.0 / ${ID_STEP.toFixed(1)} + 0.5) - 1;
   float h = 0.0;
+  float3 tint = float3(0.0);
   for (int i = 0; i < ${MUSCLE_KEYS.length}; i++) {
-    if (i == id) h = uHeat[i];
+    if (i == id) {
+      h = uHeat[i];
+      ${mode === 'levels' ? 'tint = uTint[i];' : ''}
+    }
   }
-  h *= part.b;
+  ${mode === 'heat' ? 'h *= part.b;' : ''}
 
   // The slope of the surface: each muscle is a rounded plate of forged steel.
   float core = relief.r;
@@ -66,6 +74,14 @@ half4 main(float2 p) {
   steel = mix(steel, cLight, max(lit, 0.0) * 0.55);
   steel = mix(steel, cDark * 0.45, max(-lit, 0.0) * 0.6);
 
+${mode === 'heat' ? HEATED : LEVEL}
+  color = clamp(mix(color, seam, ring), 0.0, 1.0);
+  return half4(half3(color * relief.b), half(relief.b));
+}
+`;
+}
+
+const HEATED = `
   // Heat starts in the core and works outward. The rim is thinner, so it is always cooler.
   float share = smoothstep(0.7, 1.0, h);
   float spread = 2.0 * h * (1.0 - h);
@@ -90,8 +106,15 @@ half4 main(float2 p) {
   // The outline is steel around cold muscle, and a dark red seam around a hot one.
   float ring = 1.0 - clamp(relief.g / max(relief.b, 0.004), 0.0, 1.0);
   float3 seam = mix(cOutline, glowColor(h * 0.5) * 0.7, smoothstep(0.05, 0.35, h));
-  color = clamp(mix(color, seam, ring), 0.0, 1.0);
-  return half4(half3(color * relief.b), half(relief.b));
-}
 `;
-}
+
+// One steady color per level. The metal still shows, but the color must stay easy to tell apart.
+const LEVEL = `
+  float3 lamp = tint * (0.5 + 0.5 * core) * (0.86 + 0.28 * fiber);
+  lamp = mix(lamp, float3(1.0), 0.16 * core * core + 0.12 * max(lit, 0.0));
+  lamp *= 1.0 - 0.25 * max(-lit, 0.0);
+  float3 color = mix(steel, lamp, h);
+
+  float ring = 1.0 - clamp(relief.g / max(relief.b, 0.004), 0.0, 1.0);
+  float3 seam = mix(cOutline, tint * 0.45, h);
+`;

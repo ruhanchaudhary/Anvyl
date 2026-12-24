@@ -57,6 +57,15 @@ export const LEVEL_NAMES: Record<SecondaryLevel, string> = {
   2: 'Works less',
 };
 
+/** Every level a muscle can have in an exercise. */
+export type MuscleLevel = 'primary' | SecondaryLevel;
+export const MUSCLE_LEVELS: readonly MuscleLevel[] = ['primary', 1, 2];
+export const MUSCLE_LEVEL_NAMES: Record<MuscleLevel, string> = {
+  primary: 'Primary',
+  1: 'Secondary 1',
+  2: 'Secondary 2',
+};
+
 export function primaryMuscles(exercise: Pick<Exercise, 'muscles'>): MuscleKey[] {
   return exercise.muscles.filter((m) => m.role === 'primary').map((m) => m.muscle);
 }

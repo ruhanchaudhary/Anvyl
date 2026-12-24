@@ -39,6 +39,11 @@ export type ColorScheme = {
    * Only for effort and progress, and always next to a number or label.
    */
   heat: readonly [string, string, string, string, string];
+  /**
+   * How much an exercise uses a muscle: its target, then secondary level 1 and 2. Only for picking
+   * and showing an exercise's muscles, never for effort, and always next to the level's name.
+   */
+  muscleLevel: Readonly<Record<'primary' | 1 | 2, string>>;
   /** Unheated metal in the body map and the anvil. The glow itself uses `heat`. */
   steel: {
     /** The body behind the muscles, and its rim. */
@@ -77,6 +82,7 @@ export const darkColors: ColorScheme = {
   warning: '#E5D25A',
   danger: '#FF7D96',
   heat: ['#BF4E2D', '#D85F2B', '#F0812F', '#F8B266', '#FFEBCF'],
+  muscleLevel: { primary: '#63E6F5', 1: '#35A871', 2: '#9B6CF5' },
   steel: {
     body: '#13171C',
     bodyRim: '#2C343D',

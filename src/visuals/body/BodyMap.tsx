@@ -33,7 +33,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { lightHaptic } from '../../components/haptics';
 import { MUSCLE_KEYS, type MuscleKey } from '../../db/types';
-import { MUSCLE_NAMES } from '../../library/labels';
+import { MUSCLE_NAMES, type MuscleLevel } from '../../library/labels';
 import { useTheme } from '../../theme';
 import {
   approach,
@@ -48,7 +48,7 @@ import {
   turnView,
   type Rgb,
 } from '../heat';
-import type { Look } from '../presets';
+import { BODY_LOOK_DEFAULT, type Look } from '../presets';
 import { useFrameLoop, type FrameStats } from '../useFrameLoop';
 import { getFigure, VIEW_HEIGHT, VIEW_WIDTH, type BodySex, type BodySide } from './artwork';
 import { bakeHalos, bakeSide, type BakedSide, type Sprites } from './bake';
@@ -57,15 +57,14 @@ import { muscleShader } from './muscleShader';
 
 export type MuscleHeat = Readonly<Partial<Record<MuscleKey, number>>>;
 
+export type MuscleLevels = Readonly<Partial<Record<MuscleKey, MuscleLevel>>>;
+
 export type BodyMapProps = {
   sex: BodySex;
   side: BodySide;
   onSideChange: (side: BodySide) => void;
-  /** Heat per muscle, 0 (cold steel) to 1 (white-hot). Missing means cold. */
-  heat: MuscleHeat;
   selected: MuscleKey | null;
   onSelect: (muscle: MuscleKey | null) => void;
-  look: Look;
   /** The figure keeps its shape and is centered in this space. */
   width: number;
   height: number;
@@ -77,7 +76,20 @@ export type BodyMapProps = {
   active: boolean;
   /** Receives frame timing, for the lab's readout. */
   onStats?: (stats: SharedValue<FrameStats>) => void;
-};
+} & (
+  | {
+      /** Training effort per muscle, 0 (cold steel) to 1 (white-hot). Missing means cold. */
+      heat: MuscleHeat;
+      look?: Look;
+      levels?: undefined;
+    }
+  | {
+      /** Instead of heat: how much an exercise uses each muscle, in the level colors. Never pulses. */
+      levels: MuscleLevels;
+      look?: Look;
+      heat?: undefined;
+    }
+);
 
 /** Seconds for heat to flow most of the way to a new value. */
 const HEAT_FLOW = 0.35;
@@ -94,9 +106,10 @@ export function BodyMap({
   side,
   onSideChange,
   heat,
+  levels,
   selected,
   onSelect,
-  look,
+  look = BODY_LOOK_DEFAULT,
   width,
   height,
   reduceMotion,
@@ -127,14 +140,31 @@ export function BodyMap({
     [sides, glowSize],
   );
 
-  const goal = useMemo(() => MUSCLE_KEYS.map((key) => clamp01(heat[key] ?? 0)), [heat]);
+  const byLevel = levels !== undefined;
+  const goal = useMemo(
+    () => MUSCLE_KEYS.map((key) => (levels ? (levels[key] ? 1 : 0) : clamp01(heat[key] ?? 0))),
+    [heat, levels],
+  );
   const goalHeat = useSharedValue(goal);
   const shownHeat = useSharedValue(goal);
   useEffect(() => goalHeat.set(goal), [goal, goalHeat]);
+  /** Red, green and blue per muscle, one after the other. Only used by level. */
+  const goalTints = useMemo(
+    () =>
+      MUSCLE_KEYS.flatMap((key) => {
+        const level = levels?.[key];
+        return level === undefined ? [0, 0, 0] : hexToRgb(colors.muscleLevel[level]);
+      }),
+    [levels, colors.muscleLevel],
+  );
+  const goalTint = useSharedValue(goalTints);
+  const shownTint = useSharedValue(goalTints);
+  useEffect(() => goalTint.set(goalTints), [goalTints, goalTint]);
 
   /** Where the pulse is in its cycle, in radians. */
   const phase = useSharedValue(0);
-  const pulsing = !reduceMotion;
+  // The pulse means effort, so levels never have it.
+  const pulsing = !reduceMotion && !byLevel;
   const pulseRate = (look.pulseSpeed / 60) * Math.PI * 2;
   /** Moves the uneven heat inside the metal. */
   const time = useSharedValue(0);
@@ -154,6 +184,18 @@ export function BodyMap({
       if (moving) {
         shownHeat.set(shown.map((h, i) => approach(h, target[i] ?? 0, seconds, HEAT_FLOW)));
       }
+      if (byLevel) {
+        const to = goalTint.get();
+        const from = shownTint.get();
+        const next = from.map((c, i) => {
+          const muscle = Math.floor(i / 3);
+          // A muscle that was just removed fades out in the color it had.
+          if (target[muscle] === 0) return c;
+          const color = to[i] ?? 0;
+          return shown[muscle] === 0 ? color : approach(c, color, seconds, HEAT_FLOW);
+        });
+        if (next.some((c, i) => c !== from[i])) shownTint.set(next);
+      }
       // With nothing hot, or reduce motion on, nothing changes, so nothing is redrawn.
       if (!pulsing || !hot) return;
       const waited = skipped.get() + seconds;
@@ -166,7 +208,19 @@ export function BodyMap({
       phase.set((phase.get() + waited * pulseRate) % (Math.PI * 2));
       time.set(time.get() + waited);
     },
-    [goalHeat, shownHeat, phase, time, skipped, pulsing, pulseRate, lite],
+    [
+      goalHeat,
+      shownHeat,
+      goalTint,
+      shownTint,
+      byLevel,
+      phase,
+      time,
+      skipped,
+      pulsing,
+      pulseRate,
+      lite,
+    ],
   );
   const stats = useFrameLoop(active, step);
   useEffect(() => onStats?.(stats), [onStats, stats]);
@@ -263,7 +317,7 @@ export function BodyMap({
     () => [colors.steel.firstGlow, ...colors.heat].map(hexToRgb),
     [colors.steel.firstGlow, colors.heat],
   );
-  const effect = useMemo(() => compile(lite), [lite]);
+  const effect = useMemo(() => compile(lite, byLevel), [lite, byLevel]);
   const metalColors = useMemo(() => {
     const { anvilLight, muscleLight, muscleDark, outline, firstGlow } = colors.steel;
     const inOrder = [anvilLight, muscleLight, muscleDark, outline, firstGlow, ...colors.heat];
@@ -275,6 +329,7 @@ export function BodyMap({
 
   const picture = useDerivedValue(() => {
     const heats = shownHeat.get();
+    const tints = byLevel ? shownTint.get() : null;
     const beat = Math.sin(phase.get());
     const drift = time.get();
     const at = turn.get();
@@ -302,6 +357,7 @@ export function BodyMap({
           baked: back ? sides.back : sides.front,
           halos: back ? halos.back : halos.front,
           heats,
+          tints,
           heatStops,
           effect,
           metalColors,
@@ -345,8 +401,8 @@ export function BodyMap({
   );
 }
 
-function compile(lite: boolean): SkRuntimeEffect {
-  const effect = Skia.RuntimeEffect.Make(muscleShader(lite));
+function compile(lite: boolean, byLevel: boolean): SkRuntimeEffect {
+  const effect = Skia.RuntimeEffect.Make(muscleShader(lite, byLevel ? 'levels' : 'heat'));
   if (!effect) throw new Error('Skia could not compile the muscle shader');
   return effect;
 }
@@ -391,6 +447,8 @@ type SideDrawing = {
   baked: BakedSide;
   halos: Sprites;
   heats: readonly number[];
+  /** The level colors, or null when the muscles show heat. */
+  tints: readonly number[] | null;
   heatStops: readonly Rgb[];
   effect: SkRuntimeEffect;
   metalColors: readonly number[];
@@ -423,39 +481,43 @@ function drawSide(canvas: SkCanvas, d: SideDrawing): void {
   // Light in the air: only muscles with some heat cost anything to draw.
   const sources: Sprites['sources'] = [];
   const places: Sprites['places'] = [];
-  const tints: SkColor[] = [];
+  const lights: SkColor[] = [];
   const facing = 1 - d.shade * 0.6;
   for (let i = 0; i < baked.muscles.length; i++) {
-    const h = heats[baked.muscles[i]?.index ?? 0] ?? 0;
+    const muscle = baked.muscles[i]?.index ?? 0;
+    const h = heats[muscle] ?? 0;
     const source = halos.sources[i];
     const place = halos.places[i];
     if (h < 0.05 || !source || !place) continue;
-    const [r, g, b] = heatColor(heatStops, 0.1 + h * 0.62);
-    const strength = smoothstep(0.1, 1, h) * (1 + 0.35 * beat * pulseShare(h));
+    const [r, g, b] = d.tints
+      ? [d.tints[muscle * 3] ?? 0, d.tints[muscle * 3 + 1] ?? 0, d.tints[muscle * 3 + 2] ?? 0]
+      : heatColor(heatStops, 0.1 + h * 0.62);
+    // Levels glow less than heat, so one muscle's color doesn't wash over its neighbor.
+    const strength = d.tints ? h * 0.6 : smoothstep(0.1, 1, h) * (1 + 0.35 * beat * pulseShare(h));
     sources.push(source);
     places.push(place);
-    tints.push(Float32Array.of(r, g, b, clamp01(strength * facing * 0.95)));
+    lights.push(Float32Array.of(r, g, b, clamp01(strength * facing * 0.95)));
   }
   const addLight = (paint: SkPaint) => {
     'worklet';
-    canvas.drawAtlas(halos.image, sources, places, paint, BlendMode.Modulate, tints, {
+    canvas.drawAtlas(halos.image, sources, places, paint, BlendMode.Modulate, lights, {
       filter: FilterMode.Linear,
       mipmap: MipmapMode.None,
     });
   };
-  if (tints.length > 0) addLight(paints.light);
+  if (lights.length > 0) addLight(paints.light);
 
   // Every muscle, cold or hot, in one pass. The order matches the uniforms in muscleShader.ts.
   paints.muscles.setShader(
     d.effect.makeShaderWithChildren(
-      [...heats, beat, d.time, d.turned, ...d.metalColors],
+      [...heats, ...(d.tints ?? []), beat, d.time, d.turned, ...d.metalColors],
       baked.surface,
     ),
   );
   canvas.drawRect(Skia.XYWHRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT), paints.muscles);
 
   // The same light again, faintly, over the metal: the hottest muscles bloom past their edges.
-  if (tints.length > 0 && !d.lite) addLight(paints.bloom);
+  if (lights.length > 0 && !d.lite && !d.tints) addLight(paints.bloom);
 
   const selected = baked.muscles.find((m) => m.index === d.selectedIndex);
   if (selected) {
