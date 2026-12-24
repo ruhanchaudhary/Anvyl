@@ -8,15 +8,15 @@ import { Button } from '../../src/components/Button';
 import { Card } from '../../src/components/Card';
 import { InlineMessage } from '../../src/components/InlineMessage';
 import { LoadStatus } from '../../src/components/LoadStatus';
+import { MuscleGroups } from '../../src/components/MuscleGroups';
+import { MuscleMap } from '../../src/components/MuscleMap';
 import { Screen } from '../../src/components/Screen';
 import { errorText, setExerciseArchived, type Exercise } from '../../src/db';
 import {
   EQUIPMENT_NAMES,
-  LEVEL_NAMES,
+  levelsOf,
   MOVEMENT_NAMES,
-  MUSCLE_NAMES,
   muscleList,
-  primaryMuscles,
   weightEntryText,
 } from '../../src/library/labels';
 import { useExercises } from '../../src/library/useExercises';
@@ -63,8 +63,7 @@ function Details({
   const styles = useMemo(() => makeStyles(t), [t]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const primary = primaryMuscles(exercise);
-  const secondary = exercise.muscles.flatMap((m) => (m.role === 'secondary' ? [m] : []));
+  const levels = useMemo(() => levelsOf(exercise.muscles), [exercise.muscles]);
 
   const toggleHidden = async () => {
     setSaving(true);
@@ -84,22 +83,17 @@ function Details({
       ) : null}
 
       <Card>
-        <Section label="Primary muscles">
-          <AppText variant="bodyStrong">
-            {primary.length > 0 ? muscleList(primary) : 'None set'}
-          </AppText>
+        <Section label="Muscles">
+          <MuscleMap
+            levels={levels}
+            height={t.layout.heroMin}
+            fallback={<AppText tone="muted">{"The body map can't load here."}</AppText>}
+          />
         </Section>
-        <Section label="Secondary muscles">
-          {secondary.length === 0 ? <AppText>None</AppText> : null}
-          {secondary.map((m) => (
-            <View key={m.muscle} style={styles.muscleRow}>
-              <AppText>{MUSCLE_NAMES[m.muscle]}</AppText>
-              <AppText variant="label" tone="muted">
-                {LEVEL_NAMES[m.level]}
-              </AppText>
-            </View>
-          ))}
-        </Section>
+        {exercise.muscles.length === 0 ? <AppText>None set</AppText> : null}
+        <MuscleGroups levels={levels}>
+          {(muscles) => <AppText variant="bodyStrong">{muscleList(muscles)}</AppText>}
+        </MuscleGroups>
       </Card>
 
       <Card>
@@ -172,11 +166,5 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     section: { gap: t.space.xs },
-    muscleRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      columnGap: t.space.md,
-    },
     hide: { gap: t.space.sm },
   });
