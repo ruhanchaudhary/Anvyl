@@ -3,6 +3,10 @@
 export const WEIGHT_UNITS = ['kg', 'lb'] as const;
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 
+/** Which figure the body map draws. It never changes any training math. */
+export const BODIES_SHOWN = ['male', 'female'] as const;
+export type BodyShown = (typeof BODIES_SHOWN)[number];
+
 /**
  * What a set's `weight` means depends on the exercise's load type:
  * - external: the load lifted.
@@ -157,5 +161,8 @@ export type RoutineExercise = Synced & {
 export type Settings = {
   weightUnit: WeightUnit;
   weeklySessionGoal: number;
+  bodyShown: BodyShown;
+  /** Draws the glowing visuals more cheaply, for slower phones. */
+  liteMode: boolean;
   updatedAt: IsoTime;
 };

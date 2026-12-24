@@ -3,39 +3,27 @@ import { StyleSheet, View } from 'react-native';
 
 import { errorText } from '../db/errors';
 import type { ExerciseInput } from '../db/exercises';
-import {
-  EQUIPMENT,
-  LOAD_TYPES,
-  MUSCLE_KEYS,
-  SECONDARY_LEVELS,
-  WEIGHT_UNITS,
-  type Exercise,
-  type MuscleKey,
-} from '../db/types';
+import { EQUIPMENT, LOAD_TYPES, WEIGHT_UNITS, type Exercise } from '../db/types';
 import {
   checkDraft,
   draftFrom,
+  draftLevels,
   emptyDraft,
   MAX_NAME,
   musclesChanged,
+  removeMuscle,
   resolveOptions,
-  togglePrimary,
-  toggleSecondary,
+  toggleMuscle,
   type ExerciseDraft,
 } from '../library/draft';
-import {
-  EQUIPMENT_NAMES,
-  LEVEL_NAMES,
-  LOAD_TYPE_NAMES,
-  MOVEMENT_NAMES,
-  MUSCLE_NAMES,
-} from '../library/labels';
+import { EQUIPMENT_NAMES, LOAD_TYPE_NAMES, MOVEMENT_NAMES } from '../library/labels';
 import { findDuplicateName } from '../library/search';
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { InlineMessage } from './InlineMessage';
+import { MusclePicker } from './MusclePicker';
 import { SegmentedControl } from './SegmentedControl';
 import { TextField } from './TextField';
 
@@ -71,7 +59,7 @@ export function ExerciseForm({ exercise, initialName, all, onSave }: ExerciseFor
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const change = (part: Partial<ExerciseDraft>) => setDraft({ ...draft, ...part });
+  const change = (part: Partial<ExerciseDraft>) => setDraft((d) => ({ ...d, ...part }));
 
   const options = resolveOptions(draft);
   const checked = checkDraft(draft);
@@ -128,17 +116,12 @@ export function ExerciseForm({ exercise, initialName, all, onSave }: ExerciseFor
         ))}
       </Field>
 
-      <Field
-        label="Primary muscles"
-        hint="The main target. Usually one or two."
+      <MusclePicker
+        levels={draftLevels(draft)}
+        onToggle={(muscle, level) => setDraft((d) => toggleMuscle(d, muscle, level))}
+        onRemove={(muscle) => setDraft((d) => removeMuscle(d, muscle))}
         error={errors.primary}
-        styles={styles}
-      >
-        <MuscleChips
-          isSelected={(m) => draft.primary.includes(m)}
-          onToggle={(m) => setDraft(togglePrimary(draft, m))}
-        />
-      </Field>
+      />
 
       <View style={styles.more}>
         <Chip
@@ -155,24 +138,6 @@ export function ExerciseForm({ exercise, initialName, all, onSave }: ExerciseFor
 
       {showMore ? (
         <>
-          {SECONDARY_LEVELS.map((level) => (
-            <Field
-              key={level}
-              label={`Secondary muscles: ${LEVEL_NAMES[level].toLowerCase()}`}
-              hint={
-                level === 1
-                  ? "Works hard, but isn't the target."
-                  : 'Does less work, but enough to matter. Picking a muscle here moves it from any other list.'
-              }
-              styles={styles}
-            >
-              <MuscleChips
-                isSelected={(m) => draft.secondary[m] === level}
-                onToggle={(m) => setDraft(toggleSecondary(draft, m, level))}
-              />
-            </Field>
-          ))}
-
           <TextField
             label="Nicknames"
             value={draft.nicknames}
@@ -268,21 +233,7 @@ function summary(draft: ExerciseDraft): string {
     parts.push(o.weightEntry === 'per_hand' ? 'entered per hand' : 'entered as a total');
   }
   if (o.increment.trim() !== '') parts.push(`${o.increment} ${draft.incrementUnit} jumps`);
-  const secondary = Object.keys(draft.secondary).length;
-  parts.push(secondary === 0 ? 'no secondary muscles' : `${secondary} secondary`);
   return parts.join(', ');
-}
-
-function MuscleChips({
-  isSelected,
-  onToggle,
-}: {
-  isSelected: (muscle: MuscleKey) => boolean;
-  onToggle: (muscle: MuscleKey) => void;
-}) {
-  return MUSCLE_KEYS.map((m) => (
-    <Chip key={m} label={MUSCLE_NAMES[m]} selected={isSelected(m)} onPress={() => onToggle(m)} />
-  ));
 }
 
 function Field({

@@ -15,3 +15,9 @@ export function heavyHaptic(): void {
   if (Platform.OS === 'web') return;
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
+
+/** A light tap: a muscle was picked, or the body map settled after a turn. Nothing on web. */
+export function lightHaptic(): void {
+  if (Platform.OS === 'web') return;
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}

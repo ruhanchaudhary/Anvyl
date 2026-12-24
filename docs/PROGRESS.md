@@ -2,6 +2,161 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 5.5: Muscle picker (2026-12-24, Ruhan)
+
+Numbered from the 30-step plan. Built on `step/5.25-visual-lab`, so merge that first. Ruhan approved the three colors in the gallery before the rest was built.
+
+**Built:**
+
+- **Custom exercise form:** pick Primary, Secondary 1 or Secondary 2, then tap muscles on the body map. Tapping a muscle that has that level removes it; tapping one with another level moves it. Drag or Front / Back turns the figure and keeps the choices. Chips below, grouped by level, remove a muscle. One line says both secondary levels count as half a set.
+- **"Use list instead"** swaps the map for a list of all 18 muscles with the same levels. If the map can't load, the list appears by itself with a message.
+- **Exercise pages**, built-in and custom, show the same map, which turns but can't be edited. It opens on the side that shows more of the primary muscles.
+- **Colors** (`colors.muscleLevel`): cyan, green and violet. No heat colors and no pulse. They stay distinct in simulations of red, green and blue color blindness.
+- **Settings:** Body shown (male or female) and Lite mode, both saved.
+- Editing loads the exercise's muscles and keeps the warning that past results change.
+
+**Files changed:**
+
+- `src/db/migrations/0003_body_settings.ts`: two new columns in `settings`. Never edit after merge. `src/db/settings.ts` now changes only the values it is given, so two quick changes can't undo each other. `src/db/useSettings.ts` loads and saves them for a screen.
+- `src/library/draft.ts`, `labels.ts`: the picking rules (`toggleMuscle`, `removeMuscle`), levels and groups. Pure and tested.
+- `src/components/`: `MusclePicker.tsx`, `MuscleMap.tsx` (the map with the saved settings), `MuscleGroups.tsx`, `LevelDot.tsx`, `Toggle.tsx` (moved out of the lab). `SegmentedControl.tsx` can show a mark before a label.
+- `src/visuals/`: `BodyMap.tsx` and `muscleShader.ts` can draw levels instead of heat; `body/LevelMap.tsx` adds the Front / Back control; `body/bestSide.ts`; `SkiaPart.tsx` loads Skia for one part of a screen.
+- `app/library/[id].tsx`, `app/settings.tsx`, `app/dev/gallery.tsx`.
+
+**How to test:**
+
+```sh
+git switch step/5.5-muscle-picker
+npm install
+npm test
+npx expo start --clear
+```
+
+- Profile > gear: change Body shown and Lite mode, leave, and come back. Both are kept.
+- Profile > Lifts > Exercise library > Barbell row: the map opens on the back. Drag it round.
+- Library > +: tap Chest. Pick Secondary 1 and tap Chest again: it moves. Tap it once more: it goes. Swipe up and down starting on the map: the form scrolls and nothing is picked.
+- Tap **Use list instead**, pick a muscle, and switch back: the map shows it.
+- Save with no primary muscle: an error asks for one. Fix it, save, then Edit, change a muscle, and read the warning.
+
+**Checks done here:** all unit tests, type check, lint and Prettier. Android, iOS and web production builds work. In headless Chrome at 360 and 430 px, 39 checks on the form and exercise page passed at each width, and at 360 px again in the production web build. They cover assigning, moving, removing, turning, touch scrolling from the map, the list, saving, editing and the past-results warning. Settings, reduce motion and the message without WebGL also passed. The checks found two bugs, both fixed: chips were laid out over the map and took its taps, and on web a swipe that started on the map couldn't scroll the page (this affected the lab too).
+
+**Still to test on a phone** (nothing here has run on one):
+
+- Swiping up and down from the map scrolls smoothly, and swiping sideways turns it, on Android and iPhone.
+- Small muscles (side and rear delts, forearms, adductors) are easy to hit with a thumb.
+- On iPhone, turning the figure near the left edge doesn't trigger the swipe that goes back.
+- Quick flicks turn the figure. In simulated flicks some short ones didn't, both here and in 5.25.
+- The light haptic on each pick, and whether opening an exercise page pauses while the figure is prepared.
+- How the three colors look on the phone's screen, and whether Lite mode is noticeably faster on a slower phone.
+- VoiceOver and TalkBack: the map reads out its muscles, and the list can be used on its own.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- The body artwork is now in the app itself, not only in the lab. Its MIT license must appear in the app's acknowledgements before the app ships.
+- Lite mode wasn't asked for as a setting. It needed a switch somewhere, so it went next to Body shown.
+- On web, any page with the map downloads about 8 MB of Skia the first time. Phones have it built in.
+- The map can't be used with a keyboard on web. The list can.
+- A database opened on this branch can't be opened by an older branch: migration 3 makes the older app refuse it, without changing any data. Switch back to this branch, or clear the site's data in the browser.
+
+## Step 5.25: Visual lab (2026-12-24, Ruhan)
+
+Added between steps 5 and 5.5. Approved by Ruhan after round 2. Development only, with no user-facing changes; neither visual is in the real app.
+
+**Round 2:** Ruhan liked the anvil and found the body underwhelming at full heat, so every muscle now gets the anvil's metal. One shader draws them all: raised plates of steel with fibers, heat that starts in the core and works outward, cooler rims and a white-hot center. The light slides across the metal as the figure turns, and side-on the figure is a sliver instead of vanishing. Brachialis counts as half a set for biceps (Ruhan), so it belongs to Biceps and shows half its heat. The anvil looks the same as in round 1.
+
+**Approved look:** the lab's opening slider values, saved as `BODY_LOOK_DEFAULT` (pulse 20 a minute, glow 45%) and `ANVIL_LOOK_DEFAULT` (pulse 16 a minute, glow 50%, mist 50%) in `src/visuals/presets.ts`.
+
+**Also fixed: "Local storage isn't available" on web.** Expo answers the address `/` before the code in `metro.config.js` that added the two storage headers. Opening the app at `/` and clicking to the exercise library therefore showed an error instead of the exercises, while opening `/library` directly worked. This dates from step 4. The headers are now added to every response. Checked in Chrome: from `/`, Profile > Lifts > Exercise library lists all 87. Restart `npx expo start` and reload the tab to get the fix.
+
+**Built:**
+
+- **Lab** at `/dev/visual-lab` (Profile and the tabs don't link to it; the gallery does). It has sliders for heat, pulse speed, glow size and mist; pickers for body, side and muscle; "Play cold to hottest", "Sample heats" (made up) and "All cold"; switches for reduce motion and lite mode; a frame rate readout; and "Save values".
+- **Save values** prints a named constant, such as `BODY_LOOK_SLOW_BURN`, in the Expo terminal and on screen, ready to paste into `src/visuals/presets.ts`. The app can't write to the repo itself, and the on-screen list clears when the lab closes.
+- **Body map** (`BodyMap`): male and female, front and back, blank faces. Muscles go from cold steel through dull red and the heat scale to white-hot, with light spilling past their edges. Heat changes flow, and muscles above 70% pulse slowly. Tapping selects a muscle (light haptic, name in text), and small muscles have a wider tap area. Dragging sideways turns the figure: it narrows and shades, swaps at halfway, then settles with a spring and a light haptic. The Front / Back control does the same.
+- **Burning anvil** (`BurningAnvil`): the Blocks logo as one shader. Heat starts in the middle of the face and runs to the horn, heel, waist and base. Edges stay cooler, dark scale forms and burns off, and the pulse grows with heat. A faint rainbow mist appears only near 100%.
+- **Reduce motion:** steady glow, no pulse or mist, and front and back fade instead of turning. **Lite mode:** no mist, simpler metal texture, smaller glow without the extra bloom, and the pulse redraws at about half the rate.
+
+**Muscle mapping** (`src/visuals/body/muscleMap.ts`, tested on both bodies):
+
+| Our muscle | Shapes in the artwork |
+| --- | --- |
+| Chest | pectoralis major |
+| Front / side / rear delts | anterior / lateral / posterior deltoid |
+| Lats | latissimus dorsi |
+| Upper back | posterior rotator cuff, middle and lower trapezius |
+| Traps | upper trapezius (front and back), upper lateral trapezius |
+| Biceps | biceps brachii, and brachialis at half the heat |
+| Triceps | triceps brachii |
+| Forearms | forearm flexors (front), extensors (back) |
+| Abs | rectus abdominis (all 8 tiles) |
+| Obliques | external oblique (front and back) |
+| Lower back | erector spinae |
+| Glutes | gluteus maximus, gluteus medius |
+| Quads | rectus femoris, vastus lateralis, vastus medialis |
+| Hamstrings | biceps femoris, medial hamstrings |
+| Adductors | hip adductors (front and back) |
+| Calves | gastrocnemius, soleus (front and back) |
+| Not tracked, neutral | sternocleidomastoid, serratus anterior, tensor fasciae latae, iliopsoas, sartorius, tibialis anterior, fibularis, kneecap, patellar tendon, iliotibial band, back of knee, Achilles tendon |
+
+**Files changed:**
+
+- `src/visuals/artwork/`: the artwork (unmodified), its MIT license and `SOURCE.md` with the link and commit. `.gitattributes` and `.prettierignore` keep it byte-for-byte.
+- `src/visuals/body/`: `muscleMap.ts` (mapping), `artwork.ts` and `geometry.ts` (reading the files), `hit.ts` (taps), `bake.ts` (blurs and surface shape drawn once into images), `muscleShader.ts`, `BodyMap.tsx`.
+- `src/visuals/metalShader.ts`: the metal code both shaders share. `shaders.test.ts` compiles every shader.
+- `src/visuals/anvil/`: `shader.ts`, `BurningAnvil.tsx`.
+- `src/visuals/`: `heat.ts` (color, pulse and turning math), `presets.ts`, `useFrameLoop.ts` (one loop per visual, paused when hidden), `SkiaGate.tsx` and `loadSkia*.ts`, and `lab/`.
+- `metro.config.js`: the storage headers on every page.
+- `app/dev/visual-lab.tsx`, `app/_layout.tsx`, `app/dev/gallery.tsx`: the route and its link.
+- `src/theme/colors.ts`: `steel` colors for unheated metal. `src/components/haptics.ts`: `lightHaptic`.
+
+**How to test:**
+
+```sh
+git switch step/5.25-visual-lab
+npm install
+npm test
+npx expo start --clear
+```
+
+In Expo Go there's no address bar: on the phone, open the link `exp://<IP>:8081/--/dev/visual-lab`, using the IP that `npx expo start` prints. On web, press `w` and go to `/dev/visual-lab`. Then:
+
+- Drag the body sideways, slowly and with a flick. Tap the side delts, rear delts and forearms.
+- Tap **Play cold to hottest**. Select a muscle and move the heat slider.
+- Open **Burning anvil**, play it, and watch 25%, 50% and 100%.
+- Turn on **Reduce motion**, then **Lite mode**, on both.
+- Read the frame rate on the phone while the hottest state pulses and while turning the body.
+
+**Checks done here:** all unit tests, type check, lint and Prettier. Production bundles for Android, iOS and web build and contain none of the lab, artwork or Skia web code. Development bundles that include the lab compile for Android and iOS. In headless Chrome at 360 and 430 px, 82 checks passed, including tapping, dragging, flicking, a vertical drag not turning the figure, refresh, back, and the message when WebGL is missing.
+
+**Performance, measured in Chrome on Ruhan's PC** (AMD Radeon integrated graphics, 390 × 844 at 3× pixels). These are not phone numbers:
+
+| | Normal | Processor slowed 6× |
+| --- | --- | --- |
+| Body map, sample heats | 60 fps, script busy 8% of the time | 60 fps, 58% |
+| Anvil, 100% heat | 60 fps, 5% | 59 fps, 33% |
+
+Slowing the processor doesn't slow the graphics chip, so this says little about either visual on a phone: both are mostly graphics work. Counting draw calls showed no redraws when everything is cold, with reduce motion on, or while the app is hidden. One canvas is on screen at a time, and there are no live blurs.
+
+**Dependencies added** (all with `npx expo install`; the Expo SDK 58 docs list Skia and Reanimated as included in Expo Go):
+
+- `@shopify/react-native-skia` 2.14.0: shaders, and light that blends and spills. react-native-svg can't run shaders or redraw this much every frame.
+- `react-native-reanimated` 4.7.1: runs the animation off the JavaScript thread, which the built-in `Animated` can't do for Skia.
+- `react-native-worklets` 0.13.3: required by Reanimated.
+- `react-native-gesture-handler` 3.3.0: the drag and taps, also off the JavaScript thread. Expo Router already installed it, along with Reanimated and worklets, in slightly newer versions than SDK 58 recommends; listing them here pins the recommended ones.
+
+**Known issues:**
+
+- **Not yet run on a phone.** Unknown until then: the frame rate, haptics, how the drag feels, and the colors on a phone's screen.
+- Body map, weakest parts: the turn is still a flat figure narrowing, not a 3D one; the hottest muscles lose some fiber detail at the top of the pulse; the body is small in the lab, so the glow has little room.
+- Burning anvil, weakest parts: the dark scale can still look like a camouflage pattern around 25 to 75%; the mist looks murky on the dark background; at 100% it is close to a neon sign, because the glow is so even.
+- Changing glow size redraws the body's light, and first turning on lite mode compiles a second shader. Each causes a short hitch (the shader took about 0.4 s once in Chrome).
+- Hammer and reverse curls still count as they did in step 5. The half-set rule for brachialis only affects the drawing, because exercises don't list brachialis; step 10 can decide whether it changes any set credit.
+- The lab's sliders can't be moved with a keyboard on web.
+- The artwork's license must appear in the app's acknowledgements before it ships.
+- After `npx expo export`, type check can report errors about `/library`. The export writes a wrong `.expo/types/router.d.ts`, and `npx expo start` doesn't replace a file that is already there. Delete that file (it is generated and not in git), then run `npx expo start` once.
+
 ## Step 5: Exercise library (2026-12-24, Ruhan)
 
 Numbered from the 30-step plan. The list was shown as a table first and approved before any code was written. No workout logging, charts or training math.

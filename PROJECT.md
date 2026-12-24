@@ -59,6 +59,10 @@ It says "likely", never "certainly". If there is too little data, it says so and
 ### (f) Muscle body map
 A glowing body map driven by weekly effective sets per muscle, as defined under "Training math definitions".
 
+It can show a male or a female body, front and back; dragging sideways turns it. Users choose under "Body shown" in Settings (default male); onboarding (step 26 of the 30-step plan) will ask too. The choice only picks the drawing: it never changes any training math. Settings also has Lite mode, a simpler glow for slower phones.
+
+The same figure shows an exercise's muscles, on every exercise page and in the custom exercise form, where tapping picks them. There it uses the level colors, never heat.
+
 ### (g) Weekly score (formerly the Strict tab)
 Scores the week against science-based lifting principles. Each principle shows its own result, so the total is never a mystery number. Draft principles: effort, weekly sets per muscle, frequency, rep ranges, progression and consistency. Since step 3.5 it is a section of the Progress tab, not a tab of its own.
 
@@ -121,6 +125,8 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 - The interface is cool, near-black steel with quiet neutral text.
 - The heat scale (`colors.heat`, five stops from dull ember through orange to pale white-hot) is only for training effort and progress. Never use it for decoration, headings or ordinary buttons. Heat always sits next to a number or label.
+- An exercise's muscles use `colors.muscleLevel` instead: cyan for Primary, green for Secondary 1, violet for Secondary 2 (approved by Ruhan, 2026-12-24). They glow steadily, never pulse, and always sit next to the level's name. Never use them for effort.
+- Unheated metal in the body map and the anvil uses `colors.steel`. Its `firstGlow` (dull red) sits below the coolest heat stop.
 - Primary buttons are pale steel (`colors.primary`). Secondary buttons are outlined.
 - Warnings (`colors.warning`) and errors (`colors.danger`) have their own colors and always show the word "Warning" or "Error" (use `InlineMessage`).
 
@@ -158,11 +164,17 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 | State | Zustand |
 | Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
-| Body map | react-native-svg |
+| Body map and burning anvil | @shopify/react-native-skia 2.14 (the version Expo SDK 58 recommends; don't move to Skia 3 before an SDK step). Still in the development lab only |
+| Gestures | react-native-gesture-handler |
+| Icons and logo | react-native-svg |
 | Tests | Jest |
 | Accounts and friend feed | Supabase, from Phase 4 |
 
 **Local-first** means SQLite on the phone is the source of truth. Logging, the coach and the body map all work offline and without an account.
+
+**Skia.** It is included in Expo Go. On web it is an 8 MB WebAssembly file that must load before any code that imports Skia, so every screen that uses it goes through `src/visuals/SkiaGate.tsx`. If it can't load, that screen says so and the rest of the app keeps working.
+
+**Body artwork.** `src/visuals/artwork/` holds unmodified copies of the male and female map data from [Open Muscle Map](https://github.com/PerspicaciousGuy/Open-Muscle-Map), commit `df85e6c6cfecb14f66fd0b39a8d409a417cc6407`, under the MIT license. The license notice must stay with the files and appear in the app's acknowledgements before the artwork ships (step 26 or earlier). Only `src/visuals/body/` knows about the files, so the art can be replaced behind `BodyMap`. `src/visuals/body/muscleMap.ts` decides which of our 18 muscles each shape belongs to. Brachialis belongs to Biceps and shows half its heat, because we count it as half a set for biceps.
 
 ### Running and building
 
@@ -175,7 +187,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 ```
 app/              Expo Router screens; thin, no training math
-app/dev/          Development-only routes (design gallery); redirect away in production
+app/dev/          Development-only routes (design gallery, database, visual lab); redirect away in production
 assets/           App icon, splash and favicon images
 src/navigation/   Route lists and other navigation config
 src/science/      Pure training math, with unit tests beside it
@@ -184,6 +196,7 @@ src/state/        Zustand stores
 src/components/   Shared UI
 src/theme/        Colors, type, spacing, motion
 src/library/      Exercise search, form logic and labels
+src/visuals/      Body map and burning anvil (Skia), their artwork, and the lab
 src/content/      Evidence cards
 docs/             PROGRESS.md
 ```
@@ -227,14 +240,14 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
-| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3) |
+| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0) |
 | `schema_migrations` | id, name, applied_at |
 
 Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one.
 
 Evidence cards ship as content files, not database rows: id, title, body, topic, sources (title, authors, year, link), reviewed_by, reviewed_on.
 
-On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
+On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers on every page for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
 
 ### Social model (plan only, nothing built)
 
@@ -277,6 +290,10 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 4 (2026-12-23): local storage.** Step 4 of the 30-step plan builds the SQLite tables, migrations and typed repository (the schema half of roadmap 1.3). Step 5 adds the starter exercise list, and step 10 is the training math step.
 
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
+
+**Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
+
+**Step 5.25 (2026-12-24): visual lab.** A development-only screen, `/dev/visual-lab`, that proves the body map and the burning anvil before anything is built on them. Ruhan approved both on 2026-12-24, with the looks saved as `BODY_LOOK_DEFAULT` and `ANVIL_LOOK_DEFAULT`. Neither is in the real app yet. Step 5.5 uses `BodyMap` in the custom exercise form and on exercise pages, step 13 puts it in Progress, and step 26 (onboarding) adds the "Body shown" choice.
 
 **Step 3.5 (2026-12-23): final navigation.** The "Navigation" section above is now the app's structure. It replaces the tabs planned in steps 2, 21 and 25 of the 30-step plan: History, Library and Settings are no longer tabs (sessions and lifts live in Profile, the library opens from Profile > Lifts, Settings from the gear), and Strict is the Weekly score section of Progress. Step 6 of that plan shows the "Workout in progress" bar and the "Resume workout" state for real, and step 13 builds the body map into the space Progress reserves for it. Direct messages and group chats come after the friend feed.
 

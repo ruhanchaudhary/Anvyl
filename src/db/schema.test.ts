@@ -262,6 +262,8 @@ describe('settings', () => {
     await expect(insert('settings', { id: 1 })).rejects.toThrow(/UNIQUE|PRIMARY/);
     await rejects(db.driver.run("UPDATE settings SET weight_unit = 'stone'"));
     await rejects(db.driver.run('UPDATE settings SET weekly_session_goal = 0'));
+    await rejects(db.driver.run("UPDATE settings SET body_shown = 'other'"));
+    await rejects(db.driver.run('UPDATE settings SET lite_mode = 2'));
     await rejects(db.driver.run('UPDATE settings SET weekly_session_goal = 15'));
   });
 });
