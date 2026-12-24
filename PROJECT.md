@@ -24,6 +24,7 @@ Friends and small crews (up to 20 people) can see when someone is training, and 
 - Kudos: a one-tap reaction to a live or finished session.
 - Nudge: a prompt to a friend to go train.
 - Live view shows who is training, elapsed time and the current exercise. Weights and reps appear only on the finished card. *(Assumption A1)*
+- **Burning anvil:** during a workout the Anvyl mark heats up and pulses, using the heat scale, from a mix of workout length and how hard the sets are (RIR). The hottest level adds a faint rainbow mist. Friends who are training appear at the top of Feed, each with their burning anvil below their profile picture. The intensity formula is a product default, lives in `src/science/`, and is not a scientific claim.
 
 ### (b) End-of-session card
 A Spotify-Wrapped-style recap, shareable as an image. It shows:
@@ -32,12 +33,16 @@ A Spotify-Wrapped-style recap, shareable as an image. It shows:
 - total volume
 - hard sets per muscle
 - the streak
-- session photos, if the user adds any
+- a body animation that glows, with haptics, to show which muscles were worked and how effectively
 
-Video is never required. Nutrition never appears on the card.
+When posting, the user can add a caption, up to 5 photos, a video of up to 1 minute (step 22.5) and a song. Photos or video become the main part of the post; without them, the body animation is. All of these are optional. The song is picked through Apple Music, and a short clip plays inside the app; check Apple's current rules before building it. Nutrition never appears on the card.
 
 ### (c) Set logging
 Every set records weight, reps and reps in reserve (RIR). Logging must be fast, work one-handed and work with no connection.
+
+**Focus mode:** pressing the anvil on Today moves it to the top of the screen, the tabs disappear and logging takes over.
+
+**Custom exercises:** the user taps muscles on the body map to say what an exercise works, and gives each one a level: primary, secondary 1 or secondary 2. Each level glows in its own color and has a text label. These are selection colors, not the heat scale, which stays reserved for training effort. *(Assumption A8)*
 
 ### (d) Next-set suggestions
 The app suggests weight and reps for the next set, with a plain-English reason. Example: "Last set was 8 reps with 3 left, so add a little weight."
@@ -57,11 +62,13 @@ Detects stalled lifts, names the likely cause and shows the evidence. The causes
 It says "likely", never "certainly". If there is too little data, it says so and does not guess.
 
 ### (f) Muscle body map
-A glowing body map driven by weekly effective sets per muscle, as defined under "Training math definitions".
+A glowing body map driven by weekly effective sets per muscle, as defined under "Training math definitions". It shows training done, not muscle growth, and says so. In Progress, the user drags across weeks to watch muscles heat up or cool down (Heat), or sees only what changed since the week before (Change).
 
 It can show a male or a female body, front and back; dragging sideways turns it. Users choose under "Body shown" in Settings (default male); onboarding (step 26 of the 30-step plan) will ask too. The choice only picks the drawing: it never changes any training math. Settings also has Lite mode, a simpler glow for slower phones.
 
 The same figure shows an exercise's muscles, on every exercise page and in the custom exercise form, where tapping picks them. There it uses the level colors, never heat.
+
+**Active body map (planned, step 13):** Profile shows how recently each muscle was trained, while Progress shows work done per week. Hard sets add heat, and one easy set can't make a muscle white-hot. Heat fades smoothly by one level for every 2 days the muscle isn't trained. Wording: "Heat shows how recently you trained a muscle. It isn't a measure of muscle gained or lost." The rate is a product choice, not a scientific claim.
 
 ### (g) Weekly score (formerly the Strict tab)
 Scores the week against science-based lifting principles. Each principle shows its own result, so the total is never a mystery number. Draft principles: effort, weekly sets per muscle, frequency, rep ranges, progression and consistency. Since step 3.5 it is a section of the Progress tab, not a tab of its own.
@@ -183,7 +190,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 - Day to day, we test in Expo Go on real phones. Later, we build with EAS Build.
 - **SDK:** start on Expo SDK 58. As of December 2026, the store version of Expo Go is reported to run only SDK 58. Check both phones before scaffolding. An SDK upgrade is always its own step.
-- **Remote push notifications need a development build.** Nudges and kudos therefore start as in-app messages, and push comes in Phase 5.
+- **Remote push notifications need a development build.** Nudges and kudos can start as in-app messages; step 21 decides when to add push.
 - **iPhone builds** do not need a Mac with EAS Build, but installing on a device or using TestFlight needs a paid Apple Developer account.
 
 ### Folder plan
@@ -290,29 +297,22 @@ Every server table uses row-level security. Only accepted friends and crew membe
 
 ## Roadmap
 
-One step is one coding session, one branch and one pull request. Owners alternate; swap freely, but update the table. The person who does not own a step reviews it.
+These are the steps of the developers' 30-step plan, plus the extra steps added since. One step is one coding session, one branch and one pull request. The developer pastes a detailed prompt for each step; if it differs from this summary, follow the prompt and update this section.
 
-**Numbering change (2026-12-23):** the developers now work from a 30-step plan whose numbers replace the step numbers below. Step 3 of that plan is the design system, which covers the theme and base components from 1.2 (done; see PROGRESS.md). The full 30-step plan is not in this repo yet. Until it is added here, the phases below still describe the order of work, but new progress entries use the 30-step numbers.
-
-**Step 4 (2026-12-23): local storage.** Step 4 of the 30-step plan builds the SQLite tables, migrations and typed repository (the schema half of roadmap 1.3). Step 5 adds the starter exercise list, and step 10 is the training math step.
-
-**Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
-
-**Step 6 (2026-12-24): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2: set types, editing with undo, reordering, resuming, the bar above the tabs and finishing. The final session card, last session's numbers, the rest timer and suggestions are later steps.
-
-**Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
-
-**Step 5.25 (2026-12-24): visual lab.** A development-only screen, `/dev/visual-lab`, that proves the body map and the burning anvil before anything is built on them. Ruhan approved both on 2026-12-24, with the looks saved as `BODY_LOOK_DEFAULT` and `ANVIL_LOOK_DEFAULT`. Neither is in the real app yet. Step 5.5 uses `BodyMap` in the custom exercise form and on exercise pages, step 13 puts it in Progress, and step 26 (onboarding) adds the "Body shown" choice.
-
-**Step 3.5 (2026-12-23): final navigation.** The "Navigation" section above is now the app's structure. It replaces the tabs planned in steps 2, 21 and 25 of the 30-step plan: History, Library and Settings are no longer tabs (sessions and lifts live in Profile, the library opens from Profile > Lifts, Settings from the gear), and Strict is the Weekly score section of Progress. Step 6 of that plan shows the "Workout in progress" bar and the "Resume workout" state for real, and step 13 builds the body map into the space Progress reserves for it. Direct messages and group chats come after the friend feed.
+Put your name in the Owner column when you start a step. The other developer reviews it, before or after the merge. The first scaffold is logged as "Step 1.1" in PROGRESS.md; it is step 2 here.
 
 ### Phase 1: Foundation
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 1.1 | Scaffold Expo with strict TypeScript, Expo Router, ESLint, Prettier and Jest; bottom tabs with placeholder screens | Ruhan |
-| 1.2 | Theme, tab icons and styling, and base components (done as step 3 of the 30-step plan, except tab icons) | Ruhan |
-| 1.3 | SQLite schema, migrations and starter exercise list | Ruhan |
+| 1 | Project context files (done) | Ruhan |
+| 2 | Expo app skeleton (done) | Ruhan |
+| 3 | Design system (done) | Ruhan |
+| 3.5 | Logo and final navigation (done) | Ruhan |
+| 4 | SQLite tables, migrations and repository (done) | Ruhan |
+| 5 | Exercise library: 87 built-in exercises, search, filters, custom exercises (done) | Ruhan |
+| 5.25 | Visual lab: prove the glowing body map and the burning anvil on a development-only screen (done) | Ruhan |
+| 5.5 | Muscle picker on the body map for custom exercises (done) | Ruhan |
 
 **Done when** the app opens in Expo Go on both phones and saved data survives a restart.
 
@@ -320,10 +320,12 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 2.1 | Start, resume and finish a workout; pick exercises | Advaid |
-| 2.2 | Log, edit and delete sets with weight, reps and RIR | Ruhan |
-| 2.3 | Workout history and previous-session numbers | Advaid |
-| 2.4 | Volume, effective sets and streak functions; basic end-of-session summary | Ruhan |
+| 6 | Focus mode and live logging: start, resume and finish a workout; log sets in 2 taps or fewer when values repeat; first version of the burning anvil (done) | Ruhan |
+| 6.1 | Workout feel: level-up effects, background glow and a clear next-exercise button | Ruhan |
+| 7 | Last session's numbers and the rest timer | |
+| 8 | Workout history in Profile > Sessions, with editing | |
+| 9 | Routines, with 3 starter routines | |
+| 10 | Training math in `src/science/`, documented in `docs/SCIENCE.md` | |
 
 **Done when** both of us have logged a full week of real training in it.
 
@@ -331,36 +333,43 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 3.1 | Next-set suggestions with reasons | Advaid |
-| 3.2 | Muscle body map | Ruhan |
-| 3.3 | Daily nutrition entry | Advaid |
-| 3.4 | Plateau Doctor | Ruhan |
-| 3.5 | Evidence cards | Advaid |
-| 3.6 | Weekly score section of Progress (formerly the Strict tab) | Ruhan |
+| 11 | Progression engine | |
+| 12 | Next-set suggestions in the workout, with reasons | |
+| 13 | Active body map on Profile, and the body map in Progress: weekly glow, Heat / Change views and the week scrubber | |
+| 14 | Strength trend charts | |
+| 15 | Plateau Doctor | |
+| 16 | Fatigue check-in and deload suggestions | |
+| 17 | Weekly progress report | |
+| 18 | Evidence cards (structure only; we write and source the content) | |
 
-**Done when** every suggestion, score and diagnosis shows its reason and evidence.
+**Done when** every suggestion and diagnosis shows its reason and evidence.
 
 ### Phase 4: Friends, sharing and feel
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 4.1 | Final end-of-session card, photos and image sharing | Advaid |
-| 4.2 | Supabase accounts, including account deletion, and workout sync | Ruhan |
-| 4.3 | Friends and crews | Advaid |
-| 4.4 | Live sessions, kudos and in-app nudges | Ruhan |
-| 4.5 | Streak flame, haptics and animation pass | Advaid |
-| 4.6 | Direct messages and group chats (after the feed) | Unassigned |
+| 19 | Accounts, including account deletion, and cloud sync | |
+| 20 | Friends, followers, crews, private and public profiles, blocking and reporting | |
+| 21 | Feed, live friends with their burning anvils, kudos, nudges and notifications | |
+| 21.5 | Direct messages and group chats, text only at first | |
+| 22 | Session card and post: body animation, caption, up to 5 photos, song | |
+| 22.5 | Optional video of up to 1 minute on posts | |
+| 23 | Streak flame, haptics and motion pass | |
+| 24 | Daily nutrition, and nutrition causes in Plateau Doctor | |
+| 25 | Weekly score section of Progress | |
 
-**Done when** each of us can watch the other's session live and share a card outside the app.
+**Done when** each of us can see the other training live and share a card outside the app.
 
 ### Phase 5: Polish and launch
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 5.1 | Onboarding, empty states and accessibility | Ruhan |
-| 5.2 | Development build with EAS; push for nudges and kudos | Advaid |
-| 5.3 | Privacy policy, reporting and blocking, store listings | Ruhan |
-| 5.4 | Beta with friends, fixes and store release | Both |
+| 26 | Onboarding | |
+| 27 | Settings, data export, import and reset | |
+| 28 | Quality pass: edge cases, performance, accessibility | |
+| 28.5 | Security review: access rules, dependencies, backups, data privacy | |
+| 29 | App identity, privacy policy and store assets | |
+| 30 | EAS builds, testers and store submission | |
 
 **Done when** people we don't know can install it and are still logging a month later.
 
@@ -370,7 +379,7 @@ Do not build these, or groundwork for them, unless this file changes:
 
 - Apple Health / Health Connect sync
 - Importing from Hevy or Strong
-- Lift videos
+- Videos that verify a lift
 - Big leaderboards
 - A paid tier
 
@@ -380,10 +389,11 @@ These are our working defaults, not final decisions. When one is settled, move i
 
 | ID | Assumption | Settle by |
 | --- | --- | --- |
-| A1 | Friends see status, elapsed time and current exercise live, not each set | 4.4 |
-| A2 | The streak counts weeks in which the user hits their own session goal (default 3); rest days never break it | 2.4 |
-| A3 | Weeks run Monday to Sunday | 2.4 |
-| A4 | RIR can be left blank; that set counts toward volume but not effective sets, and the app says so | 2.2 |
-| A5 | Bodyweight lifts count only added weight toward volume | 2.4 |
-| A6 | Users can hide any session from friends (a workout's audience `only_me`) | 4.4 |
-| A7 | Whether drop sets count as working sets, and as effective sets, in the training math. The database stores them as their own set type (`drop`) either way | Step 10 (training math) |
+| A1 | Friends see status, elapsed time and current exercise live, not each set | 21 |
+| A2 | The streak counts weeks in which the user hits their own session goal (default 3); rest days never break it | 23 |
+| A3 | Weeks run Monday to Sunday | 10 |
+| A4 | RIR can be left blank; that set counts toward volume but not effective sets, and the app says so | 6 |
+| A5 | Bodyweight lifts count only added weight toward volume | 10 |
+| A6 | Users can hide any session from friends (a workout's audience `only_me`) | 20 |
+| A7 | Whether drop sets count as working sets, and as effective sets, in the training math. The database stores them as their own set type (`drop`) either way | 10 |
+| A8 | Secondary 1 and secondary 2 both count 0.5 toward weekly effective sets; the levels only show which matters more | 5.5 |
