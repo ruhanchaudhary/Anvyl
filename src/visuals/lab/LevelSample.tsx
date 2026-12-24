@@ -3,10 +3,11 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '../../components/AppText';
+import type { MuscleLevels } from '../../library/labels';
 import { useTheme } from '../../theme';
 import { useReducedMotion } from '../../theme/useReducedMotion';
 import type { BodySide } from '../body/artwork';
-import { BodyMap, type MuscleLevels } from '../body/BodyMap';
+import { BodyMap } from '../body/BodyMap';
 import { useScreenActive } from '../useFrameLoop';
 
 const SAMPLE: MuscleLevels = {
@@ -39,8 +40,6 @@ export default function LevelSample() {
             side={side}
             onSideChange={setSide}
             levels={SAMPLE}
-            selected={null}
-            onSelect={() => {}}
             width={width}
             height={height}
             reduceMotion={reduceMotion}

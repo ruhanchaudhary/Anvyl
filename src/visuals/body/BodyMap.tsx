@@ -13,8 +13,8 @@ import {
   type SkPaint,
   type SkRuntimeEffect,
 } from '@shopify/react-native-skia';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { PixelRatio, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
   useExclusiveGestures,
@@ -33,7 +33,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { lightHaptic } from '../../components/haptics';
 import { MUSCLE_KEYS, type MuscleKey } from '../../db/types';
-import { MUSCLE_NAMES, type MuscleLevel } from '../../library/labels';
+import {
+  groupByLevel,
+  MUSCLE_LEVEL_NAMES,
+  MUSCLE_NAMES,
+  muscleList,
+  type MuscleLevels,
+} from '../../library/labels';
 import { useTheme } from '../../theme';
 import {
   approach,
@@ -57,14 +63,14 @@ import { muscleShader } from './muscleShader';
 
 export type MuscleHeat = Readonly<Partial<Record<MuscleKey, number>>>;
 
-export type MuscleLevels = Readonly<Partial<Record<MuscleKey, MuscleLevel>>>;
-
 export type BodyMapProps = {
   sex: BodySex;
   side: BodySide;
   onSideChange: (side: BodySide) => void;
-  selected: MuscleKey | null;
-  onSelect: (muscle: MuscleKey | null) => void;
+  /** Outlined, if any. */
+  selected?: MuscleKey | null;
+  /** A muscle was tapped, or null for a tap beside the muscles. Leave out to ignore taps. */
+  onSelect?: (muscle: MuscleKey | null) => void;
   /** The figure keeps its shape and is centered in this space. */
   width: number;
   height: number;
@@ -107,7 +113,7 @@ export function BodyMap({
   onSideChange,
   heat,
   levels,
-  selected,
+  selected = null,
   onSelect,
   look = BODY_LOOK_DEFAULT,
   width,
@@ -229,7 +235,6 @@ export function BodyMap({
   const firstTurn = side === 'back' ? 1 : 0;
   const turn = useSharedValue(firstTurn);
   const turnGoal = useSharedValue(firstTurn);
-  const dragStart = useSharedValue(0);
   const dragging = useSharedValue(false);
 
   const settle = useCallback(
@@ -270,47 +275,23 @@ export function BodyMap({
 
   /** Dragging this far turns the figure halfway round. */
   const halfTurn = VIEW_WIDTH * scale * 0.9;
-  const pan = usePanGesture({
-    // Sideways only, so the page can still scroll up and down.
-    activeOffsetX: [-10, 10],
-    failOffsetY: [-14, 14],
-    onActivate: () => {
-      'worklet';
-      dragStart.set(turnGoal.get());
-      dragging.set(true);
-    },
-    onUpdate: (e) => {
-      'worklet';
-      if (!reduceMotion) turn.set(dragStart.get() + e.translationX / halfTurn);
-    },
-    onDeactivate: (e) => {
-      'worklet';
-      const start = dragStart.get();
-      const target = settleTurn(start + e.translationX / halfTurn, e.velocityX / halfTurn, start);
-      dragging.set(false);
-      settle(target, reduceMotion ? 0 : e.velocityX / halfTurn);
-      if (target !== start) scheduleOnRN(reportSide, isBack(target));
-    },
-  });
 
-  const pick = useCallback(
-    (x: number, y: number) => {
-      const shown: BodySide = isBack(turnGoal.get()) ? 'back' : 'front';
-      const point = { x: (x - left) / scale, y: (y - top) / scale };
-      const muscle = muscleAt(getFigure(sex, shown), point, 1 / scale);
-      if (muscle !== null) lightHaptic();
-      onSelect(muscle);
-    },
-    [sex, left, top, scale, onSelect, turnGoal],
-  );
-  const tap = useTapGesture({
-    maxDistance: 10,
-    onDeactivate: (e) => {
-      'worklet';
-      if (!e.canceled) scheduleOnRN(pick, e.x, e.y);
-    },
+  const pick = (x: number, y: number) => {
+    if (!onSelect) return;
+    const shown: BodySide = isBack(turnGoal.get()) ? 'back' : 'front';
+    const point = { x: (x - left) / scale, y: (y - top) / scale };
+    const muscle = muscleAt(getFigure(sex, shown), point, 1 / scale);
+    if (muscle !== null) lightHaptic();
+    onSelect(muscle);
+  };
+  // Lets the gesture layer keep the same props while what a tap does changes.
+  const latest = useRef({ pick, reportSide });
+  useEffect(() => {
+    latest.current = { pick, reportSide };
   });
-  const gesture = useExclusiveGestures(pan, tap);
+  const onTap = useCallback((x: number, y: number) => latest.current.pick(x, y), []);
+  const onTurned = useCallback((back: boolean) => latest.current.reportSide(back), []);
+  const tappable = onSelect !== undefined;
 
   // Dull red first, then the heat scale, so a little heat looks dark and not washed out.
   const heatStops = useMemo(
@@ -383,20 +364,115 @@ export function BodyMap({
     }, bounds);
   });
 
-  const name = selected === null ? 'No muscle selected' : `${MUSCLE_NAMES[selected]} selected`;
+  const name = levels
+    ? groupByLevel(levels)
+        .map(({ level, muscles }) => `${MUSCLE_LEVEL_NAMES[level]}: ${muscleList(muscles)}`)
+        .join('. ') || 'No muscles chosen'
+    : selected === null
+      ? 'No muscle selected'
+      : `${MUSCLE_NAMES[selected]} selected`;
   return (
-    <GestureDetector gesture={gesture} touchAction="pan-y">
-      <View
-        style={{ width, height }}
-        collapsable={false}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`Body map, ${sex}, ${side}. ${name}.`}
-      >
-        <Canvas style={{ width, height }} pointerEvents="none" colorSpace="srgb">
-          <Picture picture={picture} />
-        </Canvas>
-      </View>
+    <View
+      style={{ width, height }}
+      collapsable={false}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Body map, ${sex}, ${side}. ${name}.`}
+    >
+      <Canvas style={{ width, height }} pointerEvents="none" colorSpace="srgb">
+        <Picture picture={picture} />
+      </Canvas>
+      <GestureLayer
+        // A fresh layer whenever a setting changes. See GestureLayer.
+        key={`${halfTurn} ${reduceMotion} ${tappable}`}
+        turn={turn}
+        turnGoal={turnGoal}
+        dragging={dragging}
+        settle={settle}
+        halfTurn={halfTurn}
+        reduceMotion={reduceMotion}
+        tappable={tappable}
+        onTurned={onTurned}
+        onTap={onTap}
+      />
+    </View>
+  );
+}
+
+type GestureLayerProps = {
+  turn: SharedValue<number>;
+  turnGoal: SharedValue<number>;
+  dragging: SharedValue<boolean>;
+  settle: (target: number, velocity: number) => void;
+  halfTurn: number;
+  reduceMotion: boolean;
+  tappable: boolean;
+  onTurned: (back: boolean) => void;
+  onTap: (x: number, y: number) => void;
+};
+
+/**
+ * Takes the drags and taps, on top of the drawing. Its props never change, because rendering it
+ * again would undo what TouchArea does. `key` replaces it instead.
+ */
+const GestureLayer = memo(function GestureLayer({
+  turn,
+  turnGoal,
+  dragging,
+  settle,
+  halfTurn,
+  reduceMotion,
+  tappable,
+  onTurned,
+  onTap,
+}: GestureLayerProps) {
+  const dragStart = useSharedValue(0);
+  const pan = usePanGesture({
+    // Sideways only, so the page can still scroll up and down.
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-14, 14],
+    onActivate: () => {
+      'worklet';
+      dragStart.set(turnGoal.get());
+      dragging.set(true);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (!reduceMotion) turn.set(dragStart.get() + e.translationX / halfTurn);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const start = dragStart.get();
+      const target = settleTurn(start + e.translationX / halfTurn, e.velocityX / halfTurn, start);
+      dragging.set(false);
+      settle(target, reduceMotion ? 0 : e.velocityX / halfTurn);
+      if (target !== start) scheduleOnRN(onTurned, isBack(target));
+    },
+  });
+  const tap = useTapGesture({
+    enabled: tappable,
+    maxDistance: 10,
+    onDeactivate: (e) => {
+      'worklet';
+      // While the figure still turns, what is under the finger isn't what will be there.
+      const still = Math.abs(turn.get() - turnGoal.get()) < 0.15;
+      if (!e.canceled && still) scheduleOnRN(onTap, e.x, e.y);
+    },
+  });
+  const gesture = useExclusiveGestures(pan, tap);
+  return <TouchArea gesture={gesture} />;
+});
+
+/**
+ * Lets the page scroll up and down from a touch on the map. On web, gesture-handler 3.3 resets
+ * `touchAction` whenever `useTapGesture` or `usePanGesture` sets a gesture up, right after the
+ * detector mounts. Setting it one step later, in a component below those hooks, makes it stay.
+ */
+function TouchArea({ gesture }: { gesture: ReturnType<typeof useExclusiveGestures> }) {
+  const [mounted, setMounted] = useState(false);
+  return (
+    <GestureDetector gesture={gesture} touchAction={mounted ? 'pan-y' : undefined}>
+      <View style={StyleSheet.absoluteFill} collapsable={false} onLayout={() => setMounted(true)} />
     </GestureDetector>
   );
 }
