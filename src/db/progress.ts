@@ -53,12 +53,13 @@ export async function getSetsBetween(
       e_load_type: string;
       muscle_key: string | null;
       role: string | null;
+      level: number | null;
     }
   >(
     `SELECT ${cols('s', SET_COLUMNS)},
        w.id AS w_id, w.local_date AS w_local_date, w.started_at AS w_started_at,
        w.ended_at AS w_ended_at, e.id AS e_id, e.name AS e_name, e.load_type AS e_load_type,
-       em.muscle_key, em.role
+       em.muscle_key, em.role, em.level
      FROM workouts w
      JOIN workout_exercises we ON we.workout_id = w.id AND we.deleted_at IS NULL
      JOIN sets s ON s.workout_exercise_id = we.id AND s.deleted_at IS NULL
@@ -66,7 +67,7 @@ export async function getSetsBetween(
      LEFT JOIN exercise_muscles em ON em.exercise_id = e.id AND em.deleted_at IS NULL
      WHERE w.deleted_at IS NULL AND w.local_date BETWEEN ? AND ?
      ORDER BY w.local_date, w.started_at, w.id, we.position, s.position,
-       em.role = 'secondary', em.muscle_key`,
+       em.role = 'secondary', em.level, em.muscle_key`,
     [from, to],
   );
 
@@ -90,7 +91,12 @@ export async function getSetsBetween(
     }
     if (r.muscle_key !== null && r.role !== null) {
       current.muscles.push(
-        toExerciseMuscle({ exercise_id: r.e_id, muscle_key: r.muscle_key, role: r.role }),
+        toExerciseMuscle({
+          exercise_id: r.e_id,
+          muscle_key: r.muscle_key,
+          role: r.role,
+          level: r.level,
+        }),
       );
     }
   }

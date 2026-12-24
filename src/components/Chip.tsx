@@ -8,6 +8,10 @@ export type ChipProps = {
   label: string;
   selected?: boolean;
   disabled?: boolean;
+  /** Set when the chip opens and closes a panel, instead of being a choice. Shows an arrow. */
+  expanded?: boolean;
+  /** What a screen reader says, if the label alone isn't clear. */
+  accessibilityLabel?: string;
   onPress: () => void;
 };
 
@@ -15,7 +19,14 @@ export type ChipProps = {
  * A small toggle for filters and choices. Selected chips are filled and show a check mark,
  * so selection never depends on color alone.
  */
-export function Chip({ label, selected = false, disabled = false, onPress }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  disabled = false,
+  expanded,
+  accessibilityLabel = label,
+  onPress,
+}: ChipProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const tone = disabled ? 'disabled' : selected ? 'onPrimary' : 'default';
@@ -24,8 +35,8 @@ export function Chip({ label, selected = false, disabled = false, onPress }: Chi
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, disabled }}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={expanded === undefined ? { selected, disabled } : { expanded, disabled }}
       style={({ pressed }) => [
         styles.base,
         selected && styles.selected,
@@ -36,6 +47,7 @@ export function Chip({ label, selected = false, disabled = false, onPress }: Chi
       <AppText variant="label" tone={tone}>
         {selected ? '✓ ' : ''}
         {label}
+        {expanded === undefined ? '' : expanded ? ' ▴' : ' ▾'}
       </AppText>
     </Pressable>
   );

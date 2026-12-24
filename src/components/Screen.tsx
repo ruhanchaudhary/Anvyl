@@ -4,6 +4,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
+import { keyboardDismissMode } from './keyboard';
 
 export type ScreenProps = {
   /** Large title at the top. Read out as the screen's heading. */
@@ -20,6 +21,11 @@ export type ScreenProps = {
   leading?: ReactNode;
   /** On the title's row, at the right: icon buttons such as Settings or Messages. */
   trailing?: ReactNode;
+  /**
+   * `scroll` (default) scrolls everything. `fixed` is for a screen whose content is a long list
+   * that scrolls itself: a small one-row header leaves the list room above the keyboard.
+   */
+  layout?: 'scroll' | 'fixed';
 };
 
 /**
@@ -33,16 +39,34 @@ export function Screen({
   bottomInset = false,
   leading,
   trailing,
+  layout = 'scroll',
 }: ScreenProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const edges: Edge[] = bottomInset ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right'];
+  if (layout === 'fixed') {
+    return (
+      <SafeAreaView style={styles.safe} edges={edges}>
+        <View style={[styles.content, styles.fixedContent]}>
+          <View style={styles.titleRow}>
+            {leading ? <View style={styles.leading}>{leading}</View> : null}
+            <AppText variant="heading" accessibilityRole="header" style={styles.title}>
+              {title}
+            </AppText>
+            {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+          </View>
+          {children}
+        </View>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode={keyboardDismissMode}
+        automaticallyAdjustKeyboardInsets
       >
         <View style={styles.header}>
           {leading ? <View style={styles.leading}>{leading}</View> : null}
@@ -76,6 +100,7 @@ const makeStyles = (t: Theme) =>
       paddingBottom: t.space.xxl,
       gap: t.space.lg,
     },
+    fixedContent: { flex: 1, paddingTop: t.space.sm, paddingBottom: 0, gap: t.space.sm },
     header: { gap: t.space.xs },
     // Pull the 44 px button left so its icon lines up with the content edge.
     leading: { marginLeft: -t.space.sm, alignSelf: 'flex-start' },

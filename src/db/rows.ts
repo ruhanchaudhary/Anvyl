@@ -1,11 +1,14 @@
-import { bool, oneOf, oneOfOrNull, rirOrNull } from './parse';
+import { bool, oneOf, oneOfOrNull, rirOrNull, textList } from './parse';
 import {
   AUDIENCES,
   EQUIPMENT,
   LOAD_TYPES,
+  MOVEMENTS,
   MUSCLE_KEYS,
   MUSCLE_ROLES,
+  SECONDARY_LEVELS,
   SET_TYPES,
+  WEIGHT_ENTRIES,
   WEIGHT_UNITS,
   type Exercise,
   type ExerciseMuscle,
@@ -50,8 +53,11 @@ function targets(r: TargetRow): Targets {
 
 export type ExerciseRow = SyncedRow & {
   name: string;
+  nicknames: string;
   equipment: string;
   load_type: string;
+  movement: string;
+  weight_entry: string;
   load_increment: number | null;
   load_increment_unit: string | null;
   is_custom: number;
@@ -60,8 +66,11 @@ export type ExerciseRow = SyncedRow & {
 export const EXERCISE_COLUMNS = [
   ...SYNCED,
   'name',
+  'nicknames',
   'equipment',
   'load_type',
+  'movement',
+  'weight_entry',
   'load_increment',
   'load_increment_unit',
   'is_custom',
@@ -72,8 +81,11 @@ export function toExercise(r: ExerciseRow, muscles: ExerciseMuscle[]): Exercise 
   return {
     ...synced(r),
     name: r.name,
+    nicknames: textList(r.nicknames, 'nicknames'),
     equipment: oneOf(EQUIPMENT, r.equipment, 'equipment'),
     loadType: oneOf(LOAD_TYPES, r.load_type, 'load_type'),
+    movement: oneOf(MOVEMENTS, r.movement, 'movement'),
+    weightEntry: oneOf(WEIGHT_ENTRIES, r.weight_entry, 'weight_entry'),
     loadIncrement: r.load_increment,
     loadIncrementUnit: oneOfOrNull(WEIGHT_UNITS, r.load_increment_unit, 'load_increment_unit'),
     isCustom: bool(r.is_custom),
@@ -82,13 +94,18 @@ export function toExercise(r: ExerciseRow, muscles: ExerciseMuscle[]): Exercise 
   };
 }
 
-export type ExerciseMuscleRow = { exercise_id: string; muscle_key: string; role: string };
+export type ExerciseMuscleRow = {
+  exercise_id: string;
+  muscle_key: string;
+  role: string;
+  level: number | null;
+};
 
 export function toExerciseMuscle(r: ExerciseMuscleRow): ExerciseMuscle {
-  return {
-    muscle: oneOf(MUSCLE_KEYS, r.muscle_key, 'muscle_key'),
-    role: oneOf(MUSCLE_ROLES, r.role, 'role'),
-  };
+  const muscle = oneOf(MUSCLE_KEYS, r.muscle_key, 'muscle_key');
+  const role = oneOf(MUSCLE_ROLES, r.role, 'role');
+  if (role === 'primary') return { muscle, role };
+  return { muscle, role, level: oneOf(SECONDARY_LEVELS, r.level, 'level') };
 }
 
 export type WorkoutRow = SyncedRow & {

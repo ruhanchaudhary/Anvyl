@@ -35,11 +35,10 @@ export async function createSampleWorkout(db: Db): Promise<WorkoutDetail> {
       equipment: 'barbell',
       loadType: 'external',
       loadIncrement: { amount: 5, unit: 'lb' },
-      isCustom: true,
       muscles: [
         { muscle: 'chest', role: 'primary' },
-        { muscle: 'front_delts', role: 'secondary' },
-        { muscle: 'triceps', role: 'secondary' },
+        { muscle: 'front_delts', role: 'secondary', level: 1 },
+        { muscle: 'triceps', role: 'secondary', level: 1 },
       ],
     });
     const end = db.now();

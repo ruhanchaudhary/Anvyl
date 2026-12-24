@@ -2,6 +2,68 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 5: Exercise library (2026-12-24, Ruhan)
+
+Numbered from the 30-step plan. The list was shown as a table first and approved before any code was written. No workout logging, charts or training math.
+
+**Built:**
+
+- **87 built-in exercises** (migration 2), covering all 8 equipment types except band. Each of the 18 muscles is primary in at least 2. IDs and times are written into the migration, so they are identical on every device. A test holds a checksum of the migration, so an accidental edit fails.
+- **New columns:** nicknames, movement (compound or isolation), weight entry (total or per hand), and a level (1 or 2) on each secondary muscle. Secondary muscles saved before this step became level 1. `exercise_muscles` is rebuilt to add a rule that every secondary muscle has a level and no primary muscle does.
+- **Repository:** `updateExercise` edits custom exercises. Built-in ones refuse editing and deleting, and can only be hidden. `createExercise` now always makes a custom exercise.
+- **Library** (Profile > Lifts > Exercise library): search by name or nickname ignoring case, spaces, hyphens and accents; filter by primary muscle and equipment; result count; "Clear all". With no match it offers to create that exercise, and says if a hidden one matches.
+- **Exercise page:** primary and secondary muscles, equipment, movement, how to enter weight, the usual weight jump, and a line saying history isn't available yet. Hide and show again.
+- **Custom exercise form:** name, equipment and a primary muscle are required. The rest is under "More options", with defaults that follow the equipment and muscles. It warns about duplicate names (hidden exercises and nicknames count) but still lets you save. If you change the muscles of a saved exercise, a warning above the button explains that past results change too, and the button says "Save and update past results".
+
+**Files changed:**
+
+- `src/db/migrations/0002_exercise_library.ts`: the columns and the list. Never edit after merge.
+- `src/db/exercises.ts`, `types.ts`, `rows.ts`, `parse.ts`, `progress.ts`, `sample.ts`: the new fields, editing and the built-in rule.
+- `src/library/`: `search.ts`, `draft.ts` (form defaults and checks) and `labels.ts` are pure; `useExercises.ts` loads the list for a screen.
+- `src/components/ExerciseList.tsx`: the reusable list. Step 6 can pass its own `onSelect`.
+- `src/components/ExerciseForm.tsx`, `TextField.tsx`, `LoadStatus.tsx`, `keyboard.ts`: new. `Screen.tsx` has a `fixed` layout for long lists, `Chip.tsx` can open a panel, `Icon.tsx` has a plus.
+- `app/library/`: the list, exercise page, create and edit screens.
+- `src/db/library.test.ts`, `src/library/*.test.ts`: new tests. Older database tests were updated for the second migration and the built-in list.
+
+**How to test:**
+
+```sh
+git fetch
+git switch step/5-exercise-library
+npm install
+npm test
+npm run typecheck
+npm run lint
+npx expo start
+```
+
+If type check complains about `/library` routes, run `npx expo start` once; it regenerates the route types.
+
+In Expo Go, or press `w` for web:
+
+- Profile > Lifts > Exercise library. It says "87 exercises".
+- Type "pullup": Pull-up is first. Tap **Clear all**.
+- Tap **Muscle**, then Adductors: 2 exercises. Tap **Equipment**, then Cable: 1 exercise. Tap **Clear all**.
+- Open an exercise, tap **Hide from lists**, go back: 86 exercises and a "Hidden (1)" chip. Use it to find the exercise and show it again.
+- Search "Zercher squat" and tap **Create**. Pick Barbell and Quads, then **Create exercise**. Go back: 88 exercises.
+- Open it, tap **Edit** and add Glutes: the warning about past results appears. Save.
+- Fully close the app and open it again: your exercise is still there.
+
+**Checks done here:** 220 tests, type check, lint, Prettier, and Android, iOS and web bundles (`npx expo export`). The tests include upgrading a version 1 database that has custom exercises (one named the same as a built-in, one hidden), a workout and a set: nothing was lost or duplicated, and a failed upgrade left it unchanged. That upgrade was tested on Node's SQLite, not in the browser or on a phone. With a script driving headless Chrome, 70 checks passed at both 360 px and 430 px: every flow above, refresh and back on each screen, direct links, a short window standing in for an open keyboard, Tab and Enter, text scaled to 1.7×, and no console errors. The script isn't in the repo.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- Not yet tested on a phone, including the real keyboard, screen readers and the system's large text setting.
+- **Load increments in kg must be settled in step 11.** Built-in increments are in lb only, and new custom exercises default to lb.
+- The muscle mappings are our product judgment, not research. The closest calls are deadlift (lower back or hamstrings as primary), rows (lats and upper back both primary), chin-up (biceps), dips, overhead presses (side delts), adductors on squats and leg press, and forearms on curls.
+- Custom exercises can be hidden but not deleted from the app. `deleteExercise` exists, but no screen uses it.
+- Leaving the form with unsaved changes discards them without asking.
+- Search and filters reset when the browser is refreshed.
+- Planks and carries are left out, because a set has no time or distance.
+- On web, desktop browsers show a light scrollbar on the dark background.
+
 ## Step 4: Local storage with expo-sqlite (2026-12-23, Ruhan)
 
 Numbered from the 30-step plan; it is the schema half of roadmap 1.3 (step 5 adds the starter exercises). The tables were shown first and approved with changes: 18 muscles, `weight_unit` default lb, `workouts.routine_id` kept and optional, optional load increment, and the drop-set question left open as A7 in PROJECT.md. No new user-facing features: the tabs look and work exactly as before.

@@ -1,5 +1,6 @@
 /**
- * Screens in the root stack, above the tabs. Each `name` must match a file in app/.
+ * Screens in the root stack that open from a tab. Each `name` must match a file or folder in
+ * app/. Screens inside the library (app/library/) go back to the library instead.
  * `fallback` is where its back or close button goes when there is no screen to go back
  * to, such as after a browser refresh.
  */
@@ -9,6 +10,9 @@ export const STACK_ROUTES = [
   { name: 'settings', opensFrom: 'Profile', fallback: '/profile' },
   { name: 'library', opensFrom: 'Profile > Lifts', fallback: '/profile?view=lifts' },
 ] as const;
+
+/** Where every screen inside the library goes when there is nothing to go back to. */
+export const LIBRARY_FALLBACK = '/library';
 
 export type StackRouteName = (typeof STACK_ROUTES)[number]['name'];
 

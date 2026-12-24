@@ -141,8 +141,8 @@ describe('getSetsBetween', () => {
       localDate: '2026-12-22',
       muscles: [
         { muscle: 'chest', role: 'primary' },
-        { muscle: 'front_delts', role: 'secondary' },
-        { muscle: 'triceps', role: 'secondary' },
+        { muscle: 'front_delts', role: 'secondary', level: 1 },
+        { muscle: 'triceps', role: 'secondary', level: 1 },
       ],
     });
   });
