@@ -244,7 +244,7 @@ Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-sess
 
 Evidence cards ship as content files, not database rows: id, title, body, topic, sources (title, authors, year, link), reviewed_by, reviewed_on.
 
-On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
+On web, expo-sqlite needs a cross-origin isolated page. `metro.config.js` sends the two headers on every page for `npx expo start`, and any web host must send them too. Where that isn't possible (Safari, for example), screens that need storage show an error, and the rest of the app keeps working.
 
 ### Social model (plan only, nothing built)
 
@@ -288,7 +288,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
 
-**Step 5.25 (2026-12-24): visual lab.** A development-only screen, `/dev/visual-lab`, that proves the body map and the burning anvil before anything is built on them. Neither is in the real app yet. Expect several rounds of feedback. Step 5.5 then uses `BodyMap` in the custom exercise form, step 13 puts it in Progress, and step 26 (onboarding) adds the "Body shown" choice.
+**Step 5.25 (2026-12-24): visual lab.** A development-only screen, `/dev/visual-lab`, that proves the body map and the burning anvil before anything is built on them. Ruhan approved both on 2026-12-24, with the looks saved as `BODY_LOOK_DEFAULT` and `ANVIL_LOOK_DEFAULT`. Neither is in the real app yet. Step 5.5 uses `BodyMap` in the custom exercise form, step 13 puts it in Progress, and step 26 (onboarding) adds the "Body shown" choice.
 
 **Step 3.5 (2026-12-23): final navigation.** The "Navigation" section above is now the app's structure. It replaces the tabs planned in steps 2, 21 and 25 of the 30-step plan: History, Library and Settings are no longer tabs (sessions and lifts live in Profile, the library opens from Profile > Lifts, Settings from the gear), and Strict is the Weekly score section of Progress. Step 6 of that plan shows the "Workout in progress" bar and the "Resume workout" state for real, and step 13 builds the body map into the space Progress reserves for it. Direct messages and group chats come after the friend feed.
 

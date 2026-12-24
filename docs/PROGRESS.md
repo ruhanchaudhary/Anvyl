@@ -4,9 +4,13 @@ Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-ent
 
 ## Step 5.25: Visual lab (2026-12-24, Ruhan)
 
-Added between steps 5 and 5.5. Round 2 is waiting for feedback. Development only, with no user-facing changes; neither visual is in the real app.
+Added between steps 5 and 5.5. Approved by Ruhan after round 2. Development only, with no user-facing changes; neither visual is in the real app.
 
 **Round 2:** Ruhan liked the anvil and found the body underwhelming at full heat, so every muscle now gets the anvil's metal. One shader draws them all: raised plates of steel with fibers, heat that starts in the core and works outward, cooler rims and a white-hot center. The light slides across the metal as the figure turns, and side-on the figure is a sliver instead of vanishing. Brachialis counts as half a set for biceps (Ruhan), so it belongs to Biceps and shows half its heat. The anvil looks the same as in round 1.
+
+**Approved look:** the lab's opening slider values, saved as `BODY_LOOK_DEFAULT` (pulse 20 a minute, glow 45%) and `ANVIL_LOOK_DEFAULT` (pulse 16 a minute, glow 50%, mist 50%) in `src/visuals/presets.ts`.
+
+**Also fixed: "Local storage isn't available" on web.** Expo answers the address `/` before the code in `metro.config.js` that added the two storage headers. Opening the app at `/` and clicking to the exercise library therefore showed an error instead of the exercises, while opening `/library` directly worked. This dates from step 4. The headers are now added to every response. Checked in Chrome: from `/`, Profile > Lifts > Exercise library lists all 87. Restart `npx expo start` and reload the tab to get the fix.
 
 **Built:**
 
@@ -45,6 +49,7 @@ Added between steps 5 and 5.5. Round 2 is waiting for feedback. Development only
 - `src/visuals/metalShader.ts`: the metal code both shaders share. `shaders.test.ts` compiles every shader.
 - `src/visuals/anvil/`: `shader.ts`, `BurningAnvil.tsx`.
 - `src/visuals/`: `heat.ts` (color, pulse and turning math), `presets.ts`, `useFrameLoop.ts` (one loop per visual, paused when hidden), `SkiaGate.tsx` and `loadSkia*.ts`, and `lab/`.
+- `metro.config.js`: the storage headers on every page.
 - `app/dev/visual-lab.tsx`, `app/_layout.tsx`, `app/dev/gallery.tsx`: the route and its link.
 - `src/theme/colors.ts`: `steel` colors for unheated metal. `src/components/haptics.ts`: `lightHaptic`.
 
