@@ -2,6 +2,64 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 5.5: Muscle picker (2026-12-24, Ruhan)
+
+Numbered from the 30-step plan. Built on `step/5.25-visual-lab`, so merge that first. Ruhan approved the three colors in the gallery before the rest was built.
+
+**Built:**
+
+- **Custom exercise form:** pick Primary, Secondary 1 or Secondary 2, then tap muscles on the body map. Tapping a muscle that has that level removes it; tapping one with another level moves it. Drag or Front / Back turns the figure and keeps the choices. Chips below, grouped by level, remove a muscle. One line says both secondary levels count as half a set.
+- **"Use list instead"** swaps the map for a list of all 18 muscles with the same levels. If the map can't load, the list appears by itself with a message.
+- **Exercise pages**, built-in and custom, show the same map, which turns but can't be edited. It opens on the side that shows more of the primary muscles.
+- **Colors** (`colors.muscleLevel`): cyan, green and violet. No heat colors and no pulse. They stay distinct in simulations of red, green and blue color blindness.
+- **Settings:** Body shown (male or female) and Lite mode, both saved.
+- Editing loads the exercise's muscles and keeps the warning that past results change.
+
+**Files changed:**
+
+- `src/db/migrations/0003_body_settings.ts`: two new columns in `settings`. Never edit after merge. `src/db/settings.ts` now changes only the values it is given, so two quick changes can't undo each other. `src/db/useSettings.ts` loads and saves them for a screen.
+- `src/library/draft.ts`, `labels.ts`: the picking rules (`toggleMuscle`, `removeMuscle`), levels and groups. Pure and tested.
+- `src/components/`: `MusclePicker.tsx`, `MuscleMap.tsx` (the map with the saved settings), `MuscleGroups.tsx`, `LevelDot.tsx`, `Toggle.tsx` (moved out of the lab). `SegmentedControl.tsx` can show a mark before a label.
+- `src/visuals/`: `BodyMap.tsx` and `muscleShader.ts` can draw levels instead of heat; `body/LevelMap.tsx` adds the Front / Back control; `body/bestSide.ts`; `SkiaPart.tsx` loads Skia for one part of a screen.
+- `app/library/[id].tsx`, `app/settings.tsx`, `app/dev/gallery.tsx`.
+
+**How to test:**
+
+```sh
+git switch step/5.5-muscle-picker
+npm install
+npm test
+npx expo start --clear
+```
+
+- Profile > gear: change Body shown and Lite mode, leave, and come back. Both are kept.
+- Profile > Lifts > Exercise library > Barbell row: the map opens on the back. Drag it round.
+- Library > +: tap Chest. Pick Secondary 1 and tap Chest again: it moves. Tap it once more: it goes. Swipe up and down starting on the map: the form scrolls and nothing is picked.
+- Tap **Use list instead**, pick a muscle, and switch back: the map shows it.
+- Save with no primary muscle: an error asks for one. Fix it, save, then Edit, change a muscle, and read the warning.
+
+**Checks done here:** all unit tests, type check, lint and Prettier. Android, iOS and web production builds work. In headless Chrome at 360 and 430 px, 39 checks on the form and exercise page passed at each width, and at 360 px again in the production web build. They cover assigning, moving, removing, turning, touch scrolling from the map, the list, saving, editing and the past-results warning. Settings, reduce motion and the message without WebGL also passed. The checks found two bugs, both fixed: chips were laid out over the map and took its taps, and on web a swipe that started on the map couldn't scroll the page (this affected the lab too).
+
+**Still to test on a phone** (nothing here has run on one):
+
+- Swiping up and down from the map scrolls smoothly, and swiping sideways turns it, on Android and iPhone.
+- Small muscles (side and rear delts, forearms, adductors) are easy to hit with a thumb.
+- On iPhone, turning the figure near the left edge doesn't trigger the swipe that goes back.
+- Quick flicks turn the figure. In simulated flicks some short ones didn't, both here and in 5.25.
+- The light haptic on each pick, and whether opening an exercise page pauses while the figure is prepared.
+- How the three colors look on the phone's screen, and whether Lite mode is noticeably faster on a slower phone.
+- VoiceOver and TalkBack: the map reads out its muscles, and the list can be used on its own.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- The body artwork is now in the app itself, not only in the lab. Its MIT license must appear in the app's acknowledgements before the app ships.
+- Lite mode wasn't asked for as a setting. It needed a switch somewhere, so it went next to Body shown.
+- On web, any page with the map downloads about 8 MB of Skia the first time. Phones have it built in.
+- The map can't be used with a keyboard on web. The list can.
+- A database opened on this branch can't be opened by an older branch: migration 3 makes the older app refuse it, without changing any data. Switch back to this branch, or clear the site's data in the browser.
+
 ## Step 5.25: Visual lab (2026-12-24, Ruhan)
 
 Added between steps 5 and 5.5. Approved by Ruhan after round 2. Development only, with no user-facing changes; neither visual is in the real app.
