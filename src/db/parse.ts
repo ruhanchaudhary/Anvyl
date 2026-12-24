@@ -29,3 +29,12 @@ export function rirOrNull(value: unknown, column = 'rir'): Rir | null {
 export function bool(value: number): boolean {
   return value === 1;
 }
+
+/** Reads a JSON list of text, such as an exercise's nicknames. */
+export function textList(value: string, column: string): string[] {
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed) || !parsed.every((v): v is string => typeof v === 'string')) {
+    throw new InvalidOperationError(`Unexpected value in ${column}: ${value}`);
+  }
+  return parsed;
+}

@@ -15,6 +15,7 @@ import { TodayButton } from '../../src/components/TodayButton';
 import { WorkoutBar } from '../../src/components/WorkoutBar';
 import { NumberStepper } from '../../src/components/NumberStepper';
 import { Screen } from '../../src/components/Screen';
+import { TextField } from '../../src/components/TextField';
 import { useTheme, type Theme } from '../../src/theme';
 import { contrastRatio } from '../../src/theme/contrast';
 
@@ -129,6 +130,7 @@ function Gallery() {
       <CardsSection styles={styles} />
       <SteppersSection styles={styles} />
       <ChipsSection styles={styles} />
+      <TextFieldSection styles={styles} />
 
       <Section title="Messages" styles={styles}>
         <InlineMessage tone="warning">Sample warning text.</InlineMessage>
@@ -247,6 +249,7 @@ const ICONS: IconName[] = [
   'back',
   'close',
   'chevronRight',
+  'plus',
 ];
 
 function IconsSection({ styles }: { styles: Styles }) {
@@ -439,16 +442,40 @@ function SteppersSection({ styles }: { styles: Styles }) {
 
 function ChipsSection({ styles }: { styles: Styles }) {
   const [selected, setSelected] = useState<'chest' | 'back'>('chest');
+  const [open, setOpen] = useState(false);
   return (
     <Section title="Chip" styles={styles}>
       <View style={styles.chipRow}>
         <Chip label="Chest" selected={selected === 'chest'} onPress={() => setSelected('chest')} />
         <Chip label="Back" selected={selected === 'back'} onPress={() => setSelected('back')} />
         <Chip label="Legs (disabled)" disabled onPress={() => {}} />
+        <Chip label="Panel" expanded={open} onPress={() => setOpen((o) => !o)} />
       </View>
       <AppText variant="caption" tone="muted">
-        Default, selected (filled with a check mark) and disabled. Sample labels.
+        Default, selected (filled with a check mark), disabled, and one that opens a panel. Sample
+        labels.
       </AppText>
+    </Section>
+  );
+}
+
+function TextFieldSection({ styles }: { styles: Styles }) {
+  const [value, setValue] = useState('');
+  return (
+    <Section title="TextField" styles={styles}>
+      <TextField
+        label="Sample field"
+        value={value}
+        onChangeText={setValue}
+        placeholder="Type here"
+        hint="A hint, when one is needed."
+      />
+      <TextField
+        label="Sample field with an error"
+        value=""
+        onChangeText={() => {}}
+        error="Sample error text."
+      />
     </Section>
   );
 }

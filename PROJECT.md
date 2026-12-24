@@ -87,7 +87,7 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 | Progress | In order: the body map (the hero, most of the first screen, with a Heat / Change switch and a week scrubber), Lifts (what moved, held or stalled), and the Weekly score. |
 | Profile | Name, photo and streak, then two views: Sessions (past workouts) and Lifts (best and recent numbers per exercise). Settings is a gear at the top right. The exercise library opens from Lifts. |
 
-Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library. Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
+Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
 - While a workout is open, a "Workout in progress" bar sits directly above the tab bar and reopens it. It is built (`WorkoutBar`) but only shown in the gallery until workouts exist.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
@@ -101,7 +101,7 @@ All of this lives in pure functions in `src/science/`.
 | --- | --- |
 | Working set | A completed set that is not a warm-up (whether drop sets count: *A7*) |
 | Effective set (shown as "hard set") | A working set at RIR 4 or less |
-| Set credit | 1.0 for each primary muscle, 0.5 for each secondary muscle |
+| Set credit | 1.0 for each primary muscle, 0.5 for each secondary muscle, whatever its level |
 | Weekly effective sets | Sum of set credit per muscle over one week |
 | Total volume | Sum of weight x reps over working sets |
 | Week | Monday to Sunday in the user's local time *(A3)* |
@@ -135,7 +135,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 
 **Tokens only.** Screens and components take every color, size, spacing, radius and duration from `useTheme()`. No hard-coded style values in screens. Dark is the only scheme for now; add light as another `ColorScheme` object and choose it in `useTheme()`.
 
-**Components.** Build screens from `Screen` (safe areas, scrolling, header with optional back button and top-right icon buttons, 640 px max width on web), `Card` (default or pressable), `Button` (primary or secondary; pressed, disabled and loading never change its size), `NumberStepper` (weight and reps), `Chip` (default, selected, disabled), `SegmentedControl` (switching views of one screen), `IconButton` and `BackButton`, `InlineMessage` and `AppText`. Use `AppText` instead of a bare `Text`. `TodayButton` and `WorkoutBar` are single-purpose (see Navigation).
+**Components.** Build screens from `Screen` (safe areas, scrolling, header with optional back button and top-right icon buttons, 640 px max width on web), `Card` (default or pressable), `TextField`, `Button` (primary or secondary; pressed, disabled and loading never change its size), `NumberStepper` (weight and reps), `Chip` (default, selected, disabled), `SegmentedControl` (switching views of one screen), `IconButton` and `BackButton`, `InlineMessage` and `AppText`. Use `AppText` instead of a bare `Text`. `TodayButton` and `WorkoutBar` are single-purpose (see Navigation).
 
 **Logo and icons.** The Anvyl mark is "Blocks": an anvil built from three separate blocks (face with horn, waist, base), in `src/components/logo/AnvylLogo.tsx`. It is one color only and reads from 24 px to 200 px. Icons are our own (`src/components/icons/Icon.tsx`), all in one style: a 24-unit grid, 2-unit round strokes, no fill. Icons are decorative; the control around them carries the screen-reader label, and tab icons always have a text label too.
 
@@ -188,13 +188,14 @@ src/db/           Schema, migrations, queries
 src/state/        Zustand stores
 src/components/   Shared UI
 src/theme/        Colors, type, spacing, motion
-src/content/      Exercise list, evidence cards
+src/library/      Exercise search, form logic and labels
+src/content/      Evidence cards
 docs/             PROGRESS.md
 ```
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migration 1 in `src/db/migrations/0001_initial.ts`). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -213,6 +214,10 @@ The phone tables were settled in step 4 and live in `src/db/` (migration 1 in `s
   - Positions are unique within a workout, exercise or routine, ignoring soft-deleted rows. Reordering runs in one transaction.
 - **Migrations** are numbered, run once each, in a transaction with their log row in `schema_migrations`. A failed migration rolls back, stops later ones and shows an error. Nothing is ever wiped to recover. Never edit a merged migration; add the next number.
 - **Archiving** an exercise only hides it from lists. Old workouts still show it. An exercise used in a workout or routine can't be deleted, only archived.
+- **Built-in exercises** (87) come only from migrations, with fixed UUIDs that are the same on every device. They can be hidden, but not edited or deleted. To change one after release, add a migration. Their muscle mappings are our product judgment, not research.
+- **Custom exercises** can be edited. Workouts don't copy muscles, so changing an exercise's muscles also changes how its past sets count, and the form says so before saving.
+- **Secondary levels:** 1 works hard but isn't the target, 2 works less. Both count as half a set for now; step 10 decides whether that changes.
+- **Weight entry:** `total`, or `per_hand` for a pair (two dumbbells, or both sides of a cable crossover). A single dumbbell is a total. A barbell's total includes the bar.
 - **Routines:** a workout started from a routine copies its exercises and targets, so editing or deleting the routine never changes history. `workouts.routine_id` is optional.
 
 ### On the phone (SQLite)
@@ -220,8 +225,8 @@ The phone tables were settled in step 4 and live in `src/db/` (migration 1 in `s
 | Table | Columns (plus the sync columns above) |
 | --- | --- |
 | `muscles` | key, name. Fixed list of 18, added by migration 1: chest, front_delts, side_delts, rear_delts, lats, upper_back, traps, biceps, triceps, forearms, abs, obliques, lower_back, glutes, quads, hamstrings, calves, adductors |
-| `exercises` | name, equipment (barbell, dumbbell, machine, cable, bodyweight, band, kettlebell, other), load_type (external, bodyweight, assisted), load_increment (optional, above 0), load_increment_unit (required when there's an increment), is_custom, is_archived |
-| `exercise_muscles` | exercise_id, muscle_key, role (primary, secondary); each muscle once per exercise |
+| `exercises` | name, nicknames (a JSON list of text), equipment (barbell, dumbbell, machine, cable, bodyweight, band, kettlebell, other), load_type (external, bodyweight, assisted), movement (compound, isolation), weight_entry (total, per_hand), load_increment (optional, above 0), load_increment_unit (required when there's an increment), is_custom, is_archived |
+| `exercise_muscles` | exercise_id, muscle_key, role (primary, secondary), level (1 or 2 for secondary, empty for primary); each muscle once per exercise |
 | `routines` | name, notes |
 | `routine_exercises` | routine_id, exercise_id, position, notes, target_sets (1–20), target_rep_min and target_rep_max (1–100, min ≤ max), target_rir (0–5); targets optional |
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
@@ -230,7 +235,7 @@ The phone tables were settled in step 4 and live in `src/db/` (migration 1 in `s
 | `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3) |
 | `schema_migrations` | id, name, applied_at |
 
-Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one. Step 5 adds the starter exercise list.
+Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one.
 
 Evidence cards ship as content files, not database rows: id, title, body, topic, sources (title, authors, year, link), reviewed_by, reviewed_on.
 
@@ -283,8 +288,9 @@ Put your name in the Owner column when you start a step. The other developer rev
 | 3 | Design system (done) | Ruhan |
 | 3.5 | Logo and final navigation (done) | Ruhan |
 | 4 | SQLite tables, migrations and repository (done) | Ruhan |
-| 5 | Exercise library: about 80 built-in exercises, search, filters, custom exercises | |
-| 5.5 | Body map drawing (front and back) and the muscle picker for custom exercises | |
+| 5 | Exercise library: 87 built-in exercises, search, filters, custom exercises (done) | Ruhan |
+| 5.25 | Visual lab: prove the glowing body map and the burning anvil on a development-only screen | Ruhan |
+| 5.5 | Muscle picker on the body map for custom exercises | |
 
 **Done when** the app opens in Expo Go on both phones and saved data survives a restart.
 
@@ -338,6 +344,7 @@ Put your name in the Owner column when you start a step. The other developer rev
 | 26 | Onboarding | |
 | 27 | Settings, data export, import and reset | |
 | 28 | Quality pass: edge cases, performance, accessibility | |
+| 28.5 | Security review: access rules, dependencies, backups, data privacy | |
 | 29 | App identity, privacy policy and store assets | |
 | 30 | EAS builds, testers and store submission | |
 
