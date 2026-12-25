@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { EQUIPMENT, MUSCLE_KEYS, type Exercise } from '../db/types';
@@ -46,8 +46,31 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
     () => ({ ...filter, hidden: filter.hidden && hiddenCount > 0 }),
     [filter, hiddenCount],
   );
-  const results = useMemo(() => filterExercises(exercises, active), [exercises, active]);
-  const query = active.query.trim();
+  // The search box and chips update at once; the list follows when there is time to draw it.
+  const shown = useDeferredValue(active);
+  const results = useMemo(() => filterExercises(exercises, shown), [exercises, shown]);
+  // Only looked for when nothing visible matches.
+  const hiddenMatches = useMemo(
+    () =>
+      results.length > 0 || shown.hidden
+        ? 0
+        : filterExercises(exercises, { ...shown, hidden: true }).length,
+    [results, exercises, shown],
+  );
+  const query = shown.query.trim();
+
+  // Rows keep the same callback, so typing or a new `onSelect` doesn't redraw every one of them.
+  const latestSelect = useRef(onSelect);
+  useEffect(() => {
+    latestSelect.current = onSelect;
+  }, [onSelect]);
+  const selectLatest = useCallback((e: Exercise) => latestSelect.current(e), []);
+  const renderItem = useCallback(
+    ({ item }: { item: Exercise }) => (
+      <ExerciseRow exercise={item} styles={styles} onSelect={selectLatest} />
+    ),
+    [styles, selectLatest],
+  );
 
   const togglePanel = (p: Panel) => setPanel((open) => (open === p ? null : p));
   const muscleChips = panel === 'muscles' ? MUSCLE_KEYS : active.muscles;
@@ -140,14 +163,14 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
         keyboardDismissMode={keyboardDismissMode}
         automaticallyAdjustKeyboardInsets
         initialNumToRender={15}
+        // Three screens of rows each way. The default, ten, would keep nearly the whole list drawn.
+        windowSize={7}
         ListHeaderComponent={header}
-        renderItem={({ item }) => <ExerciseRow exercise={item} onSelect={onSelect} />}
+        renderItem={renderItem}
         ListEmptyComponent={
           <NoMatches
             query={query}
-            hiddenMatches={
-              active.hidden ? 0 : filterExercises(exercises, { ...active, hidden: true }).length
-            }
+            hiddenMatches={hiddenMatches}
             onShowHidden={() => change({ hidden: true })}
             onCreate={() => onCreate(query)}
           />
@@ -157,15 +180,16 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
   );
 }
 
-function ExerciseRow({
+const ExerciseRow = memo(function ExerciseRow({
   exercise,
+  styles,
   onSelect,
 }: {
   exercise: Exercise;
+  styles: ReturnType<typeof makeStyles>;
   onSelect: (exercise: Exercise) => void;
 }) {
   const t = useTheme();
-  const styles = useMemo(() => makeStyles(t), [t]);
   const details = [EQUIPMENT_NAMES[exercise.equipment], muscleList(primaryMuscles(exercise))];
   if (exercise.isCustom) details.push('Custom');
   const detail = details.filter((d) => d !== '').join(' · ');
@@ -185,7 +209,7 @@ function ExerciseRow({
       <Icon name="chevronRight" color={t.colors.textMuted} />
     </Pressable>
   );
-}
+});
 
 function NoMatches({
   query,

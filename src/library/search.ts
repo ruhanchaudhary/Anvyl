@@ -27,24 +27,41 @@ function words(text: string): string[] {
   return parts.filter((w) => w !== '');
 }
 
+type SearchText = {
+  /** The name, then the nicknames, each normalized. */
+  plain: string[];
+  /** The words of each, in the same order. */
+  words: string[][];
+};
+
+/**
+ * Normalizing is most of the work of a search, so it is done once per exercise and not on every
+ * key press. Entries go away with the exercises, which are replaced, never changed, on a reload.
+ */
+const searchTexts = new WeakMap<Exercise, SearchText>();
+
+function searchText(exercise: Exercise): SearchText {
+  const known = searchTexts.get(exercise);
+  if (known !== undefined) return known;
+  const parts = [exercise.name, ...exercise.nicknames].map(words);
+  const text = { plain: parts.map((p) => p.join('')), words: parts };
+  searchTexts.set(exercise, text);
+  return text;
+}
+
 /**
  * How well a query matches, lower is better, or null for no match. "pullup" finds "Pull-up", and
  * the start of each word is enough in any order, so "bench db" finds "DB bench".
  */
-function rank(exercise: Exercise, query: string): number | null {
-  const q = normalize(query);
+function rank(exercise: Exercise, typed: readonly string[]): number | null {
+  const q = typed.join('');
   if (q === '') return 0;
-  const texts = [exercise.name, ...exercise.nicknames];
-  const plain = texts.map(normalize);
+  const { plain, words: texts } = searchText(exercise);
   if (plain.includes(q)) return 0;
   if (plain[0]?.startsWith(q)) return 1;
   if (plain[0]?.includes(q)) return 2;
   if (plain.some((p) => p.includes(q))) return 3;
-  const typed = words(query);
-  const everyWord = texts.some((text) => {
-    const parts = words(text);
-    return typed.every((w) => parts.some((p) => p.startsWith(w)));
-  });
+  const everyWord = texts.some((parts) => typed.every((w) => parts.some((p) => p.startsWith(w))));
   return everyWord ? 4 : null;
 }
 
@@ -53,6 +70,7 @@ export function filterExercises(
   exercises: readonly Exercise[],
   filter: ExerciseFilter,
 ): Exercise[] {
+  const typed = words(filter.query);
   const matches: { exercise: Exercise; rank: number }[] = [];
   for (const exercise of exercises) {
     if (exercise.isArchived !== filter.hidden) continue;
@@ -63,7 +81,7 @@ export function filterExercises(
     ) {
       continue;
     }
-    const r = rank(exercise, filter.query);
+    const r = rank(exercise, typed);
     if (r !== null) matches.push({ exercise, rank: r });
   }
   // Array sort is stable, so equal ranks keep their order.
