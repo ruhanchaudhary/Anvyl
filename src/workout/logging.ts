@@ -37,6 +37,21 @@ export function sameDraft(a: SetDraft, b: SetDraft): boolean {
   );
 }
 
+/**
+ * What the set being entered is called. With a plan it counts toward it ("Set 1 of 2"), where
+ * warmups take no place, and doing more than planned is fine ("Set 3").
+ */
+export function setTitle(
+  done: readonly Pick<SetLike, 'setType'>[],
+  setType: SetType,
+  targetSets: number | null,
+): string {
+  if (targetSets === null) return `Set ${done.length + 1}`;
+  if (setType === 'warmup') return 'Warmup';
+  const n = done.filter((s) => s.setType !== 'warmup').length + 1;
+  return n <= targetSets ? `Set ${n} of ${targetSets}` : `Set ${n}`;
+}
+
 /** What is missing before a set can be saved as done, or null if nothing is. */
 export function missing(loadType: LoadType, draft: SetDraft): string | null {
   const weight = loadType === 'external' && !(draft.weight !== null && draft.weight > 0);
@@ -70,6 +85,8 @@ export type FinishCheck = {
   done: number;
   /** Names of exercises with a set that was entered but not marked done. */
   undone: string[];
+  /** How many exercises have no set at all, such as ones a plan brought in. */
+  unused: number;
   /** Set only if the last set was over 3 hours ago. */
   lastSetAt: Date | null;
 };
@@ -78,7 +95,9 @@ export function checkFinish(exercises: Exercises, now: Date): FinishCheck {
   let done = 0;
   let last = -Infinity;
   const undone: string[] = [];
+  let unused = 0;
   for (const item of exercises) {
+    const before = done + undone.length;
     for (const set of item.sets) {
       if (set.completedAt !== null) {
         done += 1;
@@ -87,9 +106,10 @@ export function checkFinish(exercises: Exercises, now: Date): FinishCheck {
         undone.push(item.exercise.name);
       }
     }
+    if (done + undone.length === before) unused += 1;
   }
   const longAgo = done > 0 && now.getTime() - last > LONG_BREAK_MS;
-  return { done, undone, lastSetAt: longAgo ? new Date(last) : null };
+  return { done, undone, unused, lastSetAt: longAgo ? new Date(last) : null };
 }
 
 export type Summary = { minutes: number; exercises: number; sets: number };

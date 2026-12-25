@@ -21,5 +21,14 @@ export function useSave() {
       saving.current = false;
     }
   }, []);
-  return { save, error };
+  /** For text saved as it is typed: never ignored, and saved in order, so the last one stays. */
+  const queue = useCallback(async (work: () => Promise<unknown>) => {
+    try {
+      await work();
+      setError(null);
+    } catch (e) {
+      setError(`That wasn't saved. ${errorText(e)}`);
+    }
+  }, []);
+  return { save, queue, error };
 }

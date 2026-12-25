@@ -18,6 +18,8 @@ import { usePressScale } from './usePressScale';
 export type NumberStepperProps = {
   /** Shown above the control and read by screen readers, e.g. "Weight". */
   label: string;
+  /** Shown after the label, such as "target 6–12". */
+  note?: string;
   /** Current value, or null when empty. */
   value: number | null;
   onChange: (value: number | null) => void;
@@ -45,6 +47,7 @@ type Direction = 1 | -1;
  */
 export function NumberStepper({
   label,
+  note,
   value,
   onChange,
   step,
@@ -129,7 +132,7 @@ export function NumberStepper({
   return (
     <View style={styles.wrap}>
       <AppText variant="label" tone="muted">
-        {label}
+        {note ? `${label} · ${note}` : label}
       </AppText>
       <View style={styles.row}>
         <StepButton
@@ -159,7 +162,7 @@ export function NumberStepper({
               onPress={beginEdit}
               disabled={disabled}
               accessibilityRole="button"
-              accessibilityLabel={`${label}: ${text === '' ? 'empty' : `${text} ${unit}`}`}
+              accessibilityLabel={`${label}: ${text === '' ? 'empty' : `${text} ${unit}`}${note ? `, ${note}` : ''}`}
               accessibilityHint="Opens a field to type a value"
               accessibilityState={{ disabled }}
               style={[styles.valueButton, text === '' && styles.valueEmpty]}

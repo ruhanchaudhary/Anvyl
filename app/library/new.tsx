@@ -4,16 +4,25 @@ import { BackButton } from '../../src/components/BackButton';
 import { ExerciseForm } from '../../src/components/ExerciseForm';
 import { LoadStatus } from '../../src/components/LoadStatus';
 import { Screen } from '../../src/components/Screen';
-import { addWorkoutExercise, createExercise, getUnfinishedWorkout } from '../../src/db';
+import {
+  addDayExercise,
+  addWorkoutExercise,
+  createExercise,
+  getUnfinishedWorkout,
+} from '../../src/db';
 import { useExercises } from '../../src/library/useExercises';
 import { LIBRARY_FALLBACK, stackFallback } from '../../src/navigation/routes';
 
 /**
  * Creates a custom exercise, starting from the name searched for, if any. Opened from a workout
- * (`for=workout`), it also adds the exercise there and goes back.
+ * (`for=workout`) or a day of a split (`for=day`), it also adds the exercise there and goes back.
  */
 export default function NewExerciseScreen() {
-  const { name, for: opener } = useLocalSearchParams<{ name?: string; for?: string }>();
+  const {
+    name,
+    for: opener,
+    day,
+  } = useLocalSearchParams<{ name?: string; for?: string; day?: string }>();
   const forWorkout = opener === 'workout';
   const state = useExercises();
   return (
@@ -33,6 +42,12 @@ export default function NewExerciseScreen() {
               if (workout !== null) await addWorkoutExercise(state.db, workout.id, created.id);
               if (router.canGoBack()) router.back();
               else router.replace('/workout');
+              return;
+            }
+            if (opener === 'day' && day !== undefined) {
+              await addDayExercise(state.db, day, created.id);
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
               return;
             }
             // Replaces the form, so Back goes to the library.

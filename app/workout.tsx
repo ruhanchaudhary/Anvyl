@@ -16,6 +16,7 @@ import { keyboardDismissMode } from '../src/components/keyboard';
 import { LoadStatus } from '../src/components/LoadStatus';
 import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
+import { SplitStart } from '../src/components/SplitStart';
 import { UndoBar } from '../src/components/UndoBar';
 import { WorkoutExerciseCard } from '../src/components/WorkoutExerciseCard';
 import { WorkoutStage, type Burst, type WorkoutStageHandle } from '../src/components/WorkoutStage';
@@ -25,6 +26,7 @@ import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
 import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
+import { splitOrder, whereLeftOff } from '../src/splits/plan';
 import { useTheme, type Theme } from '../src/theme';
 import { useReducedMotion } from '../src/theme/useReducedMotion';
 import { burstPlan } from '../src/visuals/anvil/burst';
@@ -38,6 +40,7 @@ import {
   moved,
   nextDraft,
   sameDraft,
+  setTitle,
   summarize,
   undoneSet,
   type FinishCheck,
@@ -58,6 +61,9 @@ const WorkoutDevTools = __DEV__
 
 /** Room the RIR explanation takes, which the anvil gives up while it shows. */
 const EXPLANATION_HEIGHT = 58;
+
+/** As `activeId`: the exercise at the end of the workout. */
+const LAST = 'last';
 
 type Undo = { id: string; text: string; restore: () => Promise<void> };
 
@@ -111,7 +117,7 @@ export default function WorkoutScreen() {
 
   /** Choosing an exercise: to do next, or only to add for later. */
   const [picking, setPicking] = useState<'next' | 'later' | null>(null);
-  /** Null means the last exercise. */
+  /** `last` is the exercise just added. Null is not chosen yet: where this workout left off. */
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Sets being entered, by exercise. Without one, the next set copies the last. */
   const [drafts, setDrafts] = useState<Record<string, SetDraft>>({});
@@ -127,7 +133,12 @@ export default function WorkoutScreen() {
     const exercise = exercises.find((e) => e.id === item.exerciseId);
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
-  const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
+  const planned = items.some((i) => i.targets.sets !== null);
+  const active =
+    items.find((i) => i.id === activeId) ??
+    (planned && activeId === null ? whereLeftOff(items) : items[items.length - 1]);
+  const split = state.status === 'ready' ? state.split : null;
+  const splitPlaces = useMemo(() => (split === null ? undefined : splitOrder(split)), [split]);
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
@@ -136,7 +147,7 @@ export default function WorkoutScreen() {
   };
   /** "Next exercise" moves to the exercise picked. Planning ahead stays on the current one. */
   const picked = () => {
-    setActiveId(picking === 'later' && active ? active.id : null);
+    setActiveId(picking === 'later' && active ? active.id : LAST);
     if (picking === 'next') {
       setEdit(null);
       toTop();
@@ -187,7 +198,12 @@ export default function WorkoutScreen() {
       <SetLogger
         key={`${active.id} ${editing?.id ?? ''}`}
         exercise={active.exercise}
-        setNumber={(editing ? place : active.done.length) + 1}
+        title={
+          editing
+            ? `Editing set ${place + 1}`
+            : setTitle(active.done, draft.setType, active.targets.sets)
+        }
+        targets={active.targets}
         draft={draft}
         onChange={(next) => {
           if (editing) return setEdit({ setId: editing.id, draft: next });
@@ -264,7 +280,9 @@ export default function WorkoutScreen() {
   const heat = demo.heat ?? progress.heat;
   const status = finished
     ? 'Heat: cooling down'
-    : `Heat: ${heatLevel(heat).name}${demo.heat === null && workout ? ` · ${durationText(progress.minutes)}` : ''}`;
+    : state.status === 'choosing'
+      ? 'Not started'
+      : `Heat: ${heatLevel(heat).name}${demo.heat === null && workout ? ` · ${durationText(progress.minutes)}` : ''}`;
 
   return (
     <View style={styles.fill}>
@@ -290,7 +308,20 @@ export default function WorkoutScreen() {
           keyboardDismissMode={keyboardDismissMode}
           automaticallyAdjustKeyboardInsets
         >
-          {state.status !== 'ready' ? (
+          {state.status === 'choosing' ? (
+            <>
+              <SplitStart
+                split={state.split}
+                onStart={(dayId) =>
+                  void save(async () => {
+                    await state.start(dayId);
+                    toTop();
+                  })
+                }
+              />
+              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+            </>
+          ) : state.status !== 'ready' ? (
             <LoadStatus state={state} />
           ) : finished ? (
             <WorkoutSummary
@@ -319,6 +350,7 @@ export default function WorkoutScreen() {
                     key={item.id}
                     exercise={item.exercise}
                     sets={item.done}
+                    targetSets={item.targets.sets}
                     current={item.id === active?.id}
                     editingId={edit?.setId ?? null}
                     onSelect={() => goTo(item.id)}
@@ -413,6 +445,8 @@ export default function WorkoutScreen() {
           >
             <ExerciseList
               exercises={exercises.filter((e) => !e.isArchived)}
+              first={splitPlaces}
+              marked={splitPlaces}
               onSelect={(e) => {
                 picked();
                 void save(() => state.actions.addExercise(e.id));
@@ -445,7 +479,7 @@ function FinishDialog({
   onDiscard: () => void;
   onCancel: () => void;
 }) {
-  const { done, undone, lastSetAt } = check;
+  const { done, undone, unused, lastSetAt } = check;
   const keep = { label: 'Keep going', onPress: onCancel };
   const left =
     undone.length === 0
@@ -453,6 +487,9 @@ function FinishDialog({
       : [
           `Not marked done, so left out: ${countText(undone.length, 'set')} (${undone.join(', ')}).`,
         ];
+  if (done > 0 && unused > 0) {
+    left.push(`Left out, because nothing was logged: ${countText(unused, 'exercise')}.`);
+  }
   if (done === 0) {
     return (
       <ActionDialog

@@ -26,6 +26,10 @@ export default function RootLayout() {
             gestureEnabled: false,
           }}
         />
+        <Stack.Screen name="split/choose" />
+        <Stack.Screen name="split/new" />
+        <Stack.Screen name="split/[id]" />
+        <Stack.Screen name="split/day/[id]" />
         <Stack.Screen name="messages" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="library/index" />

@@ -8,8 +8,11 @@ import {
   deleteWorkout,
   errorText,
   finishLoggedWorkout,
+  getActiveSplit,
   getLiveWorkout,
+  getUnfinishedWorkout,
   getWorkoutDetail,
+  getWorkoutSplit,
   logSet,
   openWorkout,
   removeWorkoutExercise,
@@ -18,11 +21,15 @@ import {
   restoreSet,
   restoreWorkoutExercise,
   saveUndoneSet,
+  startSplitDay,
+  UnfinishedWorkoutError,
   updateSet,
   type Db,
+  type SplitDetail,
   type WorkoutDetail,
 } from '../db';
 import { useDatabase } from '../db/useDatabase';
+import type { SplitExercises } from '../splits/plan';
 import { workoutHeat } from '../science/workoutHeat';
 import { minutesBetween, type SetDraft } from './logging';
 import { updateSession } from './session';
@@ -53,26 +60,60 @@ export type WorkoutActions = {
 export type WorkoutState =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry: () => void }
-  | { status: 'ready'; workout: WorkoutDetail; actions: WorkoutActions };
+  /** No workout is in progress. `start` begins one from a day of the split, or an empty one. */
+  | {
+      status: 'choosing';
+      split: SplitDetail | null;
+      start: (dayId: string | null) => Promise<void>;
+    }
+  | {
+      status: 'ready';
+      workout: WorkoutDetail;
+      /** The user's split, whose exercises come first when adding one. */
+      split: SplitExercises;
+      actions: WorkoutActions;
+    };
+
+const NO_SPLIT: SplitExercises = { today: [], all: [] };
+
+async function readSplit(db: Db, routineId: string | null): Promise<SplitExercises> {
+  const found = await getWorkoutSplit(db, routineId);
+  if (found === null) return NO_SPLIT;
+  return {
+    today: found.day?.exercises.map((e) => e.exerciseId) ?? [],
+    all: found.detail.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)),
+  };
+}
 
 const values = (d: SetDraft) => ({ ...d, weightUnit: d.weight === null ? null : d.weightUnit });
 
 /**
- * The workout in progress, starting an empty one if there is none. With `finishedId`, that finished
- * workout instead. `saveDraft` keeps a set that isn't done yet; null forgets it.
+ * The workout in progress. If there is none, the days to choose from, and nothing is made until one
+ * is picked. With `finishedId`, that finished workout instead. `saveDraft` keeps a set that isn't done yet; null forgets it.
  */
 export function useWorkout(finishedId: string | null) {
   const database = useDatabase();
   const db = database.status === 'ready' ? database.db : null;
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null);
+  const [split, setSplit] = useState(NO_SPLIT);
+  /** Set while there is no workout: the split in use. */
+  const [choice, setChoice] = useState<{ split: SplitDetail | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (db === null) return;
     try {
-      const id = finishedId ?? (await openWorkout(db)).id;
+      const id = finishedId ?? (await getUnfinishedWorkout(db))?.id;
+      if (id === undefined) {
+        setChoice({ split: await getActiveSplit(db) });
+        setWorkout(null);
+        setError(null);
+        return;
+      }
       const detail = await getWorkoutDetail(db, id);
+      setSplit(await readSplit(db, detail?.workout.routineId ?? null));
       setWorkout(detail);
+      setChoice(null);
       setError(detail === null ? "This workout isn't here anymore." : null);
     } catch (e) {
       setError(errorText(e));
@@ -118,9 +159,23 @@ export function useWorkout(finishedId: string | null) {
       return { status: 'error', message: database.message, retry: database.retry };
     }
     if (error !== null) return { status: 'error', message: error, retry: () => void load() };
-    if (db === null || workout === null) return { status: 'loading' };
-    return { status: 'ready', workout, actions: actionsFor(db, workout.workout.id) };
+    if (db === null) return { status: 'loading' };
+    if (workout === null) {
+      return choice === null ? { status: 'loading' } : { status: 'choosing', ...choice, start };
+    }
+    return { status: 'ready', workout, split, actions: actionsFor(db, workout.workout.id) };
   })();
+
+  async function start(dayId: string | null) {
+    if (db === null) return;
+    try {
+      await (dayId === null ? openWorkout(db) : startSplitDay(db, dayId));
+    } catch (e) {
+      // One was already open after all, such as in another tab. Show that one.
+      if (!(e instanceof UnfinishedWorkoutError)) throw e;
+    }
+    await load();
+  }
 
   function actionsFor(live: Db, id: string): WorkoutActions {
     const reload = async () => {

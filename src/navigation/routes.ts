@@ -6,6 +6,8 @@
  */
 export const STACK_ROUTES = [
   { name: 'workout', opensFrom: 'Today', fallback: '/' },
+  // Holds every split screen. They open from the workout, before a day is picked.
+  { name: 'split', opensFrom: 'Workout', fallback: '/' },
   { name: 'messages', opensFrom: 'Feed', fallback: '/feed' },
   { name: 'settings', opensFrom: 'Profile', fallback: '/profile' },
   { name: 'library', opensFrom: 'Profile > Lifts', fallback: '/profile?view=lifts' },

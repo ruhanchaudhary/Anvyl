@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
-import type { Exercise } from '../db/types';
+import type { Exercise, Targets } from '../db/types';
 import { useTheme, type Theme } from '../theme';
 import { weightLabel, weightStep } from '../workout/format';
 import { missing, type SetDraft } from '../workout/logging';
@@ -13,8 +13,10 @@ import { RirPicker } from './RirPicker';
 
 export type SetLoggerProps = {
   exercise: Exercise;
-  /** 1 for the exercise's first set. */
-  setNumber: number;
+  /** Such as "Set 1 of 2". See `setTitle`. */
+  title: string;
+  /** What today's plan asks for. Only shown: nothing is logged from it. */
+  targets: Targets;
   draft: SetDraft;
   onChange: (draft: SetDraft) => void;
   /** Logs the set, or saves the changes to one already logged. */
@@ -39,7 +41,8 @@ const MAX_REPS = 999;
 /** The active set: large controls for weight, reps and RIR, and the button that saves it. */
 export function SetLogger({
   exercise,
-  setNumber,
+  title,
+  targets,
   draft,
   onChange,
   onSave,
@@ -69,7 +72,7 @@ export function SetLogger({
           {exercise.name}
         </AppText>
         <AppText variant="label" tone="muted">
-          {editing ? `Editing set ${setNumber}` : `Set ${setNumber}`}
+          {title}
         </AppText>
       </View>
       <NumberStepper
@@ -84,6 +87,11 @@ export function SetLogger({
       />
       <NumberStepper
         label="Reps"
+        note={
+          targets.repMin !== null && targets.repMax !== null
+            ? `target ${targets.repMin}–${targets.repMax}`
+            : undefined
+        }
         value={draft.reps}
         onChange={(reps) => onChange({ ...draft, reps })}
         onTyping={(valid) => setTyping((v) => ({ ...v, reps: valid }))}
@@ -95,6 +103,7 @@ export function SetLogger({
       />
       <RirPicker
         value={draft.rir}
+        target={targets.rir}
         onChange={(rir) => onChange({ ...draft, rir })}
         explained={rirExplained}
         onExplain={onExplainRir}
