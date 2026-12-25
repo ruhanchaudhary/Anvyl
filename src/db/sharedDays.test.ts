@@ -53,7 +53,7 @@ async function version6() {
 describe('upgrading a version 6 database to shared days', () => {
   it('keeps every day and its exercises, and only joins lists that are the same', async () => {
     const { driver, close, db } = await version6();
-    expect(await runMigrations(driver, now)).toEqual([7]);
+    expect(await runMigrations(driver, now)).toEqual([7, 8]);
     const split = await getActiveSplit(db);
     expect(split?.split).toMatchObject({ id: id(1), name: 'Mine', autoName: false });
     expect(split?.days.map((d) => [d.id, d.kind, d.routineId, d.exercises.length])).toEqual([
@@ -115,7 +115,7 @@ describe('upgrading a version 6 database to shared days', () => {
     const broken = MIGRATIONS.map((m) => (m.id === 7 ? { ...m, sql: `${m.sql} NOT SQL;` } : m));
     await expect(runMigrations(driver, now, broken)).rejects.toThrow(/rolled back/);
     expect(await readRows(driver, tables)).toEqual(before);
-    expect(await runMigrations(driver, now)).toEqual([7]);
+    expect(await runMigrations(driver, now)).toEqual([7, 8]);
     close();
   });
 });

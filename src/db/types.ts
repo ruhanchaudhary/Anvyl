@@ -181,6 +181,10 @@ export type RoutineExercise = Synced & {
   targets: Targets;
 };
 
+/** Whether to send a notification when rest ends. `ask` until the user has answered once. */
+export const REST_ALERTS = ['ask', 'on', 'off'] as const;
+export type RestAlert = (typeof REST_ALERTS)[number];
+
 export type Settings = {
   weightUnit: WeightUnit;
   weeklySessionGoal: number;
@@ -189,5 +193,9 @@ export type Settings = {
   liteMode: boolean;
   /** The workout has explained what RIR means. */
   rirExplained: boolean;
+  /** How long to rest after a set, by the exercise's movement. */
+  restCompoundSeconds: number;
+  restIsolationSeconds: number;
+  restAlert: RestAlert;
   updatedAt: IsoTime;
 };

@@ -197,7 +197,7 @@ describe('upgrading a version 1 database', () => {
       await Promise.all(TABLES.map(async (t) => [t, await read(t)] as const)),
     );
 
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7, 8]);
 
     for (const table of TABLES) {
       const after = await read(table);
@@ -239,7 +239,7 @@ describe('upgrading a version 1 database', () => {
     );
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 2 });
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercise_muscles')).toEqual({ n: 3 });
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7, 8]);
     close();
   });
 });
@@ -271,7 +271,7 @@ describe('upgrading a version 4 database to the longer list', () => {
       workouts: await readRows(driver, WORKOUTS),
     };
 
-    expect(await runMigrations(driver, now)).toEqual([5, 6, 7]);
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7, 8]);
 
     const after = await listExercises(db, { includeArchived: true });
     expect(after).toHaveLength(before.exercises.length + 161);
@@ -296,7 +296,7 @@ describe('upgrading a version 4 database to the longer list', () => {
     const broken = { ...migration0005, sql: `${migration0005.sql} NOT SQL;` };
     await expect(runMigrations(driver, now, [...VERSION_4, broken])).rejects.toThrow(/rolled back/);
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 87 });
-    expect(await runMigrations(driver, now)).toEqual([5, 6, 7]);
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7, 8]);
     close();
   });
 });
