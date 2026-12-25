@@ -19,6 +19,8 @@ export type ColorScheme = {
   border: string;
   /** Borders that must be seen: secondary buttons, chips, the field being typed in. */
   borderStrong: string;
+  /** The same over a workout's ember glow, where it stays at least 4.5:1. See `glowTheme`. */
+  borderOnGlow: string;
   /** Main text and hero numbers. */
   text: string;
   /** Labels, units and secondary text. At least 4.5:1 on every surface. */
@@ -73,6 +75,7 @@ export const darkColors: ColorScheme = {
   surfacePressed: '#292E35',
   border: '#272C33',
   borderStrong: '#5A626D',
+  borderOnGlow: '#949DA8',
   text: '#E8EBEF',
   textMuted: '#A0A9B3',
   textDisabled: '#6E7680',

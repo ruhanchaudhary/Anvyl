@@ -3,13 +3,19 @@ import { View } from 'react-native';
 import { useSettings } from '../db/useSettings';
 import { useTheme } from '../theme';
 import { useReducedMotion } from '../theme/useReducedMotion';
-import type { BurningAnvilProps, Flare } from '../visuals/anvil/BurningAnvil';
-import { ANVIL_LOOK_DEFAULT, ANVIL_MARK_SHARE } from '../visuals/presets';
+import { LEVEL_INDEX, levelIndex } from '../science/levelUp';
+import type { BurningAnvilProps, Flare, Pulse } from '../visuals/anvil/BurningAnvil';
+import {
+  ANVIL_LOOK_DEFAULT,
+  ANVIL_MARK_SHARE,
+  WHITE_HOT_PULSE_SPEED,
+  type Look,
+} from '../visuals/presets';
 import { SkiaPart } from '../visuals/SkiaPart';
 import { useScreenActive } from '../visuals/useFrameLoop';
 import { AnvylLogo } from './logo/AnvylLogo';
 
-export type { Flare };
+export type { Flare, Pulse };
 
 export type AnvilProps = {
   /** The square canvas. The mark takes about 70% of it, leaving room for the light. */
@@ -19,7 +25,11 @@ export type AnvilProps = {
   calm?: boolean;
   /** Changes heat very slowly, after a workout. */
   cooling?: boolean;
+  /** Written by the anvil, so the background can breathe in time with it. */
+  pulse?: Pulse;
 };
+
+const WHITE_HOT_LOOK: Look = { ...ANVIL_LOOK_DEFAULT, pulseSpeed: WHITE_HOT_PULSE_SPEED };
 
 const load = () =>
   import('../visuals/anvil/BurningAnvil').then((m) => ({ default: m.BurningAnvil }));
@@ -29,7 +39,14 @@ const load = () =>
  * pauses when its screen is covered or the app is in the background. Where Skia can't run, and
  * while it loads, the plain Anvyl mark stands in the same place.
  */
-export function Anvil({ size, heat, flare = null, calm = false, cooling = false }: AnvilProps) {
+export function Anvil({
+  size,
+  heat,
+  flare = null,
+  calm = false,
+  cooling = false,
+  pulse,
+}: AnvilProps) {
   const t = useTheme();
   const settings = useSettings();
   const active = useScreenActive();
@@ -48,7 +65,8 @@ export function Anvil({ size, heat, flare = null, calm = false, cooling = false 
     flare,
     calm,
     cooling,
-    look: ANVIL_LOOK_DEFAULT,
+    pulse,
+    look: levelIndex(heat) >= LEVEL_INDEX.whiteHot ? WHITE_HOT_LOOK : ANVIL_LOOK_DEFAULT,
     width: size,
     height: size,
     reduceMotion,
