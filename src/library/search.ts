@@ -1,4 +1,5 @@
 import type { Equipment, Exercise, MuscleKey } from '../db/types';
+import type { SplitPlace } from '../splits/plan';
 import { primaryMuscles } from './labels';
 
 export type ExerciseFilter = {
@@ -65,10 +66,14 @@ function rank(exercise: Exercise, typed: readonly string[]): number | null {
   return everyWord ? 4 : null;
 }
 
-/** The exercises that match, best name match first and otherwise in the order given. */
+/**
+ * The exercises that match, best name match first and otherwise in the order given. With `first`,
+ * the exercises it lists come before all others: today's, then the rest of the split.
+ */
 export function filterExercises(
   exercises: readonly Exercise[],
   filter: ExerciseFilter,
+  first?: ReadonlyMap<string, SplitPlace>,
 ): Exercise[] {
   const typed = words(filter.query);
   const matches: { exercise: Exercise; rank: number }[] = [];
@@ -84,8 +89,12 @@ export function filterExercises(
     const r = rank(exercise, typed);
     if (r !== null) matches.push({ exercise, rank: r });
   }
-  // Array sort is stable, so equal ranks keep their order.
-  return matches.sort((a, b) => a.rank - b.rank).map((m) => m.exercise);
+  const group = (m: { exercise: Exercise }) => first?.get(m.exercise.id)?.group ?? 2;
+  const index = (m: { exercise: Exercise }) => first?.get(m.exercise.id)?.index ?? 0;
+  // Array sort is stable, so equal ones keep their order.
+  return matches
+    .sort((a, b) => group(a) - group(b) || a.rank - b.rank || index(a) - index(b))
+    .map((m) => m.exercise);
 }
 
 export function isFiltering(filter: ExerciseFilter): boolean {

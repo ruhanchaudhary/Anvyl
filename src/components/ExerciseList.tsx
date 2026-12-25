@@ -10,6 +10,7 @@ import {
   toggle,
   type ExerciseFilter,
 } from '../library/search';
+import type { SplitPlace } from '../splits/plan';
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -22,6 +23,11 @@ export type ExerciseListProps = {
   /** Everything to choose from. Include hidden exercises only if they should be reachable. */
   exercises: readonly Exercise[];
   onSelect: (exercise: Exercise) => void;
+  /** Listed before all others, such as the user's split. */
+  first?: ReadonlyMap<string, SplitPlace>;
+  /** Exercises shown with a star, a red outline and `markText`. */
+  marked?: { has: (id: string) => boolean };
+  markText?: string;
   /** Called with the search text, which may be empty, to start a new exercise. */
   onCreate: (name: string) => void;
 };
@@ -33,7 +39,14 @@ type Panel = 'muscles' | 'equipment';
  * a workout can use it to pick one. It fills its parent and scrolls itself, so put it in a
  * `Screen` with `layout="fixed"`.
  */
-export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProps) {
+export function ExerciseList({
+  exercises,
+  onSelect,
+  onCreate,
+  first,
+  marked,
+  markText = 'In your split',
+}: ExerciseListProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const [filter, setFilter] = useState<ExerciseFilter>(NO_FILTER);
@@ -48,7 +61,10 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
   );
   // The search box and chips update at once; the list follows when there is time to draw it.
   const shown = useDeferredValue(active);
-  const results = useMemo(() => filterExercises(exercises, shown), [exercises, shown]);
+  const results = useMemo(
+    () => filterExercises(exercises, shown, first),
+    [exercises, shown, first],
+  );
   // Only looked for when nothing visible matches.
   const hiddenMatches = useMemo(
     () =>
@@ -67,9 +83,14 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
   const selectLatest = useCallback((e: Exercise) => latestSelect.current(e), []);
   const renderItem = useCallback(
     ({ item }: { item: Exercise }) => (
-      <ExerciseRow exercise={item} styles={styles} onSelect={selectLatest} />
+      <ExerciseRow
+        exercise={item}
+        mark={marked?.has(item.id) === true ? markText : null}
+        styles={styles}
+        onSelect={selectLatest}
+      />
     ),
-    [styles, selectLatest],
+    [styles, selectLatest, marked, markText],
   );
 
   const togglePanel = (p: Panel) => setPanel((open) => (open === p ? null : p));
@@ -182,10 +203,13 @@ export function ExerciseList({ exercises, onSelect, onCreate }: ExerciseListProp
 
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
+  mark,
   styles,
   onSelect,
 }: {
   exercise: Exercise;
+  /** Says why the row is outlined, or null if it isn't. */
+  mark: string | null;
   styles: ReturnType<typeof makeStyles>;
   onSelect: (exercise: Exercise) => void;
 }) {
@@ -197,11 +221,17 @@ const ExerciseRow = memo(function ExerciseRow({
     <Pressable
       onPress={() => onSelect(exercise)}
       accessibilityRole="button"
-      accessibilityLabel={`${exercise.name}, ${detail}`}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      accessibilityLabel={`${exercise.name}, ${mark === null ? '' : `${mark}, `}${detail}`}
+      style={({ pressed }) => [
+        styles.row,
+        mark !== null && styles.marked,
+        pressed && styles.rowPressed,
+      ]}
     >
+      {mark === null ? null : <Icon name="star" color={t.colors.highlight} />}
       <View style={styles.rowText}>
         <AppText variant="bodyStrong">{exercise.name}</AppText>
+        {mark === null ? null : <AppText variant="labelStrong">{mark}</AppText>}
         <AppText variant="label" tone="muted">
           {detail}
         </AppText>
@@ -268,6 +298,15 @@ const makeStyles = (t: Theme) =>
       minHeight: t.layout.stepperTarget,
       borderTopWidth: t.layout.hairline,
       borderTopColor: t.colors.border,
+    },
+    // The whole outline in place of the line above, inset so neighbors don't touch.
+    marked: {
+      marginBottom: t.space.sm,
+      paddingHorizontal: t.space.md,
+      borderWidth: t.layout.hairline,
+      borderColor: t.colors.highlight,
+      borderTopColor: t.colors.highlight,
+      borderRadius: t.radius.md,
     },
     rowPressed: { backgroundColor: t.colors.surfaceRaised },
     rowText: { flex: 1, gap: t.space.xs },
