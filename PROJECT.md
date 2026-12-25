@@ -147,6 +147,8 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 - Stepper buttons are at least 56 px; every other target at least 44 px.
 - Press feedback starts on touch and never delays the action: a tone change, plus a short shrink on cards and stepper buttons. With reduce motion on, there is no shrink.
 - A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web. Logging a set gives a firmer one at lower RIR (`setHaptic`).
+- Logging a set that reaches a heat level for the first time in a workout plays one hammer strike (`burstHaptic`, sparks, a kick), instead of the set haptic. The rules are in `src/science/levelUp.ts`. Time, edits, undo and resuming never play it.
+- From Blazing up, the workout's background breathes with a dull ember glow (`src/visuals/backdrop/`), in time with the anvil: about every 4 seconds at Blazing and 2 at White-hot. It fades between states over 3 seconds. Nothing may flash near 3 times a second. Text and outlines stay at 4.5:1 at its brightest, so inside the workout outlines use `colors.borderOnGlow` (through `glowTheme`).
 - The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
 
 **Accessibility.**
@@ -299,6 +301,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
 
 **Step 6 (2026-12-24): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2: set types, editing with undo, reordering, resuming, the bar above the tabs and finishing. The final session card, last session's numbers, the rest timer and suggestions are later steps.
+
+**Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 
 **Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
 
