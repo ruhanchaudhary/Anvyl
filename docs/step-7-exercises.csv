@@ -1,0 +1,161 @@
+id,group,name,nicknames,equipment,load_type,movement,weight_entry,load_increment,load_increment_unit,primary_muscles,secondary_level_1,secondary_level_2
+55b9d622-75dc-5e1c-9844-7b9e7ff9b0b9,Chest,Decline barbell bench press,Decline bench,barbell,external,compound,total,5,lb,chest,triceps,front_delts
+39e1b225-115c-5c29-809e-d9aa027dee91,Chest,Decline dumbbell bench press,Decline DB press,dumbbell,external,compound,per_hand,5,lb,chest,triceps,front_delts
+6e6594e6-68f4-50ca-ad81-6826ce68fd96,Chest,Smith machine bench press,Smith bench,machine,external,compound,total,5,lb,chest,front_delts;triceps,
+0fd095e6-f256-5a29-a312-6ae4b4e56e37,Chest,Incline machine chest press,Incline chest press machine;Plate-loaded incline press,machine,external,compound,total,10,lb,chest,front_delts;triceps,
+86916772-c96d-56b3-a774-b4a3d2e9486f,Chest,Decline machine chest press,Decline chest press machine,machine,external,compound,total,10,lb,chest,triceps,front_delts
+7969af68-6ad3-537e-9d00-1488b87c4ade,Chest,Cable chest press,Standing cable press,cable,external,compound,per_hand,5,lb,chest,front_delts;triceps,
+b8d95d47-db72-54cc-b376-28c819c4acf6,Chest,Dumbbell floor press,DB floor press,dumbbell,external,compound,per_hand,5,lb,chest;triceps,,front_delts
+df702b61-ae7b-5580-84f9-8a5b56a47fce,Chest,Barbell floor press,Floor press,barbell,external,compound,total,5,lb,chest;triceps,,front_delts
+998b541e-9292-5817-a47c-896076f6a35d,Chest,Paused bench press,Pause bench,barbell,external,compound,total,5,lb,chest,front_delts;triceps,
+52f80b11-f7b6-5065-b391-178144b8e75d,Chest,Low-to-high cable fly,Low cable fly;Upper chest cable fly,cable,external,isolation,per_hand,5,lb,chest,front_delts,
+e407bfa6-4840-55e5-9993-2dfb2c8222fa,Chest,High-to-low cable fly,High cable fly;Lower chest cable fly,cable,external,isolation,per_hand,5,lb,chest,,front_delts
+cfc164f4-b295-5593-b5b3-3b20d99987aa,Chest,Seated cable fly,Seated cable flye,cable,external,isolation,per_hand,5,lb,chest,,front_delts
+9d73baf3-88cc-5f42-bef4-4502cf3a8635,Chest,Incline dumbbell fly,Incline DB fly,dumbbell,external,isolation,per_hand,5,lb,chest,,front_delts
+8e32f19e-85b9-5503-a4a8-3445655c85fa,Chest,Dumbbell pullover,DB pullover,dumbbell,external,isolation,total,5,lb,chest;lats,,
+171eed04-e0be-5d46-964c-13830214e64b,Chest,Deficit push-up,Deep push-up,bodyweight,bodyweight,compound,total,,,chest,front_delts;triceps,
+7c296e1d-be37-51aa-b77d-aa526a905327,Chest,Incline push-up,Hands-elevated push-up,bodyweight,bodyweight,compound,total,,,chest,triceps,front_delts
+d44781d3-83f2-5742-9d03-ee75f486f450,Chest,Decline push-up,Feet-elevated push-up,bodyweight,bodyweight,compound,total,,,chest,front_delts;triceps,
+77ada831-1bda-5952-a921-975a091097f0,Chest,Diamond push-up,Close-grip push-up,bodyweight,bodyweight,compound,total,,,triceps;chest,,front_delts
+f5a0526c-9e89-5b24-a08a-a5a07fe386f3,Chest,Machine dip,Seated dip machine,machine,external,compound,total,10,lb,triceps;chest,,front_delts
+91494324-7f7d-5052-8e5b-a1dd836cc6f1,Shoulders and traps,Seated barbell shoulder press,Seated overhead press,barbell,external,compound,total,5,lb,front_delts,side_delts;triceps,
+7045cf03-1bce-5b0f-b098-2b3968a6278b,Shoulders and traps,Smith machine shoulder press,Smith overhead press,machine,external,compound,total,5,lb,front_delts,side_delts;triceps,
+1f9b0640-7613-5a96-b915-ddf7deacaffa,Shoulders and traps,Arnold press,Dumbbell Arnold press,dumbbell,external,compound,per_hand,5,lb,front_delts,side_delts;triceps,
+d76be0fe-76d8-5d9d-a5a1-4b015d2f20bb,Shoulders and traps,Push press,Barbell push press,barbell,external,compound,total,5,lb,front_delts,side_delts;triceps,quads
+ec3a0046-a58d-58c4-af19-4f4db8470cb4,Shoulders and traps,Landmine press,Single-arm landmine press,barbell,external,compound,total,5,lb,front_delts,chest;triceps,
+9a949a63-71ae-5e89-909f-d676bbae5d67,Shoulders and traps,Kettlebell overhead press,KB press,kettlebell,external,compound,total,10,lb,front_delts,side_delts;triceps,
+ab526688-c7ce-56e4-bf4f-9c1ec619fd09,Shoulders and traps,Pike push-up,Pike press,bodyweight,bodyweight,compound,total,,,front_delts,side_delts;triceps,
+07e5ad22-c3fe-50be-9f60-262452f58acb,Shoulders and traps,Handstand push-up,HSPU,bodyweight,bodyweight,compound,total,,,front_delts,side_delts;triceps,
+420a5e17-c123-542b-9419-35d004d3ee69,Shoulders and traps,Dumbbell front raise,DB front raise,dumbbell,external,isolation,per_hand,5,lb,front_delts,,side_delts
+34a7c569-2e1a-535d-82f7-219b2dd77630,Shoulders and traps,Cable front raise,Rope front raise,cable,external,isolation,total,5,lb,front_delts,,side_delts
+5ebacc26-78a7-5472-b009-57d4f2a66b2d,Shoulders and traps,Behind-the-back cable lateral raise,Cuffed cable lateral raise,cable,external,isolation,total,5,lb,side_delts,,
+a2f2d8d5-0a1e-5197-8a8f-7046dc266e29,Shoulders and traps,Cable Y-raise,Y-raise,cable,external,isolation,per_hand,5,lb,side_delts,,traps
+8a8e5b5f-3826-553a-a2fe-a9330ad61133,Shoulders and traps,Lean-away dumbbell lateral raise,Leaning lateral raise,dumbbell,external,isolation,total,5,lb,side_delts,,
+7fa710c4-8c14-563a-8c08-9f963062ebf6,Shoulders and traps,Seated dumbbell lateral raise,Seated DB lateral raise,dumbbell,external,isolation,per_hand,5,lb,side_delts,,
+8ab13e56-2b49-50ce-93b2-d57606233cac,Shoulders and traps,Lying dumbbell lateral raise,Side-lying lateral raise;Incline lateral raise,dumbbell,external,isolation,total,5,lb,side_delts,,
+a6101ff4-0f50-57cd-8fa0-d173c9d3454b,Shoulders and traps,Cable upright row,Rope upright row,cable,external,compound,total,5,lb,side_delts;traps,,
+22236ce7-5737-533b-94a9-2eccaf6bfb24,Shoulders and traps,Cable rear delt fly,Reverse cable crossover;Cable reverse fly,cable,external,isolation,per_hand,5,lb,rear_delts,,upper_back
+62ddfdd7-06d7-56ed-988a-0194becbd4bd,Shoulders and traps,Rear delt row,Dumbbell rear delt row,dumbbell,external,compound,per_hand,5,lb,rear_delts,upper_back,biceps
+461ba80b-8f32-59ae-9d78-24c84fa33458,Shoulders and traps,Band pull-apart,Pull-apart,band,bodyweight,isolation,total,,,rear_delts,upper_back,
+09b4bfcd-3836-51b9-8987-a465f4ff1fca,Shoulders and traps,Smith machine shrug,Smith shrug,machine,external,isolation,total,5,lb,traps,,
+83c15418-6165-53cf-9ac2-5090777d4ebd,Shoulders and traps,Cable shrug,Low cable shrug,cable,external,isolation,total,5,lb,traps,,
+2f3a8f61-b95f-55e7-8b1f-7e45c2daad7c,Shoulders and traps,Machine shrug,Shrug machine,machine,external,isolation,total,10,lb,traps,,
+5712590a-0824-5111-990a-866137a5b37d,Shoulders and traps,Trap bar shrug,Hex bar shrug,barbell,external,isolation,total,5,lb,traps,,
+2e375ddb-f570-5115-b7c9-57ce3e8b14cb,Back,Neutral-grip pull-up,Hammer-grip pull-up;Parallel-grip pull-up,bodyweight,bodyweight,compound,total,5,lb,lats,biceps;upper_back,
+63de916b-4cc4-57b1-b59e-d1a41f2b3d75,Back,Wide-grip pull-up,Wide pull-up,bodyweight,bodyweight,compound,total,5,lb,lats,upper_back,biceps
+95c467b4-2667-5f99-9d07-39ac195721ec,Back,Underhand lat pulldown,Reverse-grip pulldown;Supinated pulldown,cable,external,compound,total,10,lb,lats,biceps;upper_back,
+5245b1e1-c2cd-50c2-b576-bfe4eb37366a,Back,Single-arm lat pulldown,One-arm pulldown;Half-kneeling pulldown,cable,external,compound,total,5,lb,lats,biceps,upper_back
+ebf6cbd7-6bc9-5936-8e2b-b6eac1de6311,Back,Machine lat pulldown,Plate-loaded pulldown;Iso-lateral pulldown,machine,external,compound,total,10,lb,lats,biceps;upper_back,
+3bceeb36-5510-5d19-8733-2a615e996ed5,Back,Pullover machine,Machine pullover,machine,external,isolation,total,10,lb,lats,,
+ba899eb4-4c8a-5923-b0c7-238b926261bd,Back,Pendlay row,Dead-stop row,barbell,external,compound,total,5,lb,lats;upper_back,biceps,rear_delts;lower_back
+0023f38d-d483-517b-9c8e-c0efd36f37b2,Back,Yates row,Underhand barbell row,barbell,external,compound,total,5,lb,lats;upper_back,biceps,rear_delts;lower_back
+fe2f6ba1-5ffc-51ba-a5a4-3d3656120d4d,Back,Meadows row,Landmine single-arm row,barbell,external,compound,total,5,lb,lats;upper_back,biceps,rear_delts
+dcc4f4ed-f8d7-5a14-ae11-b3c0e4df1d48,Back,Barbell seal row,Bench pull,barbell,external,compound,total,5,lb,lats;upper_back,biceps,rear_delts
+d1445417-d8f6-5cac-a282-2769c717af3e,Back,Smith machine row,Smith row,machine,external,compound,total,5,lb,lats;upper_back,biceps,rear_delts;lower_back
+3562c016-c690-5aaf-9a2c-450cea1341ff,Back,Chest-supported T-bar row,T-bar row machine,machine,external,compound,total,5,lb,upper_back;lats,biceps,rear_delts
+dc90eebb-9d2c-587e-80ac-2547b01bc6d4,Back,High row machine,Iso-lateral high row,machine,external,compound,total,10,lb,lats;upper_back,biceps,rear_delts
+0c5db396-e205-50c4-ad8a-f5bda56bf0fe,Back,Wide-grip seated cable row,Wide cable row;Upper back row,cable,external,compound,total,10,lb,upper_back,lats;rear_delts,biceps
+a68b69d0-cabd-50ad-ba1b-d9e1577ca330,Back,Single-arm cable row,One-arm cable row,cable,external,compound,total,5,lb,lats,upper_back;biceps,rear_delts
+d0160966-ca76-5219-987c-4fe20ac127dd,Back,Kelso shrug,Chest-supported shrug;Scapular row,dumbbell,external,isolation,per_hand,5,lb,upper_back;traps,,
+d3dc20d2-16a0-548d-919f-ed2e1622251d,Back,Muscle-up,Bar muscle-up,bodyweight,bodyweight,compound,total,5,lb,lats,upper_back;biceps;triceps,chest
+98ec61a9-6ac4-54f9-b381-b2c5bfb366e6,Hinges and lower back,Rack pull,Block pull,barbell,external,compound,total,5,lb,glutes;lower_back,hamstrings;traps,
+7e7f5658-adde-5c78-9675-e35cfc374a89,Hinges and lower back,Deficit deadlift,Deficit pull,barbell,external,compound,total,5,lb,glutes;lower_back,hamstrings;quads,traps
+0a2c9983-7874-5667-9a23-c67c2dee0133,Hinges and lower back,Paused deadlift,Pause deadlift,barbell,external,compound,total,5,lb,glutes;lower_back,hamstrings;quads,traps
+5f76bfd4-4e1d-579b-891f-633f08147cb0,Hinges and lower back,Stiff-leg deadlift,SLDL;Straight-leg deadlift,barbell,external,compound,total,5,lb,hamstrings;glutes,lower_back,
+dced35a3-4891-5d47-8421-41627286ab46,Hinges and lower back,Smith machine Romanian deadlift,Smith RDL,machine,external,compound,total,5,lb,hamstrings;glutes,lower_back,
+c7a0edfc-bb2e-5a3e-ade2-17243356defb,Hinges and lower back,Single-leg Romanian deadlift,Single-leg RDL;One-leg RDL,dumbbell,external,compound,total,5,lb,hamstrings;glutes,,
+f8450f04-425b-53de-9bd4-7527d032281d,Hinges and lower back,Good morning,Barbell good morning,barbell,external,compound,total,5,lb,hamstrings;glutes,lower_back,
+762b21fd-a221-550d-b502-67fc0c360030,Hinges and lower back,Cable pull-through,Rope pull-through,cable,external,compound,total,5,lb,glutes,hamstrings,
+1ebb9bbf-c490-5321-a4ac-a5cca71c3a28,Hinges and lower back,Reverse hyperextension,Reverse hyper,machine,external,compound,total,10,lb,glutes,hamstrings;lower_back,
+11526c5e-b568-5e2d-9f61-786a557b0c03,Hinges and lower back,Glute-focused back extension,Rounded-back extension;Glute hyperextension,bodyweight,bodyweight,compound,total,5,lb,glutes,hamstrings,
+782076c2-3b0c-5dd1-9556-a5708866f717,Hinges and lower back,Power clean,Barbell power clean,barbell,external,compound,total,5,lb,glutes;quads,hamstrings;traps,
+5f9ef57d-669e-54a1-ab92-a7cc38dab636,Hinges and lower back,Hang clean,Hang power clean,barbell,external,compound,total,5,lb,glutes;traps,hamstrings;quads,
+c626a763-2129-5113-98bf-20121dbf565a,Hinges and lower back,Clean and jerk,C&J,barbell,external,compound,total,5,lb,quads;glutes,hamstrings;traps;front_delts,triceps
+6f06a1af-79be-57df-a40a-fffd2a9e3a3c,Hinges and lower back,Snatch,Barbell snatch,barbell,external,compound,total,5,lb,glutes;quads,hamstrings;traps,side_delts
+36e34ab4-d9b0-5f07-add4-435c3f6db019,Quads and glutes,Low-bar back squat,Low-bar squat,barbell,external,compound,total,5,lb,quads;glutes,adductors,lower_back
+e7852816-4d4a-5dc2-925e-34221afd6514,Quads and glutes,Paused squat,Pause squat,barbell,external,compound,total,5,lb,quads;glutes,adductors,lower_back
+26eb655c-ffd1-56df-a66f-6882df12a897,Quads and glutes,Box squat,Barbell box squat,barbell,external,compound,total,5,lb,quads;glutes,adductors,lower_back
+2ac50445-b742-5adb-83fc-81c8b85695db,Quads and glutes,Safety bar squat,SSB squat,barbell,external,compound,total,5,lb,quads;glutes,adductors,lower_back
+e83ca181-e794-5dc9-be57-d9053852c959,Quads and glutes,Zercher squat,Zercher,barbell,external,compound,total,5,lb,quads;glutes,adductors,upper_back
+f176f262-5764-51ca-9494-2b208aaddd86,Quads and glutes,Pendulum squat,Pendulum squat machine,machine,external,compound,total,10,lb,quads,glutes,adductors
+1dfbe34a-c5d5-56d8-b8c7-ad82b9011364,Quads and glutes,Belt squat,Belt squat machine,machine,external,compound,total,10,lb,quads;glutes,adductors,
+237469d2-4721-5f79-a9b3-915bbff9d9d8,Quads and glutes,V-squat,V-squat machine;Power squat machine,machine,external,compound,total,10,lb,quads,glutes,adductors
+175997ef-dbea-5cbe-9b54-b5539e5f194e,Quads and glutes,Single-leg press,Unilateral leg press,machine,external,compound,total,10,lb,quads,glutes,adductors
+6a4b302b-d0b9-5325-88c8-3375e988db3f,Quads and glutes,Horizontal leg press,Seated leg press,machine,external,compound,total,10,lb,quads,glutes,adductors
+7fc31519-c3ab-57cf-ba9b-ce1d3f9c80d6,Quads and glutes,Bodyweight squat,Air squat,bodyweight,bodyweight,compound,total,,,quads,glutes,adductors
+515f4084-778c-59e3-bbaf-cebbc3e3c813,Quads and glutes,Sissy squat,Weighted sissy squat,bodyweight,bodyweight,isolation,total,5,lb,quads,,
+fecadd55-370f-5986-9377-ca69eea252b6,Quads and glutes,Reverse Nordic curl,Reverse Nordic,bodyweight,bodyweight,isolation,total,5,lb,quads,,
+feb25476-f4e5-5900-8560-ea654abd1180,Quads and glutes,Pistol squat,One-leg squat,bodyweight,bodyweight,compound,total,5,lb,quads;glutes,,adductors
+294e90ab-70e6-5135-90eb-bbb09fe96301,Quads and glutes,Single-leg extension,Unilateral leg extension,machine,external,isolation,total,5,lb,quads,,
+b9f905f7-0faa-513d-991e-7f10d5b06eb4,Quads and glutes,Smith machine Bulgarian split squat,Smith split squat,machine,external,compound,total,5,lb,quads;glutes,,adductors
+3613b5a4-0e1e-5442-a62b-a34c1bb429c6,Quads and glutes,Barbell Bulgarian split squat,Barbell BSS,barbell,external,compound,total,5,lb,quads;glutes,,adductors
+ba31425f-d0ec-5555-932a-dd39bcdeee78,Quads and glutes,Split squat,Static lunge;Dumbbell split squat,dumbbell,external,compound,per_hand,5,lb,quads;glutes,,adductors
+ab11edd4-2267-50f3-869e-4388b3004416,Quads and glutes,Dumbbell reverse lunge,Reverse lunge,dumbbell,external,compound,per_hand,5,lb,quads;glutes,,adductors
+9d99968e-02f3-5ecf-b1ee-883b6c5e92d2,Quads and glutes,Barbell lunge,Barbell walking lunge,barbell,external,compound,total,5,lb,quads;glutes,,adductors
+3686d80a-74d7-51d5-8f18-a5ab6d85da83,Quads and glutes,Smith machine lunge,Smith reverse lunge,machine,external,compound,total,5,lb,quads;glutes,,adductors
+f9a5aaab-6846-5923-b357-6965ccc2ddf8,Quads and glutes,Dumbbell step-up,Step-up,dumbbell,external,compound,per_hand,5,lb,quads;glutes,,adductors
+d8dce433-5a77-569e-962d-10ca38e236de,Quads and glutes,Curtsy lunge,Dumbbell curtsy lunge,dumbbell,external,compound,per_hand,5,lb,quads;glutes,,adductors
+405155e5-7a12-50f7-9bc4-2e26e16ed00b,Quads and glutes,Machine hip thrust,Hip thrust machine;Glute drive,machine,external,compound,total,10,lb,glutes,,hamstrings
+baa70c15-4be7-5133-b073-2691bcfd29b0,Quads and glutes,Smith machine hip thrust,Smith hip thrust,machine,external,compound,total,5,lb,glutes,,hamstrings
+8332e2a4-6952-5a72-9c9b-90aeeeb7e7ae,Quads and glutes,Single-leg hip thrust,One-leg hip thrust,bodyweight,bodyweight,compound,total,5,lb,glutes,,hamstrings
+5358c881-2db7-527c-b0b8-a8a9d62c2755,Quads and glutes,Barbell glute bridge,Glute bridge,barbell,external,compound,total,5,lb,glutes,,hamstrings
+7b4db387-4964-59f4-b1b9-f966f68697ea,Quads and glutes,Machine glute kickback,Glute kickback machine,machine,external,isolation,total,10,lb,glutes,,
+c05d0c89-c9b0-5d87-8e97-9fd81805ba2f,Quads and glutes,Cable hip abduction,Standing cable abduction,cable,external,isolation,total,5,lb,glutes,,
+83892939-4949-56fc-b6b6-809cf2279c85,Quads and glutes,Copenhagen adduction,Copenhagen raise,bodyweight,bodyweight,isolation,total,,,adductors,,obliques
+1f77ddf9-ab0f-503b-9e22-ea2f77cf8f72,Hamstrings and calves,Standing leg curl,Single-leg curl,machine,external,isolation,total,5,lb,hamstrings,,
+33c50880-0b18-5a27-a8c2-2047757d8296,Hamstrings and calves,Nordic hamstring curl,Nordic curl;Nordics,bodyweight,bodyweight,isolation,total,5,lb,hamstrings,,
+0a4da077-d17c-5ae8-b681-3baa98a92ead,Hamstrings and calves,Glute-ham raise,GHR,bodyweight,bodyweight,compound,total,5,lb,hamstrings,glutes,
+08a4f081-e6ef-5932-8f02-54c2c53703a8,Hamstrings and calves,Stability ball leg curl,Swiss ball leg curl;Slider leg curl,other,bodyweight,isolation,total,,,hamstrings,,glutes
+c522c07c-19b7-59b4-b79e-cb63e0848035,Hamstrings and calves,Smith machine calf raise,Smith calf raise,machine,external,isolation,total,5,lb,calves,,
+3278c8c4-85dc-5f74-93e4-2815ca184ef6,Hamstrings and calves,Single-leg calf raise,One-leg calf raise;Dumbbell calf raise,dumbbell,external,isolation,total,5,lb,calves,,
+e4735ccb-ad47-50bb-a27d-5bca125a2c68,Hamstrings and calves,Donkey calf raise,Donkey raise,machine,external,isolation,total,10,lb,calves,,
+54998ec7-99ff-51af-8142-e425c33ef1c2,Hamstrings and calves,Bodyweight calf raise,Calf raise,bodyweight,bodyweight,isolation,total,,,calves,,
+9be5ba49-f3e5-5e10-94d5-cdd5a1fe47c4,Biceps and forearms,Bayesian cable curl,Bayesian curl;Behind-the-back cable curl,cable,external,isolation,total,5,lb,biceps,,forearms
+11fa4b06-a242-57c4-8267-b587f3518468,Biceps and forearms,Lying cable curl,Lying-down cable curl,cable,external,isolation,total,5,lb,biceps,,forearms
+47888ef2-4270-59f0-9700-258b2fe2bd9c,Biceps and forearms,Lying dumbbell curl,Flat bench curl;Supine curl,dumbbell,external,isolation,per_hand,5,lb,biceps,,forearms
+cc58678e-1d19-5983-88be-c95b7ff91a47,Biceps and forearms,Dumbbell preacher curl,DB preacher curl;One-arm preacher curl,dumbbell,external,isolation,total,5,lb,biceps,,forearms
+cd496fb2-bb7f-535c-83ae-0e8f82f7b4df,Biceps and forearms,Machine preacher curl,Preacher curl machine,machine,external,isolation,total,5,lb,biceps,,forearms
+8346215a-1375-5861-ac83-e1f272885dd1,Biceps and forearms,Cable preacher curl,Preacher cable curl,cable,external,isolation,total,5,lb,biceps,,forearms
+ef5f4a73-a6f2-5821-8cb4-be22e58d53a5,Biceps and forearms,Machine biceps curl,Bicep curl machine,machine,external,isolation,total,10,lb,biceps,,forearms
+5b89ab23-ec46-593d-90b0-37241db030b9,Biceps and forearms,Spider curl,Prone incline curl,dumbbell,external,isolation,per_hand,5,lb,biceps,,forearms
+80e1b15c-b933-5d2d-aab6-4a151968314e,Biceps and forearms,Concentration curl,Seated concentration curl,dumbbell,external,isolation,total,5,lb,biceps,,forearms
+55f34685-563c-5fe9-b48a-d0648be2ef13,Biceps and forearms,Drag curl,Barbell drag curl,barbell,external,isolation,total,5,lb,biceps,,forearms
+7091fd87-10c0-518c-8618-5f4665cc57b7,Biceps and forearms,High cable curl,Overhead cable curl,cable,external,isolation,per_hand,5,lb,biceps,,forearms
+882d90a0-b784-5820-8c93-3957d0e39c23,Biceps and forearms,Seated dumbbell curl,Seated DB curl,dumbbell,external,isolation,per_hand,5,lb,biceps,,forearms
+b1f98582-c4a5-5996-81e1-043a8ad22937,Biceps and forearms,Zottman curl,Dumbbell Zottman curl,dumbbell,external,isolation,per_hand,5,lb,biceps;forearms,,
+9e3db074-9869-562a-9768-43323a0c5b99,Biceps and forearms,Rope hammer curl,Cable hammer curl,cable,external,isolation,total,5,lb,biceps,forearms,
+06d911c5-9bbd-5073-b190-3f08130cd580,Biceps and forearms,Cross-body hammer curl,Pinwheel curl,dumbbell,external,isolation,per_hand,5,lb,biceps,forearms,
+9a5f2bb7-bf84-5bd8-b114-3892fcb74ce3,Biceps and forearms,Preacher hammer curl,Hammer preacher curl,dumbbell,external,isolation,total,5,lb,biceps,forearms,
+cd130301-6505-54c6-ba4f-f9b38c0d13ac,Biceps and forearms,Incline hammer curl,Incline neutral-grip curl,dumbbell,external,isolation,per_hand,5,lb,biceps,forearms,
+bee3e5d0-2be5-564a-82af-e7eda1b65915,Biceps and forearms,Cable reverse curl,Reverse cable curl,cable,external,isolation,total,5,lb,forearms,biceps,
+35cc92d1-8aa6-5e11-a735-0e912cc24f5a,Biceps and forearms,Dumbbell wrist curl,DB wrist curl,dumbbell,external,isolation,per_hand,5,lb,forearms,,
+f5608e48-e9dd-527f-9d42-ee1851bcbbf4,Biceps and forearms,Cable wrist curl,Low cable wrist curl,cable,external,isolation,total,5,lb,forearms,,
+9f579fde-24f5-5d95-aff0-09944febd3cd,Biceps and forearms,Behind-the-back wrist curl,Standing barbell wrist curl,barbell,external,isolation,total,5,lb,forearms,,
+da852157-b150-5e28-8093-9d334dfb02a6,Biceps and forearms,Wrist roller,Forearm roller,other,external,isolation,total,5,lb,forearms,,
+f49971fd-35cd-52e6-bee1-dc46a0dd4798,Triceps,Straight-bar triceps pushdown,Bar pushdown;Triceps pressdown;V-bar pushdown,cable,external,isolation,total,5,lb,triceps,,
+c35c46c2-5484-5420-a40e-7abf36d4321a,Triceps,Single-arm triceps pushdown,One-arm pushdown,cable,external,isolation,total,5,lb,triceps,,
+4ba7ebba-75ce-5da1-8ea6-73426fd0ce64,Triceps,Reverse-grip triceps pushdown,Underhand pushdown,cable,external,isolation,total,5,lb,triceps,,
+3cf727be-dc64-5bf0-8735-4d61019d3072,Triceps,Single-arm overhead cable extension,One-arm overhead cable extension,cable,external,isolation,total,5,lb,triceps,,
+d16432a2-6708-57a3-a390-3d0d49e3745b,Triceps,Katana triceps extension,Cable katana extension,cable,external,isolation,total,5,lb,triceps,,
+e6764976-4056-5bc0-ab4b-8c6f9f8ce08a,Triceps,Cross-body cable triceps extension,Cross-cable triceps extension,cable,external,isolation,per_hand,5,lb,triceps,,
+5fef4d94-dcea-5c44-ac41-426a6c348e6f,Triceps,Cable triceps kickback,Cable tricep kickback,cable,external,isolation,total,5,lb,triceps,,
+426f5feb-4c9e-5f0a-a5a9-8b18aa31346f,Triceps,Dumbbell triceps kickback,DB kickback,dumbbell,external,isolation,per_hand,5,lb,triceps,,
+a8c10826-6458-5ea9-9fc2-d11246a7d17a,Triceps,Dumbbell skull crusher,DB skull crusher;Lying dumbbell triceps extension,dumbbell,external,isolation,per_hand,5,lb,triceps,,
+23888521-0fde-58fe-ab92-270e10bac1aa,Triceps,EZ-bar overhead triceps extension,Overhead EZ-bar extension,barbell,external,isolation,total,5,lb,triceps,,
+a6df59de-f3a4-52eb-ac92-3c96f68eace8,Triceps,Machine triceps extension,Triceps extension machine,machine,external,isolation,total,10,lb,triceps,,
+dfb5280a-a013-5336-8ed9-ce7b87a4d8cb,Triceps,JM press,Barbell JM press,barbell,external,compound,total,5,lb,triceps,,chest
+2695d79c-81e6-5256-998c-0effceae961f,Triceps,Smith machine JM press,Smith JM press,machine,external,compound,total,5,lb,triceps,,chest
+e74a0522-0557-502d-8dfc-fbc05070c83a,Triceps,Smith machine close-grip bench press,Smith close-grip bench,machine,external,compound,total,5,lb,triceps,chest,front_delts
+26e2ee2b-1879-59c4-8870-1446655188d5,Triceps,Bench dip,Chair dip,bodyweight,bodyweight,compound,total,5,lb,triceps,chest,front_delts
+7340d5fa-802f-5d91-82eb-d4e4a939f7fb,Abs and obliques,Sit-up,,bodyweight,bodyweight,isolation,total,5,lb,abs,,obliques
+5e3a48d9-5ce3-50a0-8c1d-aeaf12a8f3d4,Abs and obliques,Decline crunch,Decline sit-up;Weighted decline crunch,bodyweight,bodyweight,isolation,total,5,lb,abs,,
+edb83d7b-4447-5c18-baa0-62e51b76fc45,Abs and obliques,Reverse crunch,Lying reverse crunch,bodyweight,bodyweight,isolation,total,,,abs,,obliques
+c7cabf60-cfb8-52be-81ed-599173ab44af,Abs and obliques,Captain's chair leg raise,Captain's chair knee raise;Roman chair leg raise,bodyweight,bodyweight,isolation,total,,,abs,,obliques
+c37ea790-2601-5e24-a137-02a9fb73ebb8,Abs and obliques,Lying leg raise,Floor leg raise,bodyweight,bodyweight,isolation,total,,,abs,,obliques
+29a10ffe-cb14-50aa-873a-0d2abf0ea403,Abs and obliques,Bicycle crunch,Bicycles,bodyweight,bodyweight,isolation,total,,,abs;obliques,,
+0bf8239f-76b4-53df-a4d7-0879a0e5fbed,Abs and obliques,V-up,Jackknife,bodyweight,bodyweight,isolation,total,,,abs,,
+c20e16a8-f2bd-5a46-8eee-60ef431daa74,Abs and obliques,Dragon flag,Dragon flags,bodyweight,bodyweight,isolation,total,,,abs,,obliques
+841e7bbc-2dec-5a13-8906-2a9614ba1c16,Abs and obliques,Dead bug,,bodyweight,bodyweight,isolation,total,,,abs,,obliques
+8dc162a6-04af-5090-8c80-4e17ebf3e391,Abs and obliques,Pallof press,Anti-rotation press,cable,external,isolation,total,5,lb,obliques,abs,
+5965fc31-aee0-5fdb-92a6-e50e9bad7e3d,Abs and obliques,Cable side bend,Low cable side bend,cable,external,isolation,total,5,lb,obliques,,
+25a8b74c-653e-5638-a6a9-065057f557a3,Abs and obliques,Machine torso rotation,Rotary torso machine,machine,external,isolation,total,10,lb,obliques,,

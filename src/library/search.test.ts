@@ -32,7 +32,12 @@ describe('search', () => {
   );
 
   it('finds by nickname, best match first', () => {
-    expect(names({ query: 'rdl' })).toEqual(['Romanian deadlift', 'Dumbbell Romanian deadlift']);
+    expect(names({ query: 'rdl' })).toEqual([
+      'Romanian deadlift',
+      'Dumbbell Romanian deadlift',
+      'Single-leg Romanian deadlift',
+      'Smith machine Romanian deadlift',
+    ]);
     expect(names({ query: 'ohp' })).toEqual(['Overhead press']);
     expect(names({ query: 'squat' })[0]).toBe('Barbell back squat');
     expect(names({ query: 'bench press' })[0]).toBe('Barbell bench press');
@@ -40,13 +45,18 @@ describe('search', () => {
 
   it('matches word starts in any order, within one name', () => {
     expect(names({ query: 'bench db' })).toContain('Dumbbell bench press');
-    expect(names({ query: 'curl leg' })).toEqual(['Lying leg curl', 'Seated leg curl']);
+    expect(names({ query: 'curl leg' })).toEqual([
+      'Lying leg curl',
+      'Seated leg curl',
+      'Stability ball leg curl',
+      'Standing leg curl',
+    ]);
   });
 
   it('shows everything for a blank or punctuation-only search, and nothing for no match', () => {
     expect(names({ query: '  ' })).toHaveLength(list.length);
     expect(names({ query: '-' })).toHaveLength(list.length);
-    expect(names({ query: 'zercher' })).toEqual([]);
+    expect(names({ query: 'underwater' })).toEqual([]);
   });
 
   it('ignores accents and handles other alphabets', () => {
@@ -59,6 +69,7 @@ describe('filters', () => {
   it('matches primary muscles only', () => {
     expect(names({ muscles: ['adductors'] })).toEqual([
       'Cable hip adduction',
+      'Copenhagen adduction',
       'Hip adduction machine',
     ]);
   });
@@ -70,8 +81,20 @@ describe('filters', () => {
       equipment: ['cable'],
     });
     expect(found.map((e) => e.name)).toEqual([
+      'Bayesian cable curl',
       'Cable curl',
+      'Cable preacher curl',
+      'Cable triceps kickback',
+      'Cross-body cable triceps extension',
+      'High cable curl',
+      'Katana triceps extension',
+      'Lying cable curl',
       'Overhead cable triceps extension',
+      'Reverse-grip triceps pushdown',
+      'Rope hammer curl',
+      'Single-arm overhead cable extension',
+      'Single-arm triceps pushdown',
+      'Straight-bar triceps pushdown',
       'Triceps pushdown',
     ]);
     expect(names({ muscles: ['chest'], equipment: ['kettlebell'] })).toEqual([]);
@@ -79,7 +102,9 @@ describe('filters', () => {
 
   it('combines with search', () => {
     expect(names({ query: 'press', equipment: ['machine'], muscles: ['quads'] })).toEqual([
+      'Horizontal leg press',
       'Leg press',
+      'Single-leg press',
     ]);
   });
 
@@ -111,19 +136,19 @@ describe('duplicate names', () => {
   it('compares names and nicknames, and prefers the name', () => {
     expect(findDuplicateName(list, 'pull up')?.name).toBe('Pull-up');
     expect(findDuplicateName(list, 'military-press')?.name).toBe('Overhead press');
-    expect(findDuplicateName(list, 'Zercher squat')).toBeNull();
+    expect(findDuplicateName(list, 'Jefferson squat')).toBeNull();
     expect(findDuplicateName(list, ' ')).toBeNull();
   });
 
   it('ignores the exercise being edited', async () => {
     const own = await createExercise(db, {
-      name: 'Zercher squat',
+      name: 'Jefferson squat',
       equipment: 'barbell',
       loadType: 'external',
       muscles: [{ muscle: 'quads', role: 'primary' }],
     });
-    expect(findDuplicateName([...list, own], 'zercher squat', own.id)).toBeNull();
-    expect(findDuplicateName([...list, own], 'zercher squat')?.id).toBe(own.id);
+    expect(findDuplicateName([...list, own], 'jefferson squat', own.id)).toBeNull();
+    expect(findDuplicateName([...list, own], 'jefferson squat')?.id).toBe(own.id);
   });
 });
 

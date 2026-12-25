@@ -2,6 +2,7 @@ import { migration0001 } from './0001_initial';
 import { migration0002 } from './0002_exercise_library';
 import { migration0003 } from './0003_body_settings';
 import { migration0004 } from './0004_rir_explained';
+import { migration0005 } from './0005_more_exercises';
 import type { Migration } from './types';
 
 export type { Migration } from './types';
@@ -12,4 +13,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0002,
   migration0003,
   migration0004,
+  migration0005,
 ];
