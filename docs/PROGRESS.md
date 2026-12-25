@@ -2,6 +2,54 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 7, stage 1: More exercises (2026-12-25, Ruhan)
+
+Built on `step/6.1-workout-feel`, so merge that first. Stages 2 to 4 (splits, heat per exercise, last session and rest timer) follow on this branch. **Not yet run on a phone.**
+
+**Built:**
+
+- **161 more built-in exercises** (migration 5): the 160 in `docs/step-7-exercises.csv` with the file's IDs, and Recline curl, with the same muscles as Preacher curl. That makes 248. The 87 from step 5 are unchanged.
+- A custom exercise with the same name as a new one stays as it is, and both are listed. Custom ones say "Custom".
+- **Search stays quick:** names are prepared for searching once, not on every key; the list draws after the search box; unchanged rows aren't redrawn; and fewer rows are kept off screen.
+
+**Files changed:**
+
+- `src/db/migrations/0005_more_exercises.ts`: the list. Never edit after merge.
+- `src/library/search.ts`, `src/components/ExerciseList.tsx`: the speed changes. Results and their order follow the same rules.
+- `src/db/library.test.ts`, `migrate.test.ts`, `src/library/search.test.ts`: new tests, and longer expected lists where new exercises match. `src/db/testing/node-fs.d.ts` lets a test read the file.
+
+**How to test:**
+
+```sh
+git switch step/7-splits-and-rest
+npm install
+npm test
+npx expo start --clear
+```
+
+- Profile > Lifts > Exercise library: 248 exercises, plus your own. Your custom exercises and past workouts are still there.
+- Type "zercher", then "recline". Clear, then fling the list to the bottom and back.
+- In a workout, tap **Add exercise** and search for "bayesian".
+
+**Checks done here:** 370 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests compare every exercise with the file; look for repeated IDs, names and nicknames, and unknown muscles; and upgrade a version 4 database with custom exercises (two named like new ones, one hidden), a hidden built-in and a finished workout. Nothing changed or was lost, and a failed update left it as it was. That ran on Node's SQLite, not on a phone.
+
+Speed, in headless Chrome at 390 × 844 with the production web build, typing "bench", "curl" and "zercher". The first key was 544 ms on the slowed processor before the list changes. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Key press to next frame | 10 to 32 ms | 38 to 167 ms |
+| Scrolling the whole list, slowest frame | 40 ms | 202 ms |
+
+**Still to test on a phone:** the update on a phone's own database, how quick typing and scrolling feel, and whether a hard fling shows blank rows for a moment.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- Recline curl's equipment wasn't given. It is set to a pair of dumbbells, isolation, weight per hand, 5 lb steps. It can be changed until this branch is merged.
+- The muscles of the new exercises are our product judgment, not research, and the load increments are in lb only, as in step 5.
+- A database opened on this branch can't be opened by an older branch (migration 5).
+
 ## Step 6.1: Workout feel (2026-12-25, Ruhan)
 
 Built on `step/6-live-workout`, so merge that first. **Not yet run on a phone.**

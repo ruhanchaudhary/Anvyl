@@ -209,7 +209,7 @@ docs/             PROGRESS.md
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -231,7 +231,7 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
   - Positions are unique within a workout, exercise or routine, ignoring soft-deleted rows. Reordering runs in one transaction.
 - **Migrations** are numbered, run once each, in a transaction with their log row in `schema_migrations`. A failed migration rolls back, stops later ones and shows an error. Nothing is ever wiped to recover. Never edit a merged migration; add the next number.
 - **Archiving** an exercise only hides it from lists. Old workouts still show it. An exercise used in a workout or routine can't be deleted, only archived.
-- **Built-in exercises** (87) come only from migrations, with fixed UUIDs that are the same on every device. They can be hidden, but not edited or deleted. To change one after release, add a migration. Their muscle mappings are our product judgment, not research.
+- **Built-in exercises** (248) come only from migrations, with fixed UUIDs that are the same on every device. They can be hidden, but not edited or deleted. To change one after release, add a migration. Their muscle mappings are our product judgment, not research.
 - **Custom exercises** can be edited. Workouts don't copy muscles, so changing an exercise's muscles also changes how its past sets count, and the form says so before saving.
 - **Secondary levels:** 1 works hard but isn't the target, 2 works less. Both count as half a set for now; step 10 decides whether that changes.
 - **Weight entry:** `total`, or `per_hand` for a pair (two dumbbells, or both sides of a cable crossover). A single dumbbell is a total. A barbell's total includes the bar.
@@ -301,6 +301,13 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
 
 **Step 6 (2026-12-24): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2: set types, editing with undo, reordering, resuming, the bar above the tabs and finishing. The final session card, last session's numbers, the rest timer and suggestions are later steps.
+
+**Step 7 (2026-12-25): exercises, splits, heat per exercise, last session and rest timer.** One branch, built in four stages, each reviewed by Ruhan before the next:
+
+1. 161 more built-in exercises, 248 in all (built).
+2. Splits: an ordered set of 1 to 7 days, each a routine, with presets. **This brings the routines part of step 9 of the 30-step plan forward**, so step 9 only covers what is left of it.
+3. Workout heat that depends on a set's place within its exercise.
+4. Last session's numbers beside the active set, and a rest timer with local notifications. This covers the previous-session half of roadmap 2.3.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 
