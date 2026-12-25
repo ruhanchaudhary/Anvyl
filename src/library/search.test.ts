@@ -1,15 +1,17 @@
 /** @jest-environment node */
 import { createExercise, listExercises, setExerciseArchived } from '../db/exercises';
 import { createTestDb, type TestDb } from '../db/testing/testDb';
-import type { Exercise } from '../db/types';
+import { MUSCLE_KEYS, type Exercise } from '../db/types';
 import { planOrder } from '../splits/plan';
 import { MUSCLE_NAMES, weightEntryText } from './labels';
 import {
   filterExercises,
   findDuplicateName,
+  groupByMuscle,
   isFiltering,
   NO_FILTER,
   normalize,
+  onlyMuscles,
   toggle,
   type ExerciseFilter,
 } from './search';
@@ -25,6 +27,25 @@ afterAll(() => db.close());
 
 const names = (filter: Partial<ExerciseFilter>, from = list) =>
   filterExercises(from, { ...NO_FILTER, ...filter }).map((e) => e.name);
+
+describe('groups by muscle', () => {
+  it('list each exercise once, under the first of the muscles it targets', () => {
+    const groups = groupByMuscle(list, MUSCLE_KEYS);
+    expect(groups.map((g) => g.muscle)).toEqual([...MUSCLE_KEYS]);
+    const ids = groups.flatMap((g) => g.exercises.map((e) => e.id));
+    expect(ids).toHaveLength(list.length);
+    expect(new Set(ids).size).toBe(list.length);
+  });
+
+  it('leave out empty groups, and nothing that only the given muscles have', () => {
+    const chest = onlyMuscles(list, ['chest']);
+    expect(chest.length).toBeGreaterThan(5);
+    expect(groupByMuscle(chest, ['quads', 'chest'])).toEqual([
+      { muscle: 'chest', exercises: chest },
+    ]);
+    expect(groupByMuscle([], MUSCLE_KEYS)).toEqual([]);
+  });
+});
 
 describe('search', () => {
   it.each(['pullup', 'Pull-up', 'PULL UP', ' pull  up ', 'pull–up'])(

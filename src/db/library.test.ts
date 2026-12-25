@@ -11,8 +11,8 @@ import { migration0002 } from './migrations/0002_exercise_library';
 import { migration0003 } from './migrations/0003_body_settings';
 import { migration0004 } from './migrations/0004_rir_explained';
 import { migration0005 } from './migrations/0005_more_exercises';
-import { finishedWorkout, workingSet } from './testing/fixtures';
 import { openNodeDriver } from './testing/nodeDriver';
+import { insertRow, insertWorkout, readRows, type RawRow } from './testing/raw';
 import { counterIds, createTestDb } from './testing/testDb';
 import { MUSCLE_KEYS, type Exercise } from './types';
 
@@ -148,16 +148,7 @@ describe('upgrading a version 1 database', () => {
   async function version1() {
     const { driver, close } = openNodeDriver();
     await runMigrations(driver, now, [migration0001]);
-    const insert = (table: string, values: Record<string, SqlValue>) => {
-      const row = { created_at: T, updated_at: T, ...values };
-      return driver.run(
-        `INSERT INTO ${table} (${Object.keys(row).join(', ')})
-         VALUES (${Object.keys(row)
-           .map(() => '?')
-           .join(', ')})`,
-        Object.values(row),
-      );
-    };
+    const insert = (table: string, values: RawRow) => insertRow(driver, table, values, T);
     // Same name as a built-in, to show that the user's own exercise is kept as it is.
     const exercise = { equipment: 'bodyweight', load_type: 'bodyweight' };
     await insert('exercises', { id: id(1), name: 'Pull-up', ...exercise });
@@ -206,7 +197,7 @@ describe('upgrading a version 1 database', () => {
       await Promise.all(TABLES.map(async (t) => [t, await read(t)] as const)),
     );
 
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7]);
 
     for (const table of TABLES) {
       const after = await read(table);
@@ -248,12 +239,13 @@ describe('upgrading a version 1 database', () => {
     );
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 2 });
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercise_muscles')).toEqual({ n: 3 });
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7]);
     close();
   });
 });
 
 describe('upgrading a version 4 database to the longer list', () => {
+  const WORKOUTS = ['workouts', 'workout_exercises', 'sets'];
   const VERSION_4 = [migration0001, migration0002, migration0003, migration0004];
 
   it('keeps custom exercises, workouts and hidden built-ins, even when names match', async () => {
@@ -272,13 +264,14 @@ describe('upgrading a version 4 database to the longer list', () => {
     await setExerciseArchived(db, hidden.id, true);
     const pullUp = (await listExercises(db)).find((e) => e.name === 'Pull-up');
     await setExerciseArchived(db, pullUp?.id ?? '', true);
-    const { workout } = await finishedWorkout(db, own, '2026-12-20', [workingSet({ rir: null })]);
+    const at = '2026-12-20T10:00:00.000Z';
+    await insertWorkout(driver, [db.newId(), db.newId(), db.newId()], own.id, at);
     const before = {
       exercises: await listExercises(db, { includeArchived: true }),
-      workout: await getWorkoutDetail(db, workout.id),
+      workouts: await readRows(driver, WORKOUTS),
     };
 
-    expect(await runMigrations(driver, now)).toEqual([5, 6]);
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7]);
 
     const after = await listExercises(db, { includeArchived: true });
     expect(after).toHaveLength(before.exercises.length + 161);
@@ -286,7 +279,9 @@ describe('upgrading a version 4 database to the longer list', () => {
     expect(after.filter((e) => before.exercises.some((b) => b.id === e.id))).toEqual(
       before.exercises,
     );
-    expect(await getWorkoutDetail(db, workout.id)).toEqual(before.workout);
+    const workouts = await readRows(driver, WORKOUTS);
+    for (const t of WORKOUTS) expect(workouts[t]).toMatchObject(before.workouts[t] ?? []);
+    expect(workouts['sets']).toHaveLength(1);
     // Both exercises with the same name are kept.
     const same = after.filter((e) => plain(e.name) === 'arnoldpress');
     expect(same.map((e) => e.isCustom).sort()).toEqual([false, true]);
@@ -301,7 +296,7 @@ describe('upgrading a version 4 database to the longer list', () => {
     const broken = { ...migration0005, sql: `${migration0005.sql} NOT SQL;` };
     await expect(runMigrations(driver, now, [...VERSION_4, broken])).rejects.toThrow(/rolled back/);
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 87 });
-    expect(await runMigrations(driver, now)).toEqual([5, 6]);
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7]);
     close();
   });
 });

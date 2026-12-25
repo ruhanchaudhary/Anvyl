@@ -1,4 +1,4 @@
-import type { Movement, Targets } from '../db/types';
+import type { DayKind, Movement, Targets } from '../db/types';
 
 // The splits a user can start from. Which exercises, how many sets, and the rep and RIR targets are
 // all product defaults: `needs source`. Never call one of them optimal, or show them as science.
@@ -69,28 +69,36 @@ const PULL: PresetExercise[] = [
   'Dumbbell shrug',
 ];
 
-export type PresetDay = { name: string; exercises: readonly PresetExercise[] };
+/** The exercises "Use suggestions" picks, and what a preset's days start with. */
+export const SUGGESTIONS: Partial<Record<DayKind, readonly PresetExercise[]>> = {
+  upper: UPPER,
+  lower: LOWER,
+  legs: LOWER,
+  push: PUSH,
+  pull: PULL,
+};
 
-const upper: PresetDay = { name: 'Upper', exercises: UPPER };
-const lower: PresetDay = { name: 'Lower', exercises: LOWER };
-const legs: PresetDay = { name: 'Legs', exercises: LOWER };
-const push: PresetDay = { name: 'Push', exercises: PUSH };
-const pull: PresetDay = { name: 'Pull', exercises: PULL };
+export const suggestedIds = (kind: DayKind): string[] =>
+  (SUGGESTIONS[kind] ?? []).map((name) => PRESET_EXERCISES[name]);
 
 export type Preset = {
   /** Saved with a user's copy. Never change one. */
   key: string;
   name: string;
-  days: readonly PresetDay[];
+  kinds: readonly DayKind[];
 };
 
 export const PRESETS: readonly Preset[] = [
-  { key: 'upper_lower', name: 'Upper/Lower', days: [upper, lower, upper, lower] },
-  { key: 'push_pull_legs', name: 'Push/Pull/Legs', days: [push, pull, legs, push, pull, legs] },
+  { key: 'upper_lower', name: 'Upper/Lower', kinds: ['upper', 'lower', 'upper', 'lower'] },
+  {
+    key: 'push_pull_legs',
+    name: 'Push/Pull/Legs',
+    kinds: ['push', 'pull', 'legs', 'push', 'pull', 'legs'],
+  },
   {
     key: 'upper_lower_push_pull_legs',
     name: 'Upper/Lower/Push/Pull/Legs',
-    days: [upper, lower, push, pull, legs],
+    kinds: ['upper', 'lower', 'push', 'pull', 'legs'],
   },
 ];
 

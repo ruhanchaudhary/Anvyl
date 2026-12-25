@@ -96,6 +96,30 @@ export function filterExercises(
     .map((m) => m.exercise);
 }
 
+export type MuscleGroup = { muscle: MuscleKey; exercises: Exercise[] };
+
+const hasPrimary = (exercise: Exercise, muscles: readonly MuscleKey[]) =>
+  primaryMuscles(exercise).some((m) => muscles.includes(m));
+
+/** The exercises whose target is one of these muscles. */
+export const onlyMuscles = (exercises: readonly Exercise[], muscles: readonly MuscleKey[]) =>
+  exercises.filter((e) => hasPrimary(e, muscles));
+
+/**
+ * The exercises under one heading per muscle, in the order of `muscles`. One with two targets goes
+ * under the first of them, so each is listed once.
+ */
+export function groupByMuscle(
+  exercises: readonly Exercise[],
+  muscles: readonly MuscleKey[],
+): MuscleGroup[] {
+  const groups = muscles.map((muscle): MuscleGroup => ({ muscle, exercises: [] }));
+  for (const exercise of exercises) {
+    groups.find((g) => hasPrimary(exercise, [g.muscle]))?.exercises.push(exercise);
+  }
+  return groups.filter((g) => g.exercises.length > 0);
+}
+
 export function isFiltering(filter: ExerciseFilter): boolean {
   return (
     filter.query.trim() !== '' ||

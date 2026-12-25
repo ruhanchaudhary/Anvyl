@@ -1,6 +1,8 @@
 import { dayTitle, nextDayIndex, planOrder } from './plan';
 
-const days = ['a', 'b', 'c'].map((routineId) => ({ routineId }));
+const train = (id: string) => ({ id, kind: 'custom' as const });
+const rest = (id: string) => ({ id, kind: 'rest' as const });
+const days = ['a', 'b', 'c'].map(train);
 
 describe('nextDayIndex', () => {
   it('starts at the first day, follows the last one trained and goes round', () => {
@@ -11,7 +13,16 @@ describe('nextDayIndex', () => {
 
   it('starts over if the last day is gone, and works with one day', () => {
     expect(nextDayIndex(days, 'gone')).toBe(0);
-    expect(nextDayIndex([{ routineId: 'a' }], 'a')).toBe(0);
+    expect(nextDayIndex([train('a')], 'a')).toBe(0);
+  });
+
+  it('skips rest days, also at either end', () => {
+    const week = [rest('r1'), train('a'), rest('r2'), rest('r3'), train('b'), rest('r4')];
+    expect(nextDayIndex(week, null)).toBe(1);
+    expect(nextDayIndex(week, 'a')).toBe(4);
+    expect(nextDayIndex(week, 'b')).toBe(1);
+    expect(nextDayIndex([rest('r')], null)).toBeNull();
+    expect(nextDayIndex([], null)).toBeNull();
   });
 });
 

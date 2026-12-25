@@ -116,6 +116,7 @@ export type WorkoutRow = SyncedRow & {
   notes: string | null;
   audience: string;
   routine_id: string | null;
+  split_day_id: string | null;
 };
 export const WORKOUT_COLUMNS = [
   ...SYNCED,
@@ -126,6 +127,7 @@ export const WORKOUT_COLUMNS = [
   'notes',
   'audience',
   'routine_id',
+  'split_day_id',
 ] as const;
 
 export function toWorkout(r: WorkoutRow): Workout {
@@ -138,6 +140,7 @@ export function toWorkout(r: WorkoutRow): Workout {
     notes: r.notes,
     audience: oneOf(AUDIENCES, r.audience, 'audience'),
     routineId: r.routine_id,
+    splitDayId: r.split_day_id,
   };
 }
 

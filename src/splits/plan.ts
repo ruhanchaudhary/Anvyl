@@ -1,15 +1,22 @@
-export const MAX_DAYS = 7;
+import type { DayKind } from '../db/types';
+import { isTraining } from './pattern';
 
 /**
- * The day to do next: the one after the last day trained, going round to the first. With nothing
- * trained yet, or if that day is gone, it is the first. `lastRoutineId` is that day's routine.
+ * The day to do next: the first training day after the last one trained, going round. Rest days are
+ * skipped. With nothing trained yet, or if that day is gone, it starts from the top. Null if there
+ * are only rest days.
  */
 export function nextDayIndex(
-  days: readonly { routineId: string }[],
-  lastRoutineId: string | null,
-): number {
-  const last = days.findIndex((d) => d.routineId === lastRoutineId);
-  return last < 0 ? 0 : (last + 1) % days.length;
+  days: readonly { id: string; kind: DayKind }[],
+  lastDayId: string | null,
+): number | null {
+  const last = days.findIndex((d) => d.id === lastDayId);
+  for (let step = 1; step <= days.length; step++) {
+    const i = (last + step) % days.length;
+    const day = days[i];
+    if (day !== undefined && isTraining(day)) return i;
+  }
+  return null;
 }
 
 /** "Day 2 · Pull", or only "Day 2" for a day that was never named. */
