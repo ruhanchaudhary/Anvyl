@@ -20,8 +20,10 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
+  ReduceMotion,
   interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -29,9 +31,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { stackFallback } from '../navigation/routes';
-import { useTheme, type Theme } from '../theme';
+import { useSettings } from '../db/useSettings';
+import { LEVEL_INDEX, levelIndex } from '../science/levelUp';
+import { glowTheme, ThemeContext, useTheme, type Theme } from '../theme';
 import { useReducedMotion } from '../theme/useReducedMotion';
+import { BURST_SECONDS, burstPlan, kickAt } from '../visuals/anvil/burst';
 import { ANVIL_MARK_SHARE } from '../visuals/presets';
+import { SkiaPart } from '../visuals/SkiaPart';
 import { getSession, updateSession } from '../workout/session';
 import { anvilHeight } from '../workout/stage';
 import { Anvil, type Flare } from './Anvil';
@@ -41,11 +47,15 @@ import { useKeyboardOpen } from './useKeyboardOpen';
 
 export type WorkoutStageHandle = { close: () => void };
 
+export type Burst = { id: number; level: number };
+
 export type WorkoutStageProps = {
   heat: number;
   /** The heat in words, under the anvil. */
   status: string;
   flare: Flare | null;
+  /** A level-up. A new `id` plays one burst, for `level` 1 (Warm) to 4 (White-hot). */
+  burst: Burst | null;
   calm: boolean;
   /** The workout is over: the anvil slowly goes cold. */
   cooling: boolean;
@@ -63,6 +73,13 @@ export type WorkoutStageProps = {
 const CANVAS_OVERLAP = 1.25;
 /** The anvil's center within its place: a little low, so the mist above it isn't cut off. */
 const CENTER = 0.55;
+/** The anvil mark's grid, which the kick is measured in. */
+const MARK_UNITS = 48;
+
+const loadBackdrop = () =>
+  import('../visuals/backdrop/HeatBackdrop').then((m) => ({ default: m.HeatBackdrop }));
+const loadBurst = () =>
+  import('../visuals/anvil/AnvilBurst').then((m) => ({ default: m.AnvilBurst }));
 
 /**
  * The workout's frame: the anvil at the top with its heat in words, and the logging below. Opened
@@ -74,6 +91,7 @@ export function WorkoutStage({
   heat,
   status,
   flare,
+  burst,
   calm,
   cooling,
   extra,
@@ -88,6 +106,8 @@ export function WorkoutStage({
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
   const reduceMotion = useReducedMotion();
+  const settings = useSettings();
+  const lite = settings.status === 'ready' && settings.settings.liteMode;
   const root = useRef<ComponentRef<typeof View>>(null);
   const started = useRef(false);
 
@@ -180,9 +200,38 @@ export function WorkoutStage({
     }, [close]),
   );
 
+  const breath = useSharedValue(0);
+  const pulse = useMemo(() => ({ breath }), [breath]);
+  const level = levelIndex(heat);
+  // A cooler workout never pays for a canvas the size of the screen.
+  const [glowed, setGlowed] = useState(false);
+  if (level >= LEVEL_INDEX.blazing && !glowed) setGlowed(true);
+
+  /** Seconds since the last strike. The kick and every spark follow it, off the JS thread. */
+  const clock = useSharedValue(BURST_SECONDS);
+  const burstId = burst?.id;
+  useEffect(() => {
+    if (burstId === undefined || reduceMotion) return;
+    clock.set(0);
+    clock.set(
+      withTiming(BURST_SECONDS, {
+        duration: BURST_SECONDS * 1000,
+        easing: Easing.linear,
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
+  }, [burstId, reduceMotion, clock]);
+  const burstLevel = burst?.level ?? 1;
+  const { kick } = burstPlan(burstLevel, lite);
+
   const canvas = t.layout.anvilMax * CANVAS_OVERLAP;
   const { width: windowWidth, height: windowHeight } = window;
   const top = insets.top;
+  /** Where the anvil is once open, for the sparks. Nothing passes its floor, where text starts. */
+  const place = useDerivedValue(() => {
+    const h = shownHeight.get();
+    return { x: windowWidth / 2, y: top + h * CENTER, size: h * CANVAS_OVERLAP, floor: top + h };
+  });
   const anvilStyle = useAnimatedStyle((): ViewStyle => {
     const p = progress.get();
     const h = shownHeight.get();
@@ -197,10 +246,12 @@ export function WorkoutStage({
             y: home.get().centerY - offset.get().y,
             scale: home.get().size / (canvas * ANVIL_MARK_SHARE),
           };
+    const unit = (canvas * endScale * ANVIL_MARK_SHARE) / MARK_UNITS;
+    const jolt = kickAt(clock.get()) * kick * unit;
     return {
       transform: [
         { translateX: interpolate(p, [0, 1], [from.x, endX]) - canvas / 2 },
-        { translateY: interpolate(p, [0, 1], [from.y, endY]) - canvas / 2 },
+        { translateY: interpolate(p, [0, 1], [from.y, endY]) - canvas / 2 + jolt },
         { scale: interpolate(p, [0, 1], [from.scale, endScale]) },
       ],
     };
@@ -225,10 +276,53 @@ export function WorkoutStage({
         return false;
       }}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
-      <Animated.View pointerEvents="none" style={[styles.anvil, anvilStyle]}>
-        <Anvil size={canvas} heat={heat} flare={flare} calm={calm} cooling={cooling && !landing} />
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+      >
+        {glowed ? (
+          <SkiaPart
+            load={loadBackdrop}
+            props={{
+              level,
+              pulse,
+              width: windowWidth,
+              height: windowHeight,
+              anvilY: top + t.layout.anvilMax * CENTER,
+              lite,
+            }}
+            loading={null}
+            failed={() => null}
+          />
+        ) : null}
       </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.anvil, anvilStyle]}>
+        <Anvil
+          size={canvas}
+          heat={heat}
+          flare={flare}
+          calm={calm}
+          cooling={cooling && !landing}
+          pulse={pulse}
+        />
+      </Animated.View>
+      {reduceMotion ? null : (
+        <View pointerEvents="none" style={styles.anvil}>
+          <SkiaPart
+            load={loadBurst}
+            props={{
+              level: burstLevel,
+              clock,
+              place,
+              width: windowWidth,
+              height: top + t.layout.anvilMax,
+              lite,
+            }}
+            loading={null}
+            failed={() => null}
+          />
+        </View>
+      )}
       <Animated.View
         style={[
           styles.content,
@@ -249,7 +343,7 @@ export function WorkoutStage({
         >
           {status}
         </AppText>
-        {children}
+        <ThemeContext value={glowTheme}>{children}</ThemeContext>
       </Animated.View>
     </View>
   );

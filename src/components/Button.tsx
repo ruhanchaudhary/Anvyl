@@ -49,7 +49,11 @@ export function Button({
         disabled && !primary && styles.secondaryDisabled,
       ]}
     >
-      <AppText variant="bodyStrong" tone={labelTone} style={loading && styles.hidden}>
+      <AppText
+        variant="bodyStrong"
+        tone={labelTone}
+        style={[styles.label, loading && styles.hidden]}
+      >
         {label}
       </AppText>
       {loading ? (
@@ -81,6 +85,8 @@ const makeStyles = (t: Theme) =>
     secondaryPressed: { backgroundColor: t.colors.surfaceRaised },
     disabled: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     secondaryDisabled: { backgroundColor: 'transparent' },
+    // A long label, such as an exercise's name, wraps.
+    label: { textAlign: 'center' },
     hidden: { opacity: 0 },
     spinner: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   });

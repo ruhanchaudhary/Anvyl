@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import { AppText } from '../src/components/AppText';
 import { BackCloses } from '../src/components/BackCloses';
 import { Button } from '../src/components/Button';
 import { ExerciseList } from '../src/components/ExerciseList';
-import { setHaptic, successHaptic } from '../src/components/haptics';
+import { burstHaptic, setHaptic, successHaptic } from '../src/components/haptics';
 import { IconButton } from '../src/components/IconButton';
 import { InlineMessage } from '../src/components/InlineMessage';
 import { keyboardDismissMode } from '../src/components/keyboard';
@@ -18,14 +18,16 @@ import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
 import { UndoBar } from '../src/components/UndoBar';
 import { WorkoutExerciseCard } from '../src/components/WorkoutExerciseCard';
-import { WorkoutStage, type WorkoutStageHandle } from '../src/components/WorkoutStage';
+import { WorkoutStage, type Burst, type WorkoutStageHandle } from '../src/components/WorkoutStage';
 import { WorkoutSummary } from '../src/components/WorkoutSummary';
 import type { WeightUnit } from '../src/db';
 import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
-import { heatLevel, setFlare } from '../src/science/workoutHeat';
+import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
 import { useTheme, type Theme } from '../src/theme';
+import { useReducedMotion } from '../src/theme/useReducedMotion';
+import { burstPlan } from '../src/visuals/anvil/burst';
 import { timeText } from '../src/workout/format';
 import {
   checkFinish,
@@ -41,6 +43,7 @@ import {
   type FinishCheck,
   type SetDraft,
 } from '../src/workout/logging';
+import { noteHeat, noteLoggedSet } from '../src/workout/session';
 import { useCalm } from '../src/workout/useCalm';
 import { useDemo } from '../src/workout/useDemo';
 import { useSave } from '../src/workout/useSave';
@@ -75,21 +78,39 @@ export default function WorkoutScreen() {
   const [scroll, toTop] = useScrollTop();
 
   const [flare, setFlareState] = useState<Flare | null>(null);
-  /** The anvil and the phone answer at once, before the save finishes. */
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const reduceMotion = useReducedMotion();
+  /**
+   * The anvil and the phone answer at once, before the save finishes. `level` is the level this set
+   * reached for the first time, if any.
+   */
   const react = useCallback(
-    (strength: number) => {
+    (setStrength: number, level: number | null) => {
       wake();
-      setHaptic(strength);
+      if (level === null) {
+        setHaptic(setStrength);
+      } else {
+        burstHaptic(level, reduceMotion);
+        setBurst((last) => ({ id: (last?.id ?? 0) + 1, level }));
+      }
+      const strength = level === null ? setStrength : burstPlan(level, false).flare;
       setFlareState((last) => ({ id: (last?.id ?? 0) + 1, strength }));
     },
-    [wake],
+    [wake, reduceMotion],
   );
   const demo = useDemo(react);
   const workout = state.status === 'ready' ? state.workout : null;
   const progress = useProgress(workout);
   const finished = workout !== null && workout.workout.endedAt !== null;
 
-  const [picking, setPicking] = useState(false);
+  const liveId = workout !== null && !finished ? workout.workout.id : null;
+  // Whatever raised the heat (time, an edit, undo, opening the workout), its level is now taken.
+  useEffect(() => {
+    if (liveId !== null) noteHeat(liveId, progress.heat);
+  }, [liveId, progress.heat]);
+
+  /** Choosing an exercise: to do next, or only to add for later. */
+  const [picking, setPicking] = useState<'next' | 'later' | null>(null);
   /** Null means the last exercise. */
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Sets being entered, by exercise. Without one, the next set copies the last. */
@@ -107,6 +128,21 @@ export default function WorkoutScreen() {
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
   const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
+  const following = active && items[items.indexOf(active) + 1];
+  const goTo = (id: string) => {
+    setActiveId(id);
+    setEdit(null);
+    toTop();
+  };
+  /** "Next exercise" moves to the exercise picked. Planning ahead stays on the current one. */
+  const picked = () => {
+    setActiveId(picking === 'later' && active ? active.id : null);
+    if (picking === 'next') {
+      setEdit(null);
+      toTop();
+    }
+    setPicking(null);
+  };
   const unit: WeightUnit = settings.status === 'ready' ? settings.settings.weightUnit : 'lb';
 
   const explainedBefore = settings.status !== 'ready' || settings.settings.rirExplained;
@@ -136,7 +172,12 @@ export default function WorkoutScreen() {
     const log = () =>
       void save(async () => {
         demo.stop();
-        react(setFlare(draft));
+        const now = new Date();
+        const heatWith = (sets: Parameters<typeof workoutHeat>[0]['sets']) =>
+          workoutHeat({ startedAt: new Date(state.workout.workout.startedAt), now, sets });
+        const sets = state.workout.exercises.flatMap((e) => e.sets);
+        const after = heatWith([...sets, { ...draft, completedAt: now.toISOString() }]);
+        react(setFlare(draft), noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
         rememberRir();
         setExplaining(false);
         await actions.logSet(active.id, draft);
@@ -179,7 +220,16 @@ export default function WorkoutScreen() {
             onDown: place < doneIds.length - 1 ? order(1) : undefined,
           }
         }
-        onAddExercise={() => setPicking(true)}
+        next={
+          editing || active.done.length === 0
+            ? undefined
+            : following
+              ? {
+                  label: `Next: ${following.exercise.name}`,
+                  onPress: () => goTo(following.id),
+                }
+              : { label: 'Next exercise', onPress: () => setPicking('next') }
+        }
         rirExplained={showRir}
         onExplainRir={() => {
           setExplaining(!showRir);
@@ -223,6 +273,7 @@ export default function WorkoutScreen() {
         heat={heat}
         status={status}
         flare={flare}
+        burst={burst}
         calm={calm}
         cooling={finished}
         extra={showRir ? EXPLANATION_HEIGHT : 0}
@@ -270,11 +321,7 @@ export default function WorkoutScreen() {
                     sets={item.done}
                     current={item.id === active?.id}
                     editingId={edit?.setId ?? null}
-                    onSelect={() => {
-                      setActiveId(item.id);
-                      setEdit(null);
-                      toTop();
-                    }}
+                    onSelect={() => goTo(item.id)}
                     onEdit={(set) => {
                       setActiveId(item.id);
                       setEdit({ setId: set.id, draft: draftOf(set, unit) });
@@ -298,7 +345,7 @@ export default function WorkoutScreen() {
               <Button
                 label="Add exercise"
                 variant={active ? 'secondary' : 'primary'}
-                onPress={() => setPicking(true)}
+                onPress={() => setPicking('later')}
               />
               <Button
                 label="Finish workout"
@@ -316,6 +363,7 @@ export default function WorkoutScreen() {
                   demoText={demo.text}
                   onPlay={demo.play}
                   onStop={demo.stop}
+                  onBurst={(level) => react(1, level)}
                   onDiscard={discard}
                 />
               )}
@@ -348,33 +396,29 @@ export default function WorkoutScreen() {
         />
       ) : null}
 
-      {picking && state.status === 'ready' && library.status === 'ready' ? (
+      {picking !== null && state.status === 'ready' && library.status === 'ready' ? (
         <View style={StyleSheet.absoluteFill}>
-          <BackCloses onBack={() => setPicking(false)} />
+          <BackCloses onBack={() => setPicking(null)} />
           <Screen
-            title="Add exercise"
+            title={picking === 'next' ? 'Next exercise' : 'Add exercise'}
             layout="fixed"
             bottomInset
             leading={
               <IconButton
                 icon="close"
                 accessibilityLabel="Close exercise list"
-                onPress={() => setPicking(false)}
+                onPress={() => setPicking(null)}
               />
             }
           >
             <ExerciseList
               exercises={exercises.filter((e) => !e.isArchived)}
               onSelect={(e) => {
-                setPicking(false);
-                setActiveId(null);
-                setEdit(null);
+                picked();
                 void save(() => state.actions.addExercise(e.id));
               }}
               onCreate={(name) => {
-                setPicking(false);
-                setActiveId(null);
-                setEdit(null);
+                picked();
                 router.push({ pathname: '/library/new', params: { name, for: 'workout' } });
               }}
             />
