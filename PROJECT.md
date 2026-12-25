@@ -86,11 +86,11 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 | Progress | In order: the body map (the hero, most of the first screen, with a Heat / Change switch and a week scrubber), Lifts (what moved, held or stalled), and the Weekly score. |
 | Profile | Name, photo and streak, then two views: Sessions (past workouts) and Lifts (best and recent numbers per exercise). Settings is a gear at the top right. The exercise library opens from Lifts. |
 
-Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one), and the split screens (choose, make, edit a split, edit a day). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
+Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one), and the split screens (choose a split, make or edit one, pick a day's exercises). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
 - While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today.
 - Closing a workout leaves it running. Finishing shows a short summary at `/workout?done=<id>`, so a refresh shows it again.
-- With no workout open, the workout screen first asks what to do today: the days of the split in use with the next one filled in, or, before there is a split, "Choose a split", "Make your own" and "Start without a split". The workout is created only when a day is picked, so closing leaves nothing behind.
+- With no workout open, the workout screen first asks what to do today: the days of the split in use with the next one filled in (rest days are shown but can't be started), or, before there is a split, "Choose a split", "Make your own" and "Start without a split". The workout is created only when a day is picked, so closing leaves nothing behind.
 - Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
 - Profile keeps its current view in the URL (`/profile?view=lifts`).
@@ -129,7 +129,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 - The interface is cool, near-black steel with quiet neutral text.
 - The heat scale (`colors.heat`, five stops from dull ember through orange to pale white-hot) is only for training effort and progress. Never use it for decoration, headings or ordinary buttons. Heat always sits next to a number or label.
 - An exercise's muscles use `colors.muscleLevel` instead: cyan for Primary, green for Secondary 1, violet for Secondary 2 (approved by Ruhan, 2026-12-24). They glow steadily, never pulse, and always sit next to the level's name. Never use them for effort.
-- Exercises in the user's split use `colors.highlight` (red) for a star and an outline, always with the words "In your split" (or "In this day" while editing a day). It is not a heat stop and not the error color. Use it for nothing else, and never for text.
+- Exercises in the user's split use `colors.highlight` (red) for a star and an outline, always with the words "In your split". Only the exercises of the day being trained get it. It is not a heat stop and not the error color. Use it for nothing else, and never for text.
 - Unheated metal in the body map and the anvil uses `colors.steel`. Its `firstGlow` (dull red) sits below the coolest heat stop.
 - Primary buttons are pale steel (`colors.primary`). Secondary buttons are outlined.
 - Warnings (`colors.warning`) and errors (`colors.danger`) have their own colors and always show the word "Warning" or "Error" (use `InlineMessage`).
@@ -212,7 +212,7 @@ docs/             PROGRESS.md
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits, 7 lets split days share a list). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -239,10 +239,13 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 - **Secondary levels:** 1 works hard but isn't the target, 2 works less. Both count as half a set for now; step 10 decides whether that changes.
 - **Weight entry:** `total`, or `per_hand` for a pair (two dumbbells, or both sides of a cable crossover). A single dumbbell is a total. A barbell's total includes the bar.
 - **Routines:** a workout started from a routine copies its exercises and targets, so editing or deleting the routine never changes history. `workouts.routine_id` is optional.
-- **Splits:** an ordered set of 1 to 7 days (the app checks the 7; the database doesn't). Each day is a routine of its own, so two "Upper" days are told apart. `settings.active_split_id` is the one in use.
-  - **Next day** is worked out, never stored: the day after the last finished workout that belongs to the split, going round to the first.
+- **Splits:** an ordered set of 1 to 7 days (the app checks the 7; the database doesn't). Each day has a type: upper, lower, push, pull, legs, full body, rest or custom. `settings.active_split_id` is the one in use.
+  - **Exercise lists** are routines. Days of the same type share one, until "Make this day different" gives a day its own copy ("Upper B"). Custom days each have their own, and rest days have none. A list that no day uses is deleted.
+  - **Names:** a split names itself after its days ("Upper/Lower") until the user types a name. Clearing it goes back to that.
+  - **Next day** is worked out, never stored: the first training day after the one last finished, going round and skipping rest. `workouts.split_day_id` says which day a workout was from, because days can share a routine.
   - **Presets** (`src/splits/presets.ts`) are not in the database. Choosing one copies it, once per preset; choosing it again returns to that copy. Resetting replaces its days with new ones. The exercises, 2 sets, rep ranges (6–12 compound, 10–15 isolation) and RIR 2 (for "1 to 2") are product defaults, `needs source`. Never call a split optimal.
-  - A day from a preset's copy brings its exercises and targets into the workout. A split made by hand starts empty, and its exercises come first in "Add exercise".
+  - **A workout always starts empty.** The day's exercises come first in "Add exercise", highlighted, and bring their targets, if any, when added.
+  - **After the workout**, exercises with done sets that aren't on the day's list are offered for saving to it. Nothing is ever taken off a list because it was skipped.
   - Targets are only shown. A set exists only once it is entered.
 
 ### On the phone (SQLite)
@@ -254,9 +257,9 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `exercise_muscles` | exercise_id, muscle_key, role (primary, secondary), level (1 or 2 for secondary, empty for primary); each muscle once per exercise |
 | `routines` | name, notes |
 | `routine_exercises` | routine_id, exercise_id, position, notes, target_sets (1–20), target_rep_min and target_rep_max (1–100, min ≤ max), target_rir (0–5); targets optional |
-| `splits` | name, preset_key (which preset it is a copy of; empty if made by hand; one copy per preset) |
-| `split_days` | split_id, routine_id (each routine in one split), position |
-| `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional) |
+| `splits` | name, preset_key (which preset it is a copy of; empty if made by hand; one copy per preset), auto_name (0 or 1: it names itself) |
+| `split_days` | split_id, kind (upper, lower, push, pull, legs, full_body, rest, custom), routine_id (the exercise list; days may share it; empty only for rest), position |
+| `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional), split_day_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
 | `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0), active_split_id (optional) |
@@ -316,6 +319,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 1. 161 more built-in exercises, 248 in all (built).
 2. Splits: an ordered set of 1 to 7 days, each a routine, with presets (built). **This brings the routines part of step 9 of the 30-step plan forward**, so step 9 only covers what is left of it.
+   - 7.1: making a split on one screen, days that share a list, rest days, picking many exercises at once, and saving new exercises from a workout (built).
 3. Workout heat that depends on a set's place within its exercise.
 4. Last session's numbers beside the active set, and a rest timer with local notifications. This covers the previous-session half of roadmap 2.3.
 

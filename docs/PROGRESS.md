@@ -2,7 +2,64 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 7.1: Make your own split, fast (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. Also holds the two changes asked for when stage 2 was approved. **Not yet run on a phone.**
+
+**Taps** for Upper, Lower, Upper, Lower, Upper, Lower, Rest with 7 exercises per training day, counted from the screen the anvil opens:
+
+| | Before | Now |
+| --- | --- | --- |
+| Save the pattern | part of the total | 3 |
+| Fill both lists | part of the total | 20 |
+| Total | 81, plus typing 8 names | 23, no typing |
+
+**Built:**
+
+- **Changes from the stage 2 review:** workouts always start empty, and only that day's exercises are highlighted and first in "Add exercise".
+- **One screen to make or edit a split:** quick patterns, chips to add days, and buttons to move and remove them. It names itself. "Save split" works with no exercises. Changing the pattern asks first if picked exercises would be lost.
+- **Days of the same type share one list.** "Make this day different" gives one its own copy. Rest days have no list and are skipped.
+- **Picking exercises:** a list to tick, grouped by muscle, opening on the day's muscles with "Show all". Picks stay in a row above it. "Use suggestions", "Copy from another day" and "Name and order". Every tap saves itself. Suggestions and copies add to what is picked and take nothing out.
+- **After a workout** on a split day, new exercises are offered, ticked: "Save these to Upper?" with Save and Not now. Nothing is removed for being skipped.
+
+**Files changed:**
+
+- `src/db/migrations/0007_shared_days.ts`: day types, shared lists, rest days, `splits.auto_name` and `workouts.split_day_id`. Never edit after merge. Identical lists of the same type in one split are joined; ones that differ stay apart. A day someone had named "Rest" stays a custom day.
+- `src/db/splits.ts`: rewritten for the above. `src/splits/pattern.ts`: names, quick patterns, day muscles and what is new to a day. `plan.ts`, `presets.ts`, `src/library/search.ts` (groups).
+- `app/split/edit.tsx` replaces `new` and `[id]`; `app/split/day/[id].tsx` is now the list to tick. New: `SplitDayRow`, `PickedStrip`, `TickBox`, `SaveToDay`. Changed: `ExerciseList`, `SplitStart`, `WorkoutSummary`, `app/workout.tsx`, `useWorkout.ts`.
+- `src/db/testing/raw.ts`: fills old databases in upgrade tests.
+
+**How to test:**
+
+```sh
+git switch step/7-splits-and-rest
+npm install
+npm test
+npx expo start --clear
+```
+
+- Your splits from stage 2 are still there, with their exercises.
+- Press the anvil > **Change split** > **Make your own** (or straight to **Make your own** without a split) > **U L U L U L Rest** > **Save split**.
+- **Edit split** > **Day 1 · Upper**: tick exercises, search, tap **Show all**, then **Done**. Days 3 and 5 have them too.
+- **Day 3** > **Make this day different**: it becomes Upper B. Change it; Day 1 stays the same.
+- Leave Lower empty and start it. Do two exercises and finish: untick one, then **Save**. Start Lower again: the saved one is highlighted.
+
+**Checks done here:** 417 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests cover shared days, making one different, copying a list with it, rest and empty days, new patterns, saving from a workout, and upgrading a version 6 database with matching and differing lists, deleted days, and finished and open workouts. In headless Chrome at 360 × 640 and 390 × 844: the flows above, creating an exercise while picking, reset, delete, no console errors, every button on the builder and the list at least 44 points, and names and states for screen readers. "Log set" ends at 570 to 580 of 640.
+
+**Still to test on a phone:** the update on a phone's own database, how quick ticking feels, the keyboard over the list and the name field, Android's back button, VoiceOver and TalkBack, and the system's large text.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- **`needs source`:** the suggestions are the presets' exercises, so the same product defaults. Which muscles a day opens on is our judgment too. Neither is shown as science.
+- There are no suggestions for Full body and Custom days.
+- Days are moved with buttons, not by dragging.
+- A database opened on this branch can't be opened by an older branch (migration 7).
+
 ## Step 7, stage 2: Splits (2026-12-25, Ruhan)
+
+**Changed since:** see step 7.1 above. Days no longer bring exercises into the workout, only that day's are highlighted, and `split/new` and `split/[id]` are gone.
 
 On the same branch as stage 1, `step/7-splits-and-rest`. It brings the routines part of step 9 forward. **Not yet run on a phone.**
 
