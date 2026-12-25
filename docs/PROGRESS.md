@@ -2,6 +2,54 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 7, stage 4: Last session and rest timer (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.** This is the last stage of step 7.
+
+**Built:**
+
+- **Last session:** under the exercise name, the date and each set from the latest finished workout with a completed working set of it, as entered, with RIR. No warmups; drop sets are labelled. The set matching the one you are on is outlined with an arrow. It is one line that scrolls sideways, so many sets never push "Log set" down. With no history: "First time logging this".
+- **Rest timer:** logging a working or drop set starts it, in place of any running rest. Warmups, edits and undo don't. Deleting the set that started it stops it, and undoing that doesn't start it again.
+- 3:00 after compound exercises and 1:30 after isolation. Both can be changed in Settings, from 0:15 to 15:00.
+- Time left, −15 s, +15 s and Skip sit under "Log set". It also shows in the "Workout in progress" bar.
+- **The end time is in the database,** and the time left is always worked out from it.
+- **When rest ends:** with the app open, three even knocks and "Rest done". Otherwise a local notification. If rest ended while you were away, reopening the app doesn't buzz.
+- **Permission** is explained first, once, after the first rest starts. After "Not now" the timer still works in the app and it never asks again. The switch is in Settings.
+- **Development tools > Rest for 10 seconds.**
+
+**Files changed:**
+
+- `src/db/migrations/0008_rest_timer.ts`: the `rest_timer` table and three settings. Never edit after merge.
+- `src/db/rest.ts`, `src/db/lastSession.ts`: the queries. `src/workout/restRules.ts`, `lastSets.ts`: the rules, as pure functions.
+- `src/workout/rest.ts` (shared state), `restAlert.ts` (notifications; `restAlert.web.ts` does nothing), `src/components/RestKeeper.tsx` (says when rest is over, on any screen).
+- New: `RestBar`, `LastSets`, `TimeStepper`. Changed: `SetLogger`, `WorkoutBar`, `WorkoutDevTools`, `haptics.ts`, `app/settings.tsx`, `app/workout.tsx`, `app/_layout.tsx`, `useWorkout.ts`.
+- `src/workout/stage.ts`, `tokens.ts`: room for the two new rows. The smallest anvil is now 80 points, not 112.
+
+**How to test:** `npm install`, `npm test`, then `npx expo start --clear`.
+
+1. Add an exercise you never did: "First time logging this". Log a warmup: no rest. Log a set: rest starts, and the app explains alerts. Allow them.
+2. Try −15 s, +15 s and Skip. Log another set while resting. Close the workout: the bar shows the rest.
+3. Development tools > **Rest for 10 seconds**, and stay in the app: three knocks and "Rest done", no notification.
+4. The same, then lock the phone: one notification, and no second buzz on opening the app.
+5. Start a rest, force-close Expo Go and open it again: the time is right.
+6. Finish, start again with the same exercise: last session's sets show, and the mark moves as you log.
+
+**Checks done here:** 450 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844: starting, changing, stopping and restoring a rest (drop sets and compound exercises only in unit tests), "Rest done", Clear, the bar, Settings and last session's sets. Once the first set is logged, "Log set" stays in place when a rest starts, ends or is skipped. During a countdown only the time itself redraws. No console errors.
+
+**Not tested:** notifications, haptics, the permission question, locking and force-closing need a phone. So do VoiceOver, TalkBack and large text.
+
+**Dependencies added:** `expo-notifications` (with `npx expo install`). It plans a notification for when rest ends while the app is in the background, which nothing in the current stack can do. Local notifications run in Expo Go; remote push doesn't on Android, and we don't use it. It may print a warning about that in development.
+
+**Known issues:**
+
+- The rest lengths are product defaults, `needs source`. The app doesn't show them as science.
+- The anvil is smaller while logging, to make room: about 184 points instead of 240 on an 860-point-high phone.
+- The first time ever, "Log set" moves about 20 points when the RIR explanation closes after the first set. After that it stays put.
+- On very short screens the "Next exercise" button, and with tall safe areas the rest row, may need a scroll.
+- Android may deliver the notification some minutes late when the phone is asleep, because we don't ask for the exact-alarm permission. Decide that for the store build. "Force stop" in Android's settings cancels it.
+- Browsers get no notification.
+- A database opened on this branch can't be opened by older branches (migration 8).
+
 ## Step 7, stage 3: Heat per exercise (2026-12-25, Ruhan)
 
 On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.**

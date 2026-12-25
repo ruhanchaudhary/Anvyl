@@ -88,7 +88,8 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 
 Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one), and the split screens (choose a split, make or edit one, pick a day's exercises). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
-- While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today.
+- While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today. The bar also shows a running rest.
+- The active set shows the last finished workout with that exercise on one line that scrolls sideways, with the matching set marked. The rest timer sits under "Log set", and its place is kept when none runs, so the button doesn't move. `RestKeeper` (in the root layout) brings a rest back after a restart and says once when it ends: a haptic if the app is in front, else a local notification.
 - Closing a workout leaves it running. Finishing shows a short summary at `/workout?done=<id>`, so a refresh shows it again.
 - With no workout open, the workout screen first asks what to do today: the days of the split in use with the next one filled in (rest days are shown but can't be started), or, before there is a split, "Choose a split", "Make your own" and "Start without a split". The workout is created only when a day is picked, so closing leaves nothing behind.
 - Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
@@ -150,6 +151,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 - Press feedback starts on touch and never delays the action: a tone change, plus a short shrink on cards and stepper buttons. With reduce motion on, there is no shrink.
 - A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web. Logging a set gives a firmer one at lower RIR (`setHaptic`).
 - Logging a set that reaches a heat level for the first time in a workout plays one hammer strike (`burstHaptic`, sparks, a kick), instead of the set haptic. The rules are in `src/science/levelUp.ts`. Time, edits, undo and resuming never play it.
+- The end of a rest is three even knocks (`restHaptic`). It waits for a haptic that is playing, and logging a set cuts it short.
 - From Blazing up, the workout's background breathes with a dull ember glow (`src/visuals/backdrop/`), in time with the anvil: about every 4 seconds at Blazing and 2 at White-hot. It fades between states over 3 seconds. Nothing may flash near 3 times a second. Text and outlines stay at 4.5:1 at its brightest, so inside the workout outlines use `colors.borderOnGlow` (through `glowTheme`).
 - The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. A set's heat and flare depend on its RIR and on its place within its exercise: 100%, 90%, 65%, 20%, then nothing. Warmups take no place. From the 5th set there is only a light haptic. Never tell the user those sets are wasted. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
 
@@ -171,6 +173,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 | State | Zustand |
 | Animation | React Native's built-in `Animated` for small press feedback; react-native-reanimated when a step needs richer animation |
 | Haptics | expo-haptics |
+| Rest alerts | expo-notifications, only for local notifications planned on the phone. No remote push |
 | Body map and burning anvil | @shopify/react-native-skia 2.14 (the version Expo SDK 58 recommends; don't move to Skia 3 before an SDK step). Used through `SkiaPart`: the anvil by `Anvil` on Today and in the workout, the body map by `MuscleMap` |
 | Gestures | react-native-gesture-handler |
 | Icons and logo | react-native-svg |
@@ -212,12 +215,12 @@ docs/             PROGRESS.md
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits, 7 lets split days share a list). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits, 7 lets split days share a list, 8 adds the rest timer). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
 - **IDs** are lower-case UUIDs made on the device (`expo-crypto`), so records can sync later without clashing.
-- **Sync columns:** every table except `muscles`, `settings` and `schema_migrations` has `id`, `created_at`, `updated_at` and `deleted_at`. `settings` has `created_at` and `updated_at`.
+- **Sync columns:** every table except `muscles`, `settings`, `rest_timer` and `schema_migrations` has `id`, `created_at`, `updated_at` and `deleted_at`. `settings` has `created_at` and `updated_at`.
 - **Deletes are soft:** they set `deleted_at`. Deleting a workout also marks its exercises and sets, at the same time. Every query skips deleted rows, and anything whose workout is deleted.
 - **Times** are UTC ISO text with milliseconds (`2026-12-23T18:04:05.123Z`). Each workout also stores the user's `local_date` (`YYYY-MM-DD`), and weeks and history use that date, never the UTC one.
 - **Weight** is stored exactly as entered, with its unit (`kg` or `lb`). Saved data is never converted; conversion happens only in `src/science/`. A weight always has a unit, and no weight means no unit. What weight means depends on the exercise's load type:
@@ -262,7 +265,8 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional), split_day_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
-| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0), active_split_id (optional) |
+| `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0), active_split_id (optional), rest_compound_seconds (15–900, default 180), rest_isolation_seconds (15–900, default 90), rest_alert (ask, on or off; default ask) |
+| `rest_timer` | at most one row: workout_id, set_id (the set that started it; empty for the development button), ends_at. Only on this phone, and really deleted when the rest is skipped or its workout or set goes |
 | `schema_migrations` | id, name, applied_at |
 
 Not built yet: `workout_photos` (id, workout_id, local_uri) with the end-of-session card, and `nutrition_days` (local_date, calories, protein_g, carbs_g, fat_g) with nutrition. Muscles get a `body_map_region` when the body map needs one.
@@ -321,7 +325,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 2. Splits: an ordered set of 1 to 7 days, each a routine, with presets (built). **This brings the routines part of step 9 of the 30-step plan forward**, so step 9 only covers what is left of it.
    - 7.1: making a split on one screen, days that share a list, rest days, picking many exercises at once, and saving new exercises from a workout (built).
 3. Workout heat that depends on a set's place within its exercise (built).
-4. Last session's numbers beside the active set, and a rest timer with local notifications. This covers the previous-session half of roadmap 2.3.
+4. Last session's numbers beside the active set, and a rest timer with local notifications (built). This covers the previous-session half of roadmap 2.3.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 
