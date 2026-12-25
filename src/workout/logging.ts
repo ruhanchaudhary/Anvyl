@@ -1,4 +1,5 @@
 import type { WorkoutDetail } from '../db/history';
+import type { HeatSet } from '../science/workoutHeat';
 import type { LoadType, Rir, SetRecord, SetType, WeightUnit } from '../db/types';
 
 /** The set being entered or edited. A weight always has a unit here, even while it is empty. */
@@ -9,6 +10,10 @@ export type SetDraft = {
   rir: Rir | null;
   setType: SetType;
 };
+
+/** Every set with its exercise, for `workoutHeat`. */
+export const heatSets = (workout: WorkoutDetail): HeatSet[] =>
+  workout.exercises.flatMap(({ exerciseId, sets }) => sets.map((s) => ({ ...s, exerciseId })));
 
 type SetLike = Pick<SetRecord, 'weight' | 'weightUnit' | 'reps' | 'rir' | 'setType'>;
 

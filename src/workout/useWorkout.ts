@@ -32,7 +32,7 @@ import {
 } from '../db';
 import { useDatabase } from '../db/useDatabase';
 import { workoutHeat } from '../science/workoutHeat';
-import { minutesBetween, type SetDraft } from './logging';
+import { heatSets, minutesBetween, type SetDraft } from './logging';
 import { updateSession } from './session';
 
 /** Time adds heat slowly, so this is often enough. */
@@ -231,9 +231,7 @@ export function useProgress(workout: WorkoutDetail | null): { heat: number; minu
   }, []);
   const live = workout !== null && workout.workout.endedAt === null;
   const startedAt = new Date(live ? workout.workout.startedAt : now);
-  const heat = live
-    ? workoutHeat({ startedAt, now, sets: workout.exercises.flatMap((e) => e.sets) })
-    : 0;
+  const heat = live ? workoutHeat({ startedAt, now, sets: heatSets(workout) }) : 0;
   const minutes = minutesBetween(startedAt, now);
   useEffect(() => {
     if (live) updateSession({ open: true, heat, minutes });

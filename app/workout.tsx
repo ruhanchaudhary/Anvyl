@@ -26,7 +26,7 @@ import type { WeightUnit } from '../src/db';
 import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
-import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
+import { heatLevel, nextPlace, setFlare, workoutHeat } from '../src/science/workoutHeat';
 import { newToDay } from '../src/splits/pattern';
 import { planOrder } from '../src/splits/plan';
 import { useTheme, type Theme } from '../src/theme';
@@ -39,6 +39,7 @@ import {
   doneSets,
   draftOf,
   durationText,
+  heatSets,
   moved,
   nextDraft,
   sameDraft,
@@ -87,11 +88,13 @@ export default function WorkoutScreen() {
   const reduceMotion = useReducedMotion();
   /**
    * The anvil and the phone answer at once, before the save finishes. `level` is the level this set
-   * reached for the first time, if any.
+   * reached for the first time, if any. A strength of 0 gives a light tap and nothing to see.
    */
   const react = useCallback(
     (setStrength: number, level: number | null) => {
       wake();
+      // `setHaptic` is at its lightest here.
+      if (setStrength === 0) return setHaptic(0);
       if (level === null) {
         setHaptic(setStrength);
       } else {
@@ -194,9 +197,11 @@ export default function WorkoutScreen() {
         const now = new Date();
         const heatWith = (sets: Parameters<typeof workoutHeat>[0]['sets']) =>
           workoutHeat({ startedAt: new Date(state.workout.workout.startedAt), now, sets });
-        const sets = state.workout.exercises.flatMap((e) => e.sets);
-        const after = heatWith([...sets, { ...draft, completedAt: now.toISOString() }]);
-        react(setFlare(draft), noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
+        const sets = heatSets(state.workout);
+        const { exerciseId } = active;
+        const after = heatWith([...sets, { ...draft, exerciseId, completedAt: now.toISOString() }]);
+        const strength = setFlare(draft, nextPlace(sets, exerciseId));
+        react(strength, noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
         rememberRir();
         setExplaining(false);
         await actions.logSet(active.id, draft);

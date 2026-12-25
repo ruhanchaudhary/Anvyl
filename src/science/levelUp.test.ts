@@ -3,7 +3,10 @@ import { LEVEL_INDEX, levelIndex, logHeat, seeHeat, type Reached } from './level
 import { HEAT_LEVELS, workoutHeat, type HeatSet } from './workoutHeat';
 
 const start = new Date('2026-12-21T10:00:00.000Z');
+let exercises = 0;
+/** Each set is of a new exercise, so all of them add their full heat. */
 const set = (rir: Rir | null): HeatSet => ({
+  exerciseId: `exercise ${exercises++}`,
   setType: 'working',
   rir,
   completedAt: '2026-12-21T10:05:00.000Z',
@@ -129,6 +132,15 @@ describe('level-up bursts', () => {
     const again = workout('a', [], first.reached());
     expect([again.log(0), again.log(0)]).toEqual([null, null]);
     expect(again.level()).toBe(LEVEL_INDEX.warm);
+  });
+
+  it('plays nothing from the 5th set of an exercise, which adds no heat', () => {
+    const same = (n: number) => Array.from({ length: n }, () => ({ ...set(0), exerciseId: 'a' }));
+    const [four, five] = [4, 5].map((n) =>
+      workoutHeat({ startedAt: start, now: start, sets: same(n) }),
+    );
+    expect(five).toBe(four);
+    expect(logHeat(null, 'a', four ?? 0, five ?? 1).burst).toBeNull();
   });
 
   it('starts over for the next workout', () => {

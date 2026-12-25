@@ -49,6 +49,12 @@ describe('demo workouts, through the real heat function', () => {
     expect(heatLevel(heatAt('easy', 1)).name).toBe('Warm');
   });
 
+  it('names an exercise for every set, with as many as each plan has', () => {
+    const count = (kind: DemoKind) =>
+      new Set(demoMoment(kind, DEMO_SECONDS).sets.map((s) => s.exerciseId)).size;
+    expect(DEMO_KINDS.map(count)).toEqual([4, 5, 8]);
+  });
+
   it('has every set done by the end, and none at the start', () => {
     for (const kind of DEMO_KINDS) {
       expect(demoMoment(kind, 0).sets).toHaveLength(0);

@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { workoutHeat } from '../science/workoutHeat';
+import { HEAT_PER_WORKING_SET, workoutHeat } from '../science/workoutHeat';
 import { getWorkoutDetail } from './history';
 import { getLiveWorkout } from './live';
 import {
@@ -120,6 +120,20 @@ describe('deleting and undoing', () => {
     expect(detail?.exercises.map((e) => e.id)).toEqual([itemId, other.id]);
     expect(await reps()).toEqual([2, 3]);
   });
+});
+
+it('counts places by exercise, also when it is in the workout twice', async () => {
+  await log(1, 2);
+  const two = (await heat()) ?? 0;
+  const bench = (await getWorkoutDetail(db, workoutId))?.exercises[0]?.exerciseId ?? '';
+  const again = await addWorkoutExercise(db, workoutId, bench);
+  await logSet(db, again.id, set(3));
+  const other = await addWorkoutExercise(db, workoutId, (await squat(db)).id);
+  const three = (await heat()) ?? 0;
+  await logSet(db, other.id, set(4));
+  const first = HEAT_PER_WORKING_SET[0];
+  expect(three - two).toBeCloseTo(first * 0.65);
+  expect(((await heat()) ?? 0) - three).toBeCloseTo(first);
 });
 
 it('changes heat when a set is edited, but not when sets are reordered', async () => {

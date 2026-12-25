@@ -9,7 +9,7 @@ import type { Rir } from '../db/types';
  */
 
 /**
- * Heat from one completed working set. Closer to failure is hotter. 5 means "5 or more".
+ * Heat from the first working set of an exercise (see `PLACE_SHARE`). Closer to failure is hotter. 5 means "5 or more".
  * Set so that about 11 sets at RIR 0 to 1 (say 8 or 9 exercises with 1 or 2 sets each) reach
  * White-hot within an hour, as Ruhan asked on 2026-12-24.
  */
@@ -29,6 +29,15 @@ export const HEAT_PER_WARMUP = 0.004;
  * there are, an easy workout can't reach the top level.
  */
 export const LIGHT_SETS_HEAT_MAX = 0.3;
+
+/**
+ * How much of its heat and flare a set keeps, by its place within its exercise: 1st, 2nd, 3rd, 4th.
+ * Later ones add none, so moving on to another exercise heats the anvil more. A product choice like
+ * the rest: never tell the user that later sets are wasted.
+ */
+export const PLACE_SHARE = [1, 0.9, 0.65, 0.2] as const;
+/** `place` counts from 1. */
+export const placeShare = (place: number): number => PLACE_SHARE[place - 1] ?? 0;
 
 /** Time adds heat evenly up to this many minutes, and none after. */
 export const TIME_HEAT_MINUTES = 60;
@@ -57,7 +66,7 @@ export const FLARE_PER_WORKING_SET: Readonly<Record<Rir, number>> = {
 export const FLARE_BLANK_RIR = 0.35;
 export const FLARE_WARMUP = 0.25;
 
-export type HeatSet = Pick<LiveSet, 'setType' | 'rir' | 'completedAt'>;
+export type HeatSet = Pick<LiveSet, 'exerciseId' | 'setType' | 'rir' | 'completedAt'>;
 export type HeatInput = {
   startedAt: Date;
   now: Date;
@@ -66,18 +75,44 @@ export type HeatInput = {
 };
 
 /**
+ * Each done set with its place within its exercise, in the order they were done. Coming back to an
+ * exercise continues its count, also if it is in the workout twice. Warmups take no place (null).
+ */
+function withPlaces(sets: readonly HeatSet[]): { set: HeatSet; place: number | null }[] {
+  const counts = new Map<string, number>();
+  return sets
+    .flatMap((set) => (set.completedAt === null ? [] : [{ set, at: set.completedAt }]))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({ set }) => {
+      if (set.setType === 'warmup') return { set, place: null };
+      const place = (counts.get(set.exerciseId) ?? 0) + 1;
+      counts.set(set.exerciseId, place);
+      return { set, place };
+    });
+}
+
+/** The place the next working or drop set of an exercise would take, counting from 1. */
+export function nextPlace(sets: readonly HeatSet[], exerciseId: string): number {
+  const taken = withPlaces(sets).filter((s) => s.place !== null && s.set.exerciseId === exerciseId);
+  return taken.length + 1;
+}
+
+/**
  * Drop sets are treated like working sets here. That is only about the glow: whether they count in
  * the training math is still open (A7 in PROJECT.md).
  */
 export function workoutHeat({ startedAt, now, sets }: HeatInput): number {
   let hard = 0;
   let light = 0;
-  for (const set of sets) {
-    if (set.completedAt === null) continue;
-    if (set.setType === 'warmup') light += HEAT_PER_WARMUP;
-    else if (set.rir === null) light += HEAT_PER_BLANK_RIR_SET;
-    else if (set.rir >= 4) light += HEAT_PER_WORKING_SET[set.rir];
-    else hard += HEAT_PER_WORKING_SET[set.rir];
+  for (const { set, place } of withPlaces(sets)) {
+    if (place === null) {
+      light += HEAT_PER_WARMUP;
+      continue;
+    }
+    const share = placeShare(place);
+    if (set.rir === null) light += HEAT_PER_BLANK_RIR_SET * share;
+    else if (set.rir >= 4) light += HEAT_PER_WORKING_SET[set.rir] * share;
+    else hard += HEAT_PER_WORKING_SET[set.rir] * share;
   }
   const minutes = (now.getTime() - startedAt.getTime()) / 60_000;
   // A clock set back gives a negative time, which counts as none.
@@ -91,7 +126,9 @@ export function heatLevel(heat: number): HeatLevel {
   return level;
 }
 
-export function setFlare(set: Pick<HeatSet, 'setType' | 'rir'>): number {
+/** `place` is from `nextPlace`. 0 means no flare at all. */
+export function setFlare(set: Pick<HeatSet, 'setType' | 'rir'>, place: number): number {
   if (set.setType === 'warmup') return FLARE_WARMUP;
-  return set.rir === null ? FLARE_BLANK_RIR : FLARE_PER_WORKING_SET[set.rir];
+  const flare = set.rir === null ? FLARE_BLANK_RIR : FLARE_PER_WORKING_SET[set.rir];
+  return flare * placeShare(place);
 }

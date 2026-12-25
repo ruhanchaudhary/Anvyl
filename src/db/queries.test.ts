@@ -208,7 +208,7 @@ describe('getSetsBetween', () => {
 });
 
 describe('getLiveWorkout', () => {
-  it('returns the start time and each set type, RIR and completed time in order', async () => {
+  it("returns the start time and each set's exercise, type, RIR and completed time in order", async () => {
     const [b, s] = [await bench(db), await squat(db)];
     const w = await createWorkout(db);
     const first = await addWorkoutExercise(db, w.id, b.id);
@@ -226,10 +226,10 @@ describe('getLiveWorkout', () => {
     await deleteSet(db, gone.id);
 
     const live = await getLiveWorkout(db);
-    expect(live?.sets.map((x) => [x.setType, x.rir, x.completedAt])).toEqual([
-      ['warmup', null, '2026-12-21T10:10:00.000Z'],
-      ['working', 5, null],
-      ['working', 0, '2026-12-21T10:10:00.000Z'],
+    expect(live?.sets.map((x) => [x.exerciseId, x.setType, x.rir, x.completedAt])).toEqual([
+      [b.id, 'warmup', null, '2026-12-21T10:10:00.000Z'],
+      [b.id, 'working', 5, null],
+      [s.id, 'working', 0, '2026-12-21T10:10:00.000Z'],
     ]);
   });
 
