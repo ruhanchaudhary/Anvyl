@@ -16,19 +16,24 @@ import type { Routine, RoutineExercise, Targets } from './types';
 
 export type RoutineWithExercises = { routine: Routine; exercises: RoutineExercise[] };
 
-export function createRoutine(
+type RoutineInput = { name: string; notes?: string | null };
+
+export async function createRoutineTx(
   db: Db,
-  input: { name: string; notes?: string | null },
+  tx: SqlExecutor,
+  input: RoutineInput,
 ): Promise<Routine> {
-  return db.driver.transaction(async (tx) => {
-    const id = db.newId();
-    const now = nowIso(db);
-    await tx.run(
-      'INSERT INTO routines (id, name, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-      [id, input.name.trim(), input.notes ?? null, now, now],
-    );
-    return mustReadRoutine(tx, id);
-  });
+  const id = db.newId();
+  const now = nowIso(db);
+  await tx.run(
+    'INSERT INTO routines (id, name, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+    [id, input.name.trim(), input.notes ?? null, now, now],
+  );
+  return mustReadRoutine(tx, id);
+}
+
+export function createRoutine(db: Db, input: RoutineInput): Promise<Routine> {
+  return db.driver.transaction((tx) => createRoutineTx(db, tx, input));
 }
 
 /** A routine with its exercises in order, or null if it doesn't exist or is deleted. */
@@ -74,20 +79,22 @@ export function updateRoutine(
  * Soft-deletes a routine and its exercises. Workouts started from it keep their `routine_id` and
  * their own copies of its targets, so they are unchanged.
  */
+export async function deleteRoutineTx(db: Db, tx: SqlExecutor, id: string): Promise<void> {
+  const now = nowIso(db);
+  const { changes } = await tx.run(
+    'UPDATE routines SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
+    [now, now, id],
+  );
+  if (changes === 0) throw new NotFoundError('Routine', id);
+  await tx.run(
+    `UPDATE routine_exercises SET deleted_at = ?, updated_at = ?
+     WHERE routine_id = ? AND deleted_at IS NULL`,
+    [now, now, id],
+  );
+}
+
 export function deleteRoutine(db: Db, id: string): Promise<void> {
-  return db.driver.transaction(async (tx) => {
-    const now = nowIso(db);
-    const { changes } = await tx.run(
-      'UPDATE routines SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
-      [now, now, id],
-    );
-    if (changes === 0) throw new NotFoundError('Routine', id);
-    await tx.run(
-      `UPDATE routine_exercises SET deleted_at = ?, updated_at = ?
-       WHERE routine_id = ? AND deleted_at IS NULL`,
-      [now, now, id],
-    );
-  });
+  return db.driver.transaction((tx) => deleteRoutineTx(db, tx, id));
 }
 
 export type RoutineExerciseInput = { notes?: string | null; targets?: Partial<Targets> };
@@ -99,32 +106,40 @@ export function addRoutineExercise(
   exerciseId: string,
   input: RoutineExerciseInput = {},
 ): Promise<RoutineExercise> {
-  return db.driver.transaction(async (tx) => {
-    await mustReadRoutine(tx, routineId);
-    const exercise = await tx.first<{ id: string }>(
-      'SELECT id FROM exercises WHERE id = ? AND deleted_at IS NULL',
-      [exerciseId],
-    );
-    if (exercise === null) throw new NotFoundError('Exercise', exerciseId);
-    const id = db.newId();
-    const now = nowIso(db);
-    await tx.run(
-      `INSERT INTO routine_exercises (id, routine_id, exercise_id, position, notes,
+  return db.driver.transaction((tx) => addRoutineExerciseTx(db, tx, routineId, exerciseId, input));
+}
+
+export async function addRoutineExerciseTx(
+  db: Db,
+  tx: SqlExecutor,
+  routineId: string,
+  exerciseId: string,
+  input: RoutineExerciseInput,
+): Promise<RoutineExercise> {
+  await mustReadRoutine(tx, routineId);
+  const exercise = await tx.first<{ id: string }>(
+    'SELECT id FROM exercises WHERE id = ? AND deleted_at IS NULL',
+    [exerciseId],
+  );
+  if (exercise === null) throw new NotFoundError('Exercise', exerciseId);
+  const id = db.newId();
+  const now = nowIso(db);
+  await tx.run(
+    `INSERT INTO routine_exercises (id, routine_id, exercise_id, position, notes,
          target_sets, target_rep_min, target_rep_max, target_rir, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        routineId,
-        exerciseId,
-        await nextPosition(tx, ROUTINE_EXERCISES, routineId),
-        input.notes ?? null,
-        ...targetValues(input.targets),
-        now,
-        now,
-      ],
-    );
-    return mustReadRoutineExercise(tx, id);
-  });
+    [
+      id,
+      routineId,
+      exerciseId,
+      await nextPosition(tx, ROUTINE_EXERCISES, routineId),
+      input.notes ?? null,
+      ...targetValues(input.targets),
+      now,
+      now,
+    ],
+  );
+  return mustReadRoutineExercise(tx, id);
 }
 
 /** Replaces the targets given; a target left out keeps its value, `null` clears it. */

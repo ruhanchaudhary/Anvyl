@@ -8,6 +8,7 @@ export * from './workouts';
 export * from './sets';
 export * from './logging';
 export * from './routines';
+export * from './splits';
 export * from './settings';
 export * from './history';
 export * from './live';

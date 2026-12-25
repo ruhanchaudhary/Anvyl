@@ -150,6 +150,13 @@ export type Routine = Synced & {
   notes: string | null;
 };
 
+/** An ordered set of days. Each day is a routine. */
+export type Split = Synced & {
+  name: string;
+  /** The preset this is a copy of, or null if the user made it. */
+  presetKey: string | null;
+};
+
 export type RoutineExercise = Synced & {
   routineId: string;
   exerciseId: string;

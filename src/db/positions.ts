@@ -5,7 +5,8 @@ import { InvalidOperationError } from './errors';
 export type Ordered =
   | { table: 'workout_exercises'; parent: 'workout_id' }
   | { table: 'sets'; parent: 'workout_exercise_id' }
-  | { table: 'routine_exercises'; parent: 'routine_id' };
+  | { table: 'routine_exercises'; parent: 'routine_id' }
+  | { table: 'split_days'; parent: 'split_id' };
 
 /** The position after the last live row, or 0 for the first. */
 export async function nextPosition(tx: SqlExecutor, o: Ordered, parentId: string): Promise<number> {
@@ -61,4 +62,5 @@ export async function reorder(
 
 export const WORKOUT_EXERCISES: Ordered = { table: 'workout_exercises', parent: 'workout_id' };
 export const SETS: Ordered = { table: 'sets', parent: 'workout_exercise_id' };
+export const SPLIT_DAYS: Ordered = { table: 'split_days', parent: 'split_id' };
 export const ROUTINE_EXERCISES: Ordered = { table: 'routine_exercises', parent: 'routine_id' };
