@@ -54,6 +54,12 @@ export function flaredHeat(heat: number, flare: number): number {
   return Math.max(heat, Math.min(heat + flare * FLARE_HEAT, MIST_FROM));
 }
 
+/**
+ * The least time between two flares, in seconds. However fast sets are logged, the light can't
+ * flash often enough to be a risk (the limit is 3 flashes a second).
+ */
+export const FLARE_GAP = 0.7;
+
 /** How strongly a muscle pulses: only the hottest do, easing in above 0.7. */
 export function pulseShare(heat: number): number {
   'worklet';

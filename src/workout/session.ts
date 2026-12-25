@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { logHeat, seeHeat, type Reached } from '../science/levelUp';
+
 /** Where an anvil sits, in window coordinates, so the workout can lift it from there. */
 export type AnvilPlace = { centerX: number; centerY: number; size: number };
 
@@ -39,6 +41,21 @@ export const getSession = () => session;
 export function updateSession(changes: Partial<Session>): void {
   session = { ...session, ...changes };
   for (const listener of listeners) listener();
+}
+
+/** Outlives the workout screen, so closing and opening it can't play a level's burst twice. */
+let reached: Reached | null = null;
+
+/** Notes the level a workout is at, without a burst. */
+export function noteHeat(workoutId: string, heat: number): void {
+  reached = seeHeat(reached, workoutId, heat);
+}
+
+/** Notes a logged set. Gives the level to celebrate, or null. */
+export function noteLoggedSet(workoutId: string, before: number, after: number): number | null {
+  const result = logHeat(reached, workoutId, before, after);
+  reached = result.reached;
+  return result.burst;
 }
 
 function subscribe(listener: () => void) {

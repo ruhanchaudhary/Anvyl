@@ -8,7 +8,6 @@ import { missing, type SetDraft } from '../workout/logging';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Chip } from './Chip';
-import { IconButton } from './IconButton';
 import { NumberStepper } from './NumberStepper';
 import { RirPicker } from './RirPicker';
 
@@ -28,7 +27,8 @@ export type SetLoggerProps = {
     onUp?: () => void;
     onDown?: () => void;
   };
-  onAddExercise: () => void;
+  /** Shown under the set controls. Left out until the first set is logged. */
+  next?: { label: string; onPress: () => void };
   rirExplained: boolean;
   onExplainRir: () => void;
 };
@@ -44,7 +44,7 @@ export function SetLogger({
   onChange,
   onSave,
   editing,
-  onAddExercise,
+  next,
   rirExplained,
   onExplainRir,
 }: SetLoggerProps) {
@@ -71,7 +71,6 @@ export function SetLogger({
         <AppText variant="label" tone="muted">
           {editing ? `Editing set ${setNumber}` : `Set ${setNumber}`}
         </AppText>
-        <IconButton icon="plus" accessibilityLabel="Add exercise" onPress={onAddExercise} />
       </View>
       <NumberStepper
         label={weightLabel(exercise)}
@@ -138,6 +137,11 @@ export function SetLogger({
           />
         </View>
       ) : null}
+      {next ? (
+        <View style={styles.next}>
+          <Button label={next.label} variant="secondary" onPress={next.onPress} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -148,5 +152,7 @@ const makeStyles = (t: Theme) =>
     heading: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
     fill: { flex: 1 },
     save: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
+    // With the usual gap, 32 points: far enough that a tired hand can't hit it for "Log set".
+    next: { marginTop: t.space.lg },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
   });

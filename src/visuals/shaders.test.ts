@@ -1,6 +1,7 @@
 import CanvasKitInit from 'canvaskit-wasm/bin/full/canvaskit';
 
 import { anvilShader } from './anvil/shader';
+import { backdropShader } from './backdrop/shader';
 import { muscleShader } from './body/muscleShader';
 
 // Compiles the shaders with the same Skia that draws them on web. A typing mistake in a shader
@@ -8,6 +9,7 @@ import { muscleShader } from './body/muscleShader';
 describe('shaders', () => {
   it.each([
     ['anvil', anvilShader],
+    ['workout background', backdropShader],
     ['muscles by heat', (lite: boolean) => muscleShader(lite, 'heat')],
     ['muscles by level', (lite: boolean) => muscleShader(lite, 'levels')],
   ] as const)('%s compiles, in full and in lite', async (_name, source) => {

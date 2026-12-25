@@ -1,16 +1,22 @@
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { PixelRatio, View } from 'react-native';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { useTheme } from '../../theme';
-import { approach, clamp01, flaredHeat, hexToRgb } from '../heat';
+import { approach, clamp01, FLARE_GAP, flaredHeat, hexToRgb } from '../heat';
 import { ANVIL_MARK_SHARE, type Look } from '../presets';
 import { useFrameLoop, type FrameStats } from '../useFrameLoop';
 import { anvilShader } from './shader';
 
 /** A brief burst on top of the heat. A new `id` starts one; `strength` is 0 to 1. */
 export type Flare = { id: number; strength: number };
+
+/** The anvil's pulse, for anything that moves in time with it. The anvil writes it. */
+export type Pulse = {
+  /** -1 to 1, and 0 when calm or with reduce motion. */
+  breath: SharedValue<number>;
+};
 
 export type BurningAnvilProps = {
   /** 0 (cold steel) to 1 (white-hot). */
@@ -30,6 +36,7 @@ export type BurningAnvilProps = {
   calm?: boolean;
   /** Changes heat very slowly, like metal left to cool. */
   cooling?: boolean;
+  pulse?: Pulse;
   onStats?: (stats: SharedValue<FrameStats>) => void;
 };
 
@@ -42,6 +49,8 @@ const FLARE_FADE = 0.55;
 /** How much a flare adds to the pulse, which brightens metal that is already hot. */
 const FLARE_BEAT = 1.6;
 const CALM_FLOW = 0.9;
+/** Eases a change of pulse speed, so the pulse never skips. */
+const PULSE_FLOW = 1;
 const MARK_SIZE = 48;
 
 type Effect = NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>;
@@ -69,6 +78,7 @@ export function BurningAnvil({
   flare = null,
   calm = false,
   cooling = false,
+  pulse,
   onStats,
 }: BurningAnvilProps) {
   const { colors } = useTheme();
@@ -88,8 +98,12 @@ export function BurningAnvil({
   const shownFlare = useSharedValue(0);
   const flareId = flare?.id;
   const flareStrength = flare?.strength ?? 0;
+  const flaredAt = useRef(-Infinity);
   useEffect(() => {
     if (flareId === undefined || reduceMotion) return;
+    const now = performance.now() / 1000;
+    if (now - flaredAt.current < FLARE_GAP) return;
+    flaredAt.current = now;
     flareGoal.set(Math.max(flareGoal.get(), clamp01(flareStrength)));
   }, [flareId, flareStrength, reduceMotion, flareGoal]);
   const goalEnergy = useSharedValue(calm ? 0 : 1);
@@ -98,7 +112,9 @@ export function BurningAnvil({
   const phase = useSharedValue(0);
   const time = useSharedValue(0);
   const skipped = useSharedValue(0);
-  const pulseRate = (look.pulseSpeed / 60) * Math.PI * 2;
+  const pulseSpeed = look.pulseSpeed;
+  const shownSpeed = useSharedValue(pulseSpeed);
+  const breath = pulse?.breath;
 
   const step = useCallback(
     (seconds: number) => {
@@ -114,9 +130,14 @@ export function BurningAnvil({
       if (energy.get() !== goalEnergy.get()) {
         energy.set(approach(energy.get(), goalEnergy.get(), seconds, CALM_FLOW));
       }
+      const speed = approach(shownSpeed.get(), pulseSpeed, seconds, PULSE_FLOW);
+      if (shownSpeed.get() !== speed) shownSpeed.set(speed);
       const moving = shown !== target || flaring;
       // Cold steel, calm or reduce motion: nothing changes, so nothing is redrawn.
-      if (reduceMotion || (shown < 0.01 && !flaring) || energy.get() === 0) return;
+      if (reduceMotion || (shown < 0.01 && !flaring) || energy.get() === 0) {
+        if (breath && breath.get() !== 0) breath.set(0);
+        return;
+      }
       const waited = skipped.get() + seconds;
       if (lite && !moving && waited < 1 / 35) {
         skipped.set(waited);
@@ -124,8 +145,9 @@ export function BurningAnvil({
       }
       skipped.set(0);
       const pace = waited * energy.get();
-      phase.set((phase.get() + pace * pulseRate) % (Math.PI * 2));
+      phase.set((phase.get() + pace * (speed / 60) * Math.PI * 2) % (Math.PI * 2));
       time.set(time.get() + pace);
+      breath?.set(Math.sin(phase.get()) * energy.get());
     },
     [
       goalHeat,
@@ -137,7 +159,9 @@ export function BurningAnvil({
       phase,
       time,
       skipped,
-      pulseRate,
+      pulseSpeed,
+      shownSpeed,
+      breath,
       reduceMotion,
       lite,
       flow,
@@ -172,11 +196,11 @@ export function BurningAnvil({
   const uniforms = useDerivedValue(() => {
     const burst = reduceMotion ? 0 : shownFlare.get();
     const h = flaredHeat(shownHeat.get(), burst);
-    const pulse = reduceMotion ? 0 : Math.sin(phase.get()) * h * h * 0.6 * energy.get();
+    const beat = reduceMotion ? 0 : Math.sin(phase.get()) * h * h * 0.6 * energy.get();
     return {
       ...fixed,
       uHeat: h,
-      uBeat: pulse + burst * FLARE_BEAT,
+      uBeat: beat + burst * FLARE_BEAT,
       uTime: time.get(),
     };
   });

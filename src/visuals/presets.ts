@@ -22,6 +22,9 @@ export const LOOK_RANGES: Record<keyof Look, { min: number; max: number; step: n
 export const BODY_LOOK_DEFAULT: Look = { pulseSpeed: 20, glowSize: 0.45, mist: 0 };
 export const ANVIL_LOOK_DEFAULT: Look = { pulseSpeed: 16, glowSize: 0.5, mist: 0.5 };
 
+/** Pulses per minute at White-hot, in time with the workout's glow. Asked for by Ruhan in 6.1. */
+export const WHITE_HOT_PULSE_SPEED = 30;
+
 /** The anvil mark's 48-unit grid takes this share of its canvas, leaving room for the light. */
 export const ANVIL_MARK_SHARE = 0.7;
 

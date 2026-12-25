@@ -1,3 +1,4 @@
+import { logHeat, type Reached } from '../science/levelUp';
 import { heatLevel, workoutHeat } from '../science/workoutHeat';
 import { DEMO_KINDS, DEMO_PLANS, DEMO_SECONDS, demoMoment, type DemoKind } from './demo';
 
@@ -22,6 +23,25 @@ describe('demo workouts, through the real heat function', () => {
     expect(heatLevel(heatAt('hard', 1)).name).toBe('White-hot');
     expect(heatLevel(heatAt('hard', 0.8)).name).not.toBe('White-hot');
     expect(heatLevel(heatAt('hard', 0.96)).name).toBe('White-hot');
+  });
+
+  it('a hard one plays every burst, whenever the ticks fall', () => {
+    for (let offset = 0; offset < 0.2; offset += 0.02) {
+      const bursts: number[] = [];
+      let reached: Reached | null = null;
+      let done = 0;
+      for (let s = offset; s < DEMO_SECONDS + 0.2; s += 0.2) {
+        const moment = demoMoment('hard', s);
+        if (moment.sets.length > done) {
+          const before = workoutHeat({ ...moment, sets: moment.sets.slice(0, done) });
+          const result = logHeat(reached, 'demo', before, workoutHeat(moment));
+          reached = result.reached;
+          if (result.burst !== null) bursts.push(result.burst);
+        }
+        done = moment.sets.length;
+      }
+      expect(bursts).toEqual([1, 2, 3, 4]);
+    }
   });
 
   it('a normal one gets hot but not to the top, and an easy one stays warm', () => {

@@ -2,6 +2,64 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 6.1: Workout feel (2026-12-25, Ruhan)
+
+Built on `step/6-live-workout`, so merge that first. **Not yet run on a phone.**
+
+**Built:**
+
+- **Level-up burst:** the set that first reaches a level strikes the anvil. Sparks and a little dust fly off the face, fall and fade within a second, and the anvil kicks and flares. It grows from Warm to White-hot. The haptic is one heavy hit, then 2, 2, 3 or 4 fading taps, and it replaces the set haptic.
+- **When it plays:** once per level per workout, only for logging a set. Heat from time, an edit, undo or resuming never plays it, and uses up that level. A set that jumps two levels plays the higher one.
+- **Background:** a dull ember glow from Blazing up, about every 4 seconds, and stronger and deeper every 2 seconds at White-hot. It fades between states over 3 seconds and goes still with the anvil after 30 seconds without a touch.
+- **The anvil's pulse** is now 2 seconds at White-hot, on Today too, so the two stay in time. Below that, the approved look is unchanged.
+- **Next exercise:** the + in the exercise header is gone. After the first set, a "Next exercise" button sits 32 points below "Log set". It opens the list, or moves to the exercise after this one and names it.
+- **Add exercise** at the bottom now keeps you on the current exercise. Before, it moved you to the new one, so "Next: ..." would never have shown.
+- **Reduce motion:** a steady tint and one haptic. **Lite mode:** 40% of the sparks and a plain gradient.
+- **Development only:** "Replay a level-up burst", with a button for each level.
+
+**Files changed:**
+
+- `src/science/levelUp.ts`: the level-up rules. `src/workout/session.ts` remembers the highest level while the app runs.
+- `src/visuals/anvil/burst.ts` (how specks and the kick move, pure), `AnvilBurst.tsx` (draws them). `src/visuals/backdrop/`: the glow. `BurningAnvil.tsx` shares its pulse, and flares at most once every 0.7 seconds.
+- `src/components/WorkoutStage.tsx`: puts them together. `haptics.ts`: `burstHaptic`. `SetLogger.tsx`, `app/workout.tsx`: the button. `Button.tsx`: long labels are centered when they wrap.
+- `src/theme/`: `borderOnGlow` and `glowTheme`, brighter outlines inside the workout only.
+- `src/workout/stage.ts`: keeps room for the new button from the start, so "Log set" doesn't move when it appears. The anvil is a little smaller on phones shorter than about 850 points.
+- `src/workout/useDemo.ts`, `src/components/WorkoutDevTools.tsx`: the demo's bursts and the replay buttons.
+
+**How to test:**
+
+```sh
+git switch step/6.1-workout-feel
+npm install
+npm test
+npx expo start --clear
+```
+
+- Press the anvil, scroll down, pick Hard and tap **Play demo workout**. In 30 seconds it plays all four bursts and both backgrounds. White-hot comes near the end and stays until **Close demo**.
+- Tap **Warm**, **Hot**, **Blazing** and **White-hot** under "Replay a level-up burst".
+- Leave White-hot alone for 30 seconds: anvil and background go still. Touch the screen: they start again.
+- Add Barbell bench press and log two sets at RIR 0: the second bursts. Delete it and log it again: no burst.
+- Tap **Next exercise** and pick one. Add another with **Add exercise**: you stay where you are, and after a set the button names the next one.
+- Turn on reduce motion in the phone's settings, then Lite mode in ours, and replay a burst with each.
+
+**Checks done here:** 364 unit tests, type check, lint, Prettier, and production bundles for Android and iOS. The tests cover undo, edits, resuming, two-level jumps, time, contrast and flash limits. In headless Chrome, measured from the screen:
+
+- White-hot breathes every 2.00 seconds. The background's brightness changes by about a tenth of what WCAG counts as a flash.
+- The gray text under the anvil is never below 5.1:1, even during a burst at White-hot.
+- A burst is one brightening and one fade.
+- Logging, planning ahead and moving on work at 360 × 640 and 390 × 844. Resuming, deleting, undo and Lite mode were checked at 390 × 844. No console errors.
+- With reduce motion, nothing is redrawn at White-hot.
+
+**Still to test on a phone:** every haptic, above all whether the taps feel like settling sparks; the frame rate and battery use at White-hot, with and without Lite mode; how the glow looks on an OLED screen; and a burst while the keyboard is closing, when the anvil is still growing back.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- The highest level is kept only while the app runs. If you reach a level, delete that set, force-close the app and log again, its burst plays a second time. Saving it would need a new database column.
+- On a phone 640 points tall, "Next exercise" is partly below the screen until you scroll. "Log set" is fully visible.
+- Android has no softer tap than light, so its taps fade less than on iPhone.
+
 ## Step 6, stage 2: Live workout, the logging completed (2026-12-24, Ruhan)
 
 On the same branch as stage 1, `step/6-live-workout`. Ruhan chose to test on a phone only after this stage, so **neither stage has run on a phone yet**.

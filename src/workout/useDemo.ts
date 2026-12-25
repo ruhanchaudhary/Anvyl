@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { logHeat, type Reached } from '../science/levelUp';
 import { setFlare, workoutHeat } from '../science/workoutHeat';
 import { DEMO_PLANS, DEMO_SECONDS, demoMoment, type DemoKind } from './demo';
 import { rirText } from './format';
@@ -7,7 +8,7 @@ import { rirText } from './format';
 const TICK_MS = 200;
 
 /** Plays a made-up workout through the real heat function. Nothing is saved. Development only. */
-export function useDemo(onSet: (flare: number) => void) {
+export function useDemo(onSet: (flare: number, burst: number | null) => void) {
   const [playing, setPlaying] = useState<{ kind: DemoKind; seconds: number } | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -21,12 +22,19 @@ export function useDemo(onSet: (flare: number) => void) {
     clear();
     const from = Date.now();
     let done = 0;
+    let reached: Reached | null = null;
     setPlaying({ kind, seconds: 0 });
     timer.current = setInterval(() => {
       const seconds = Math.min((Date.now() - from) / 1000, DEMO_SECONDS);
-      const { sets } = demoMoment(kind, seconds);
+      const moment = demoMoment(kind, seconds);
+      const { sets } = moment;
       const last = sets[sets.length - 1];
-      if (last !== undefined && sets.length > done) onSet(setFlare(last));
+      if (last !== undefined && sets.length > done) {
+        const before = workoutHeat({ ...moment, sets: sets.slice(0, done) });
+        const result = logHeat(reached, kind, before, workoutHeat(moment));
+        reached = result.reached;
+        onSet(setFlare(last), result.burst);
+      }
       done = sets.length;
       setPlaying({ kind, seconds });
       // The last heat stays on screen until the demo is closed.
