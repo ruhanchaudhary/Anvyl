@@ -151,7 +151,7 @@ Anvyl should feel like a precision instrument: calm, exact, fast, serious. Not a
 - A light haptic on stepper changes on phones (`stepHaptic`), and nothing on web. Logging a set gives a firmer one at lower RIR (`setHaptic`).
 - Logging a set that reaches a heat level for the first time in a workout plays one hammer strike (`burstHaptic`, sparks, a kick), instead of the set haptic. The rules are in `src/science/levelUp.ts`. Time, edits, undo and resuming never play it.
 - From Blazing up, the workout's background breathes with a dull ember glow (`src/visuals/backdrop/`), in time with the anvil: about every 4 seconds at Blazing and 2 at White-hot. It fades between states over 3 seconds. Nothing may flash near 3 times a second. Text and outlines stay at 4.5:1 at its brightest, so inside the workout outlines use `colors.borderOnGlow` (through `glowTheme`).
-- The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
+- The anvil's heat during a workout comes only from `src/science/workoutHeat.ts`. A set's heat and flare depend on its RIR and on its place within its exercise: 100%, 90%, 65%, 20%, then nothing. Warmups take no place. From the 5th set there is only a light haptic. Never tell the user those sets are wasted. Its numbers and level names (Cold, Warm, Hot, Blazing, White-hot) are product choices, not science, and the level is always shown in words.
 
 **Accessibility.**
 
@@ -320,7 +320,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 1. 161 more built-in exercises, 248 in all (built).
 2. Splits: an ordered set of 1 to 7 days, each a routine, with presets (built). **This brings the routines part of step 9 of the 30-step plan forward**, so step 9 only covers what is left of it.
    - 7.1: making a split on one screen, days that share a list, rest days, picking many exercises at once, and saving new exercises from a workout (built).
-3. Workout heat that depends on a set's place within its exercise.
+3. Workout heat that depends on a set's place within its exercise (built).
 4. Last session's numbers beside the active set, and a rest timer with local notifications. This covers the previous-session half of roadmap 2.3.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.

@@ -2,6 +2,46 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 7, stage 3: Heat per exercise (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.**
+
+**Built:**
+
+- **A set's heat depends on its place within its exercise:** 1st 100%, 2nd 90%, 3rd 65%, 4th 20%, 5th and later 0%. A new exercise starts at 100%. Coming back to one continues its count, also if it was added twice.
+- Completed working and drop sets count, in the order they were done. Warmups take no place and keep their small heat. Edits, deletes and undo recalculate. Changing the listed order of sets changes nothing.
+- **The flare shrinks the same way,** and the haptic with it. From the 5th set there is a light tap and nothing to see. The app says nothing about it.
+- All other heat values are unchanged. They and the new ones are **product choices, not science.**
+- The demo workouts have exercises. Easy ends Warm, Normal ends Blazing and Hard ends White-hot. Hard's mix of RIR 0 and 1 changed, so that each burst still plays.
+
+**Heat over time**, all sets at RIR 1, spread evenly over 60 minutes:
+
+| Minutes | 8 exercises × 2 | 5 × 3 | 3 × 5 |
+| --- | --- | --- | --- |
+| 10 | 0.16 Warm | 0.16 Warm | 0.16 Warm |
+| 20 | 0.39 Hot | 0.36 Hot | 0.24 Warm |
+| 30 | 0.61 Blazing | 0.50 Hot | 0.40 Hot |
+| 40 | 0.77 Blazing | 0.71 Blazing | 0.49 Hot |
+| 50 | 0.99 White-hot | 0.84 Blazing | 0.64 Blazing |
+| 60 | 1.00 White-hot | 1.00 White-hot | 0.73 Blazing |
+
+**Files changed:** `src/science/workoutHeat.ts` (the rules), `src/db/live.ts` (each set's exercise), `src/workout/demo.ts`, `useDemo.ts`, `logging.ts` (`heatSets`), `useWorkout.ts` and `app/workout.tsx`.
+
+**How to test:** `npm test`, then `npx expo start --clear`.
+
+- In a workout, log five hard sets of one exercise. The flare shrinks, and the fifth gives only a light tap. Then log one set of a new exercise: a full flare.
+- Go back to the first exercise and log again: still only a light tap.
+- Delete the first set: the heat drops. Undo: it comes back.
+- Development tools > **Play demo workout** for Easy, Normal and Hard.
+
+**Checks done here:** 427 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests cover each place, switching between exercises, an exercise added twice, reordering, deleting, warmups, drop sets, bursts and all three demos. In headless Chrome at 360 × 640 and 390 × 844: six hard sets of one exercise stay at Warm, two of a new one reach Hot, "Log set" doesn't move between them, and no console errors.
+
+**Still to test on a phone:** how the smaller flares and haptics feel.
+
+**Dependencies added:** none.
+
+**Known issues:** 11 hard sets over 9 exercises now reach White-hot at about 54 minutes instead of 48, because second sets add 90%. A workout open during the update may show a little less heat.
+
 ## Step 7.1: Make your own split, fast (2026-12-25, Ruhan)
 
 On the same branch, `step/7-splits-and-rest`. Also holds the two changes asked for when stage 2 was approved. **Not yet run on a phone.**
