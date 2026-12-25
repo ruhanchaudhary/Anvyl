@@ -7,8 +7,14 @@ import { oneOf } from './parse';
 import { nextPosition, reorder, SPLIT_DAYS } from './positions';
 import { addRoutineExerciseTx, createRoutineTx, deleteRoutineTx } from './routines';
 import { cols, ROUTINE_EXERCISE_COLUMNS, toRoutineExercise, type RoutineExerciseRow } from './rows';
-import { MOVEMENTS, type RoutineExercise, type Split, type Workout } from './types';
-import { insertWorkoutTx, startWorkoutFromRoutineTx } from './workouts';
+import {
+  MOVEMENTS,
+  type RoutineExercise,
+  type Split,
+  type Workout,
+  type WorkoutExercise,
+} from './types';
+import { addWorkoutExerciseTx, insertWorkoutTx, mustReadWorkout } from './workouts';
 
 export type SplitDay = {
   id: string;
@@ -326,37 +332,37 @@ export function addDayExercise(db: Db, dayId: string, exerciseId: string): Promi
   });
 }
 
-/**
- * Starts today's workout. A copy of a preset brings its exercises and targets. A split made by hand
- * starts empty, and its exercises come first when adding one.
- */
+/** Starts today's workout, empty. The day's exercises come first when adding one. */
 export function startSplitDay(db: Db, dayId: string): Promise<Workout> {
   return db.driver.transaction(async (tx) => {
     const day = await mustReadDay(tx, dayId);
-    const { presetKey } = await mustReadSplit(tx, day.splitId);
-    if (presetKey !== null) {
-      return (await startWorkoutFromRoutineTx(db, tx, day.routineId)).workout;
-    }
     return insertWorkoutTx(db, tx, { title: day.name, routineId: day.routineId });
   });
 }
 
-/**
- * The split to put first when adding exercises to a workout, and which of its days it is. Without
- * a day (started without a split, or the day is gone), the split in use and no day.
- */
-export function getWorkoutSplit(
+/** The day of a split a workout was started from, or null if there is none or it is gone. */
+export function getWorkoutDay(db: Db, routineId: string | null): Promise<SplitDay | null> {
+  return db.driver.transaction((tx) => readWorkoutDay(tx, routineId));
+}
+
+async function readWorkoutDay(tx: SqlExecutor, routineId: string | null) {
+  const row = await tx.first<{ id: string }>(
+    'SELECT id FROM split_days WHERE routine_id = ? AND deleted_at IS NULL',
+    [routineId],
+  );
+  return row === null ? null : mustReadDay(tx, row.id);
+}
+
+/** Adds an exercise to a workout, with the targets its day has for it, if any. */
+export function addExerciseToWorkout(
   db: Db,
-  routineId: string | null,
-): Promise<{ detail: SplitDetail; day: SplitDay | null } | null> {
+  workoutId: string,
+  exerciseId: string,
+): Promise<WorkoutExercise> {
   return db.driver.transaction(async (tx) => {
-    const row = await tx.first<{ split_id: string }>(
-      'SELECT split_id FROM split_days WHERE routine_id = ? AND deleted_at IS NULL',
-      [routineId],
-    );
-    const split = row === null ? await readActive(tx) : await mustReadSplit(tx, row.split_id);
-    if (split === null) return null;
-    const detail = await readDetail(tx, split);
-    return { detail, day: detail.days.find((d) => d.routineId === routineId) ?? null };
+    const { routineId } = await mustReadWorkout(tx, workoutId);
+    const day = await readWorkoutDay(tx, routineId);
+    const plan = day?.exercises.find((e) => e.exerciseId === exerciseId);
+    return addWorkoutExerciseTx(db, tx, workoutId, exerciseId, { targets: plan?.targets });
   });
 }

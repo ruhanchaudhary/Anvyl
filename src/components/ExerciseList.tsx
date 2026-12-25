@@ -10,7 +10,6 @@ import {
   toggle,
   type ExerciseFilter,
 } from '../library/search';
-import type { SplitPlace } from '../splits/plan';
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -23,8 +22,8 @@ export type ExerciseListProps = {
   /** Everything to choose from. Include hidden exercises only if they should be reachable. */
   exercises: readonly Exercise[];
   onSelect: (exercise: Exercise) => void;
-  /** Listed before all others, such as the user's split. */
-  first?: ReadonlyMap<string, SplitPlace>;
+  /** Listed before all others, such as today's day of the split. */
+  first?: ReadonlyMap<string, number>;
   /** Exercises shown with a star, a red outline and `markText`. */
   marked?: { has: (id: string) => boolean };
   markText?: string;

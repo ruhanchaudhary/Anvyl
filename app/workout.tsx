@@ -26,7 +26,7 @@ import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
 import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
-import { splitOrder, whereLeftOff } from '../src/splits/plan';
+import { planOrder } from '../src/splits/plan';
 import { useTheme, type Theme } from '../src/theme';
 import { useReducedMotion } from '../src/theme/useReducedMotion';
 import { burstPlan } from '../src/visuals/anvil/burst';
@@ -61,9 +61,6 @@ const WorkoutDevTools = __DEV__
 
 /** Room the RIR explanation takes, which the anvil gives up while it shows. */
 const EXPLANATION_HEIGHT = 58;
-
-/** As `activeId`: the exercise at the end of the workout. */
-const LAST = 'last';
 
 type Undo = { id: string; text: string; restore: () => Promise<void> };
 
@@ -117,7 +114,7 @@ export default function WorkoutScreen() {
 
   /** Choosing an exercise: to do next, or only to add for later. */
   const [picking, setPicking] = useState<'next' | 'later' | null>(null);
-  /** `last` is the exercise just added. Null is not chosen yet: where this workout left off. */
+  /** Null means the last exercise. */
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Sets being entered, by exercise. Without one, the next set copies the last. */
   const [drafts, setDrafts] = useState<Record<string, SetDraft>>({});
@@ -133,12 +130,9 @@ export default function WorkoutScreen() {
     const exercise = exercises.find((e) => e.id === item.exerciseId);
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
-  const planned = items.some((i) => i.targets.sets !== null);
-  const active =
-    items.find((i) => i.id === activeId) ??
-    (planned && activeId === null ? whereLeftOff(items) : items[items.length - 1]);
-  const split = state.status === 'ready' ? state.split : null;
-  const splitPlaces = useMemo(() => (split === null ? undefined : splitOrder(split)), [split]);
+  const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
+  const today = state.status === 'ready' ? state.today : null;
+  const places = useMemo(() => (today === null ? undefined : planOrder(today)), [today]);
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
@@ -147,7 +141,7 @@ export default function WorkoutScreen() {
   };
   /** "Next exercise" moves to the exercise picked. Planning ahead stays on the current one. */
   const picked = () => {
-    setActiveId(picking === 'later' && active ? active.id : LAST);
+    setActiveId(picking === 'later' && active ? active.id : null);
     if (picking === 'next') {
       setEdit(null);
       toTop();
@@ -445,8 +439,8 @@ export default function WorkoutScreen() {
           >
             <ExerciseList
               exercises={exercises.filter((e) => !e.isArchived)}
-              first={splitPlaces}
-              marked={splitPlaces}
+              first={places}
+              marked={places}
               onSelect={(e) => {
                 picked();
                 void save(() => state.actions.addExercise(e.id));

@@ -2,7 +2,7 @@
 import { createExercise, listExercises, setExerciseArchived } from '../db/exercises';
 import { createTestDb, type TestDb } from '../db/testing/testDb';
 import type { Exercise } from '../db/types';
-import { splitOrder } from '../splits/plan';
+import { planOrder } from '../splits/plan';
 import { MUSCLE_NAMES, weightEntryText } from './labels';
 import {
   filterExercises,
@@ -133,22 +133,18 @@ describe('filters', () => {
   });
 });
 
-describe('split exercises', () => {
+describe("today's exercises", () => {
   const id = (name: string) => list.find((e) => e.name === name)?.id ?? '';
   const found = (filter: Partial<ExerciseFilter>) => {
-    const first = splitOrder({
-      today: [id('Triceps pushdown'), id('Cable crunch')],
-      all: [id('Lat pulldown'), id('Triceps pushdown'), id('Cable curl')],
-    });
+    const first = planOrder([id('Triceps pushdown'), id('Cable crunch'), id('Cable curl')]);
     return filterExercises(list, { ...NO_FILTER, ...filter }, first).map((e) => e.name);
   };
 
-  it("come first: today's in their order, then the rest of the split, then all others", () => {
+  it("come first: today's in their order, then all others", () => {
     const names = found({});
-    expect(names.slice(0, 5)).toEqual([
+    expect(names.slice(0, 4)).toEqual([
       'Triceps pushdown',
       'Cable crunch',
-      'Lat pulldown',
       'Cable curl',
       'Ab wheel rollout',
     ]);
@@ -158,7 +154,6 @@ describe('split exercises', () => {
 
   it('still come first in a search, even when another name matches better', () => {
     expect(found({ query: 'curl' }).slice(0, 2)).toEqual(['Cable curl', 'Barbell curl']);
-    expect(found({ query: 'pulldown' })[0]).toBe('Lat pulldown');
     expect(found({ query: 'zercher' })).toEqual(['Zercher squat']);
   });
 

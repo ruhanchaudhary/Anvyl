@@ -10,13 +10,14 @@ import { MIGRATIONS } from './migrations';
 import { removeRoutineExercise, updateRoutine } from './routines';
 import {
   addDayExercise,
+  addExerciseToWorkout,
   addSplitDay,
   choosePreset,
   createSplit,
   deleteSplit,
   getActiveSplit,
   getSplit,
-  getWorkoutSplit,
+  getWorkoutDay,
   listSplits,
   removeSplitDay,
   renameSplit,
@@ -29,7 +30,7 @@ import {
 import { bench, finishedWorkout } from './testing/fixtures';
 import { openNodeDriver } from './testing/nodeDriver';
 import { counterIds, createTestDb, type TestDb } from './testing/testDb';
-import { addWorkoutExercise, deleteWorkout, getUnfinishedWorkout } from './workouts';
+import { deleteWorkout, getUnfinishedWorkout } from './workouts';
 
 let db: TestDb;
 beforeEach(async () => {
@@ -49,15 +50,11 @@ const next = async (id: string) => {
 };
 const set = { weight: 100, weightUnit: 'lb', reps: 8, rir: 2, setType: 'working' } as const;
 
-/** Starts a day, logs one set of its first exercise and finishes. */
-async function train(dayId: string, exerciseId?: string) {
+/** Starts a day, logs one set and finishes. */
+async function train(dayId: string, exerciseId: string = PRESET_EXERCISES['Leg press']) {
   const workout = await startSplitDay(db, dayId);
-  let item = (await getWorkoutDetail(db, workout.id))?.exercises[0];
-  if (exerciseId !== undefined) {
-    await addWorkoutExercise(db, workout.id, exerciseId);
-    item = (await getWorkoutDetail(db, workout.id))?.exercises[0];
-  }
-  await logSet(db, item?.id ?? '', set);
+  const item = await addExerciseToWorkout(db, workout.id, exerciseId);
+  await logSet(db, item.id, set);
   db.advance(3600_000);
   await finishLoggedWorkout(db, workout.id, db.now());
   return workout.id;
@@ -185,27 +182,16 @@ describe('splits made by hand', () => {
 });
 
 describe('starting a day', () => {
-  it('loads a preset day with targets and no sets, and leaves out what was not done', async () => {
+  it('is always empty, and an exercise of that day brings its targets when added', async () => {
     const mine = await choosePreset(db, 'upper_lower');
     const workout = await startSplitDay(db, day(mine, 0).id);
     expect(workout).toMatchObject({ title: 'Upper', routineId: day(mine, 0).routineId });
-    const open = await getWorkoutDetail(db, workout.id);
-    expect(open?.exercises).toHaveLength(8);
-    expect(open?.exercises.every((e) => e.sets.length === 0 && e.targets.sets === 2)).toBe(true);
-    await logSet(db, open?.exercises[2]?.id ?? '', set);
-    await finishLoggedWorkout(db, workout.id, db.now());
-    const done = await getWorkoutDetail(db, workout.id);
-    expect(done?.exercises.map((e) => e.exerciseId)).toEqual([
-      PRESET_EXERCISES['Incline dumbbell bench press'],
-    ]);
-  });
-
-  it('starts a day made by hand empty', async () => {
-    const made = await createSplit(db, { name: 'Mine', days: ['Push'] });
-    await addDayExercise(db, day(made, 0).id, (await bench(db)).id);
-    const workout = await startSplitDay(db, day(made, 0).id);
-    expect(workout.title).toBe('Push');
     expect((await getWorkoutDetail(db, workout.id))?.exercises).toEqual([]);
+    const planned = await addExerciseToWorkout(db, workout.id, PRESET_EXERCISES['Lat pulldown']);
+    expect(planned.targets).toEqual({ sets: 2, repMin: 6, repMax: 12, rir: 2 });
+    // Leg press belongs to Lower, not to today.
+    const other = await addExerciseToWorkout(db, workout.id, PRESET_EXERCISES['Leg press']);
+    expect(other.targets.sets).toBeNull();
   });
 
   it('makes nothing until a day is picked, and never a second workout', async () => {
@@ -244,14 +230,12 @@ describe('the next day', () => {
   });
 });
 
-it("finds a workout's split: its own, or the one in use", async () => {
-  expect(await getWorkoutSplit(db, null)).toBeNull();
+it("finds a workout's own day only", async () => {
   const one = await choosePreset(db, 'upper_lower');
-  const two = await choosePreset(db, 'push_pull_legs');
-  const own = await getWorkoutSplit(db, day(one, 1).routineId);
-  expect([own?.detail.split.id, own?.day?.id]).toEqual([one.split.id, day(one, 1).id]);
-  const other = await getWorkoutSplit(db, null);
-  expect([other?.detail.split.id, other?.day]).toEqual([two.split.id, null]);
+  expect((await getWorkoutDay(db, day(one, 1).routineId))?.id).toBe(day(one, 1).id);
+  expect(await getWorkoutDay(db, null)).toBeNull();
+  await removeSplitDay(db, day(one, 1).id);
+  expect(await getWorkoutDay(db, day(one, 1).routineId)).toBeNull();
 });
 
 it('adds splits to a version 5 database, keeping settings and workouts', async () => {

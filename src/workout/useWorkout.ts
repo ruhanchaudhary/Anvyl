@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import {
-  addWorkoutExercise,
+  addExerciseToWorkout,
   deleteSet,
   deleteWorkout,
   errorText,
@@ -12,7 +12,7 @@ import {
   getLiveWorkout,
   getUnfinishedWorkout,
   getWorkoutDetail,
-  getWorkoutSplit,
+  getWorkoutDay,
   logSet,
   openWorkout,
   removeWorkoutExercise,
@@ -29,7 +29,6 @@ import {
   type WorkoutDetail,
 } from '../db';
 import { useDatabase } from '../db/useDatabase';
-import type { SplitExercises } from '../splits/plan';
 import { workoutHeat } from '../science/workoutHeat';
 import { minutesBetween, type SetDraft } from './logging';
 import { updateSession } from './session';
@@ -69,21 +68,10 @@ export type WorkoutState =
   | {
       status: 'ready';
       workout: WorkoutDetail;
-      /** The user's split, whose exercises come first when adding one. */
-      split: SplitExercises;
+      /** The exercises of the split day it was started from, which come first when adding one. */
+      today: readonly string[];
       actions: WorkoutActions;
     };
-
-const NO_SPLIT: SplitExercises = { today: [], all: [] };
-
-async function readSplit(db: Db, routineId: string | null): Promise<SplitExercises> {
-  const found = await getWorkoutSplit(db, routineId);
-  if (found === null) return NO_SPLIT;
-  return {
-    today: found.day?.exercises.map((e) => e.exerciseId) ?? [],
-    all: found.detail.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)),
-  };
-}
 
 const values = (d: SetDraft) => ({ ...d, weightUnit: d.weight === null ? null : d.weightUnit });
 
@@ -95,7 +83,7 @@ export function useWorkout(finishedId: string | null) {
   const database = useDatabase();
   const db = database.status === 'ready' ? database.db : null;
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null);
-  const [split, setSplit] = useState(NO_SPLIT);
+  const [today, setToday] = useState<readonly string[]>([]);
   /** Set while there is no workout: the split in use. */
   const [choice, setChoice] = useState<{ split: SplitDetail | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +99,8 @@ export function useWorkout(finishedId: string | null) {
         return;
       }
       const detail = await getWorkoutDetail(db, id);
-      setSplit(await readSplit(db, detail?.workout.routineId ?? null));
+      const day = await getWorkoutDay(db, detail?.workout.routineId ?? null);
+      setToday(day?.exercises.map((e) => e.exerciseId) ?? []);
       setWorkout(detail);
       setChoice(null);
       setError(detail === null ? "This workout isn't here anymore." : null);
@@ -163,7 +152,7 @@ export function useWorkout(finishedId: string | null) {
     if (workout === null) {
       return choice === null ? { status: 'loading' } : { status: 'choosing', ...choice, start };
     }
-    return { status: 'ready', workout, split, actions: actionsFor(db, workout.workout.id) };
+    return { status: 'ready', workout, today, actions: actionsFor(db, workout.workout.id) };
   })();
 
   async function start(dayId: string | null) {
@@ -188,7 +177,7 @@ export function useWorkout(finishedId: string | null) {
       await reload();
     };
     return {
-      addExercise: (exerciseId) => then(addWorkoutExercise(live, id, exerciseId)),
+      addExercise: (exerciseId) => then(addExerciseToWorkout(live, id, exerciseId)),
       logSet: (itemId, draft) => {
         waiting.current.delete(itemId);
         return then(logSet(live, itemId, values(draft)));

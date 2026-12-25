@@ -84,40 +84,33 @@ export function startWorkoutFromRoutine(
   routineId: string,
   input: Omit<NewWorkout, 'routineId'> = {},
 ): Promise<{ workout: Workout; exercises: WorkoutExercise[] }> {
-  return db.driver.transaction((tx) => startWorkoutFromRoutineTx(db, tx, routineId, input));
-}
-
-export async function startWorkoutFromRoutineTx(
-  db: Db,
-  tx: SqlExecutor,
-  routineId: string,
-  input: Omit<NewWorkout, 'routineId'> = {},
-): Promise<{ workout: Workout; exercises: WorkoutExercise[] }> {
-  const routine = await tx.first<{ name: string }>(
-    'SELECT name FROM routines WHERE id = ? AND deleted_at IS NULL',
-    [routineId],
-  );
-  if (routine === null) throw new NotFoundError('Routine', routineId);
-  const workout = await insertWorkoutTx(db, tx, {
-    ...input,
-    title: input.title ?? routine.name,
-    routineId,
-  });
-  const items = await tx.all<RoutineExerciseRow>(
-    `SELECT ${cols('re', ROUTINE_EXERCISE_COLUMNS)} FROM routine_exercises re
-       WHERE re.routine_id = ? AND re.deleted_at IS NULL ORDER BY re.position`,
-    [routineId],
-  );
-  const exercises: WorkoutExercise[] = [];
-  for (const item of items.map(toRoutineExercise)) {
-    exercises.push(
-      await addWorkoutExerciseTx(db, tx, workout.id, item.exerciseId, {
-        notes: item.notes,
-        targets: item.targets,
-      }),
+  return db.driver.transaction(async (tx) => {
+    const routine = await tx.first<{ name: string }>(
+      'SELECT name FROM routines WHERE id = ? AND deleted_at IS NULL',
+      [routineId],
     );
-  }
-  return { workout, exercises };
+    if (routine === null) throw new NotFoundError('Routine', routineId);
+    const workout = await insertWorkoutTx(db, tx, {
+      ...input,
+      title: input.title ?? routine.name,
+      routineId,
+    });
+    const items = await tx.all<RoutineExerciseRow>(
+      `SELECT ${cols('re', ROUTINE_EXERCISE_COLUMNS)} FROM routine_exercises re
+       WHERE re.routine_id = ? AND re.deleted_at IS NULL ORDER BY re.position`,
+      [routineId],
+    );
+    const exercises: WorkoutExercise[] = [];
+    for (const item of items.map(toRoutineExercise)) {
+      exercises.push(
+        await addWorkoutExerciseTx(db, tx, workout.id, item.exerciseId, {
+          notes: item.notes,
+          targets: item.targets,
+        }),
+      );
+    }
+    return { workout, exercises };
+  });
 }
 
 /** The workout in progress, if any. */
