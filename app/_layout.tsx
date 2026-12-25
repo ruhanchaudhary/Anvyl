@@ -27,8 +27,7 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen name="split/choose" />
-        <Stack.Screen name="split/new" />
-        <Stack.Screen name="split/[id]" />
+        <Stack.Screen name="split/edit" />
         <Stack.Screen name="split/day/[id]" />
         <Stack.Screen name="messages" />
         <Stack.Screen name="settings" />

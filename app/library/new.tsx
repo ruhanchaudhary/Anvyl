@@ -5,7 +5,7 @@ import { ExerciseForm } from '../../src/components/ExerciseForm';
 import { LoadStatus } from '../../src/components/LoadStatus';
 import { Screen } from '../../src/components/Screen';
 import {
-  addDayExercise,
+  addDayExercises,
   addWorkoutExercise,
   createExercise,
   getUnfinishedWorkout,
@@ -45,7 +45,7 @@ export default function NewExerciseScreen() {
               return;
             }
             if (opener === 'day' && day !== undefined) {
-              await addDayExercise(state.db, day, created.id);
+              await addDayExercises(state.db, day, [created.id]);
               if (router.canGoBack()) router.back();
               else router.replace('/');
               return;

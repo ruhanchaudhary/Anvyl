@@ -21,6 +21,7 @@ import {
 } from '../../src/db';
 import { useLoad } from '../../src/db/useLoad';
 import { stackFallback } from '../../src/navigation/routes';
+import { nameDays } from '../../src/splits/pattern';
 import { PRESETS } from '../../src/splits/presets';
 import { useTheme, type Theme } from '../../src/theme';
 import { countText } from '../../src/workout/logging';
@@ -80,7 +81,7 @@ export default function ChooseSplitScreen() {
                       label="Edit"
                       accessibilityLabel={`Edit ${split.name}`}
                       onPress={() =>
-                        router.push({ pathname: '/split/[id]', params: { id: split.id } })
+                        router.push({ pathname: '/split/edit', params: { id: split.id } })
                       }
                     />
                   </View>
@@ -100,12 +101,12 @@ export default function ChooseSplitScreen() {
             {presets.map((preset) => (
               <Card
                 key={preset.key}
-                accessibilityLabel={`Use ${preset.name}, ${daysText(preset.days)}`}
+                accessibilityLabel={`Use ${preset.name}, ${daysText(nameDays(preset.kinds))}`}
                 onPress={() => then(() => choosePreset(db, preset.key))}
               >
                 <AppText variant="bodyStrong">{preset.name}</AppText>
                 <AppText variant="label" tone="muted">
-                  {daysText(preset.days)}
+                  {daysText(nameDays(preset.kinds))}
                 </AppText>
               </Card>
             ))}
@@ -114,7 +115,7 @@ export default function ChooseSplitScreen() {
         <Button
           label="Make your own"
           variant="secondary"
-          onPress={() => router.push('/split/new')}
+          onPress={() => router.push('/split/edit')}
         />
         <TextLink label="Start without a split" onPress={() => then(() => openWorkout(db))} />
         {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}

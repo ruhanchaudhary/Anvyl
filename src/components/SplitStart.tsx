@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { SplitDetail } from '../db';
+import { isTraining } from '../splits/pattern';
 import { dayTitle, nextDayIndex } from '../splits/plan';
 import { useTheme, type Theme } from '../theme';
 import { countText } from '../workout/logging';
@@ -28,13 +29,13 @@ export function SplitStart({ split, onStart }: SplitStartProps) {
         <Button
           label="Make your own"
           variant="secondary"
-          onPress={() => router.push('/split/new')}
+          onPress={() => router.push('/split/edit')}
         />
         <TextLink label="Start without a split" onPress={() => onStart(null)} />
       </View>
     );
   }
-  const next = nextDayIndex(split.days, split.lastRoutineId);
+  const next = nextDayIndex(split.days, split.lastDayId);
   return (
     <View style={styles.list}>
       <AppText variant="heading" accessibilityRole="header" style={styles.name}>
@@ -43,7 +44,15 @@ export function SplitStart({ split, onStart }: SplitStartProps) {
       {split.days.map((day, i) => {
         const isNext = i === next;
         const title = dayTitle(i, day.name);
-        const detail = `${isNext ? 'Next · ' : ''}${countText(day.exercises.length, 'exercise')}`;
+        if (!isTraining(day)) {
+          return (
+            <View key={day.id} style={styles.rest}>
+              <AppText tone="muted">{title}</AppText>
+            </View>
+          );
+        }
+        const count = day.exercises.length;
+        const detail = `${isNext ? 'Next · ' : ''}${count === 0 ? 'No exercises saved yet' : countText(count, 'exercise')}`;
         return (
           <Pressable
             key={day.id}
@@ -73,7 +82,7 @@ export function SplitStart({ split, onStart }: SplitStartProps) {
         <TextLink label="Change split" onPress={() => router.push('/split/choose')} />
         <TextLink
           label="Edit split"
-          onPress={() => router.push({ pathname: '/split/[id]', params: { id: split.split.id } })}
+          onPress={() => router.push({ pathname: '/split/edit', params: { id: split.split.id } })}
         />
       </View>
     </View>
@@ -93,6 +102,11 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.layout.hairline,
       borderColor: t.colors.borderStrong,
       backgroundColor: t.colors.surface,
+    },
+    rest: {
+      minHeight: t.layout.minTouchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: t.space.md,
     },
     next: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
     pressed: { backgroundColor: t.colors.surfaceRaised },

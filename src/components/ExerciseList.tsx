@@ -1,12 +1,23 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import { EQUIPMENT, MUSCLE_KEYS, type Exercise } from '../db/types';
+import { EQUIPMENT, MUSCLE_KEYS, type Exercise, type MuscleKey } from '../db/types';
 import { EQUIPMENT_NAMES, MUSCLE_NAMES, muscleList, primaryMuscles } from '../library/labels';
 import {
   filterExercises,
+  groupByMuscle,
   isFiltering,
   NO_FILTER,
+  onlyMuscles,
   toggle,
   type ExerciseFilter,
 } from '../library/search';
@@ -17,6 +28,7 @@ import { Chip } from './Chip';
 import { Icon } from './icons/Icon';
 import { keyboardDismissMode } from './keyboard';
 import { TextField } from './TextField';
+import { TickBox } from './TickBox';
 
 export type ExerciseListProps = {
   /** Everything to choose from. Include hidden exercises only if they should be reachable. */
@@ -24,12 +36,21 @@ export type ExerciseListProps = {
   onSelect: (exercise: Exercise) => void;
   /** Listed before all others, such as today's day of the split. */
   first?: ReadonlyMap<string, number>;
-  /** Exercises shown with a star, a red outline and `markText`. */
+  /** Exercises shown with a star, a red outline and "In your split". */
   marked?: { has: (id: string) => boolean };
-  markText?: string;
+  /** Makes it a list to tick: these are ticked, `onSelect` changes one, and muscles get headings. */
+  picked?: ReadonlySet<string>;
+  /** Shows only these muscles at first, with a way to show all. `name` says whose they are. */
+  limit?: { name: string; muscles: readonly MuscleKey[] };
+  /** Stays in view between the search field and the list. */
+  pinned?: ReactNode;
+  /** Above the filters. It scrolls with the list. */
+  header?: ReactNode;
   /** Called with the search text, which may be empty, to start a new exercise. */
   onCreate: (name: string) => void;
 };
+
+type Row = { key: string; exercise: Exercise } | { key: string; heading: string };
 
 type Panel = 'muscles' | 'equipment';
 
@@ -44,12 +65,16 @@ export function ExerciseList({
   onCreate,
   first,
   marked,
-  markText = 'In your split',
+  picked,
+  limit,
+  pinned,
+  header: extra,
 }: ExerciseListProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const [filter, setFilter] = useState<ExerciseFilter>(NO_FILTER);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const change = (part: Partial<ExerciseFilter>) => setFilter((f) => ({ ...f, ...part }));
 
   const hiddenCount = exercises.filter((e) => e.isArchived).length;
@@ -60,10 +85,26 @@ export function ExerciseList({
   );
   // The search box and chips update at once; the list follows when there is time to draw it.
   const shown = useDeferredValue(active);
-  const results = useMemo(
-    () => filterExercises(exercises, shown, first),
-    [exercises, shown, first],
+  // Choosing a muscle says exactly what to show, so the limit gives way to it.
+  const muscles = limit && !showAll && shown.muscles.length === 0 ? limit.muscles : null;
+  const results = useMemo(() => {
+    const from = muscles ? onlyMuscles(exercises, muscles) : exercises;
+    return filterExercises(from, shown, first);
+  }, [exercises, muscles, shown, first]);
+  /** Matches the limit leaves out. Only looked for when it leaves nothing. */
+  const elsewhere = useMemo(
+    () => (muscles && results.length === 0 ? filterExercises(exercises, shown).length : 0),
+    [muscles, results, exercises, shown],
   );
+  // A search puts the best match first instead of grouping.
+  const grouped = picked !== undefined && shown.query.trim() === '';
+  const rows = useMemo((): Row[] => {
+    if (!grouped) return results.map((exercise) => ({ key: exercise.id, exercise }));
+    return groupByMuscle(results, muscles ?? MUSCLE_KEYS).flatMap((g): Row[] => [
+      { key: g.muscle, heading: MUSCLE_NAMES[g.muscle] },
+      ...g.exercises.map((exercise) => ({ key: exercise.id, exercise })),
+    ]);
+  }, [grouped, results, muscles]);
   // Only looked for when nothing visible matches.
   const hiddenMatches = useMemo(
     () =>
@@ -81,15 +122,21 @@ export function ExerciseList({
   }, [onSelect]);
   const selectLatest = useCallback((e: Exercise) => latestSelect.current(e), []);
   const renderItem = useCallback(
-    ({ item }: { item: Exercise }) => (
-      <ExerciseRow
-        exercise={item}
-        mark={marked?.has(item.id) === true ? markText : null}
-        styles={styles}
-        onSelect={selectLatest}
-      />
-    ),
-    [styles, selectLatest, marked, markText],
+    ({ item }: { item: Row }) =>
+      'heading' in item ? (
+        <AppText variant="labelStrong" accessibilityRole="header" style={styles.group}>
+          {item.heading}
+        </AppText>
+      ) : (
+        <ExerciseRow
+          exercise={item.exercise}
+          mark={marked?.has(item.exercise.id) === true ? 'In your split' : null}
+          picked={picked ? picked.has(item.exercise.id) : null}
+          styles={styles}
+          onSelect={selectLatest}
+        />
+      ),
+    [styles, selectLatest, marked, picked],
   );
 
   const togglePanel = (p: Panel) => setPanel((open) => (open === p ? null : p));
@@ -98,7 +145,15 @@ export function ExerciseList({
 
   const header = (
     <View style={styles.header}>
+      {extra}
       <View style={styles.chips}>
+        {limit ? (
+          <Chip
+            label={showAll ? `Only ${limit.name} muscles` : 'Show all'}
+            accessibilityLabel={showAll ? `Show only ${limit.name} muscles` : 'Show all muscles'}
+            onPress={() => setShowAll((on) => !on)}
+          />
+        ) : null}
         <Chip
           label="Muscle"
           accessibilityLabel="Filter by muscle"
@@ -147,6 +202,7 @@ export function ExerciseList({
       <View style={styles.countRow}>
         <AppText variant="label" tone="muted" accessibilityLiveRegion="polite" style={styles.count}>
           {results.length === 1 ? '1 exercise' : `${results.length} exercises`}
+          {muscles && limit ? ` for ${limit.name}` : ''}
         </AppText>
         {isFiltering(active) ? (
           <Chip
@@ -174,11 +230,12 @@ export function ExerciseList({
         autoCapitalize="none"
         returnKeyType="search"
       />
+      {pinned}
       <FlatList
         style={styles.fill}
         contentContainerStyle={styles.listContent}
-        data={results}
-        keyExtractor={(e) => e.id}
+        data={rows}
+        keyExtractor={(row) => row.key}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={keyboardDismissMode}
         automaticallyAdjustKeyboardInsets
@@ -191,6 +248,8 @@ export function ExerciseList({
           <NoMatches
             query={query}
             hiddenMatches={hiddenMatches}
+            elsewhere={elsewhere}
+            onShowAll={() => setShowAll(true)}
             onShowHidden={() => change({ hidden: true })}
             onCreate={() => onCreate(query)}
           />
@@ -203,12 +262,15 @@ export function ExerciseList({
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
   mark,
+  picked,
   styles,
   onSelect,
 }: {
   exercise: Exercise;
   /** Says why the row is outlined, or null if it isn't. */
   mark: string | null;
+  /** Whether it is ticked, or null in a list that has no ticks. */
+  picked: boolean | null;
   styles: ReturnType<typeof makeStyles>;
   onSelect: (exercise: Exercise) => void;
 }) {
@@ -219,7 +281,8 @@ const ExerciseRow = memo(function ExerciseRow({
   return (
     <Pressable
       onPress={() => onSelect(exercise)}
-      accessibilityRole="button"
+      accessibilityRole={picked === null ? 'button' : 'checkbox'}
+      aria-checked={picked ?? undefined}
       accessibilityLabel={`${exercise.name}, ${mark === null ? '' : `${mark}, `}${detail}`}
       style={({ pressed }) => [
         styles.row,
@@ -235,7 +298,11 @@ const ExerciseRow = memo(function ExerciseRow({
           {detail}
         </AppText>
       </View>
-      <Icon name="chevronRight" color={t.colors.textMuted} />
+      {picked === null ? (
+        <Icon name="chevronRight" color={t.colors.textMuted} />
+      ) : (
+        <TickBox on={picked} />
+      )}
     </Pressable>
   );
 });
@@ -243,11 +310,16 @@ const ExerciseRow = memo(function ExerciseRow({
 function NoMatches({
   query,
   hiddenMatches,
+  elsewhere,
+  onShowAll,
   onShowHidden,
   onCreate,
 }: {
   query: string;
   hiddenMatches: number;
+  /** Matches among the muscles not shown. */
+  elsewhere: number;
+  onShowAll: () => void;
   onShowHidden: () => void;
   onCreate: () => void;
 }) {
@@ -258,6 +330,13 @@ function NoMatches({
       <AppText tone="muted">
         {query === '' ? 'No exercises match these filters.' : `Nothing matches “${query}”.`}
       </AppText>
+      {elsewhere > 0 ? (
+        <Button
+          label={`Show ${elsewhere} for other muscles`}
+          variant="secondary"
+          onPress={onShowAll}
+        />
+      ) : null}
       {hiddenMatches > 0 ? (
         <Button
           label={
@@ -298,6 +377,7 @@ const makeStyles = (t: Theme) =>
       borderTopWidth: t.layout.hairline,
       borderTopColor: t.colors.border,
     },
+    group: { paddingTop: t.space.md, paddingBottom: t.space.xs },
     // The whole outline in place of the line above, inset so neighbors don't touch.
     marked: {
       marginBottom: t.space.sm,
