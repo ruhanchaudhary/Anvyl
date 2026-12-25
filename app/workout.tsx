@@ -14,6 +14,7 @@ import { IconButton } from '../src/components/IconButton';
 import { InlineMessage } from '../src/components/InlineMessage';
 import { keyboardDismissMode } from '../src/components/keyboard';
 import { LoadStatus } from '../src/components/LoadStatus';
+import { SaveToDay } from '../src/components/SaveToDay';
 import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
 import { SplitStart } from '../src/components/SplitStart';
@@ -26,6 +27,7 @@ import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
 import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
+import { newToDay } from '../src/splits/pattern';
 import { planOrder } from '../src/splits/plan';
 import { useTheme, type Theme } from '../src/theme';
 import { useReducedMotion } from '../src/theme/useReducedMotion';
@@ -131,8 +133,20 @@ export default function WorkoutScreen() {
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
   const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
-  const today = state.status === 'ready' ? state.today : null;
-  const places = useMemo(() => (today === null ? undefined : planOrder(today)), [today]);
+  const day = state.status === 'ready' ? state.day : null;
+  const places = useMemo(
+    () => (day === null ? undefined : planOrder(day.exercises.map((e) => e.exerciseId))),
+    [day],
+  );
+  /** What happened to the offer to save new exercises to the day. */
+  const [offer, setOffer] = useState<'open' | 'saved' | 'skipped'>('open');
+  const newIds =
+    finished && day
+      ? newToDay(
+          items.filter((i) => i.done.length > 0).map((i) => i.exerciseId),
+          day.exercises.map((e) => e.exerciseId),
+        )
+      : [];
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
@@ -321,7 +335,28 @@ export default function WorkoutScreen() {
             <WorkoutSummary
               summary={summarize(state.workout)}
               onDone={() => stage.current?.close()}
-            />
+            >
+              {day && offer === 'open' && newIds.length > 0 ? (
+                <SaveToDay
+                  dayName={day.name}
+                  empty={day.exercises.length === 0}
+                  exercises={exercises.filter((e) => newIds.includes(e.id))}
+                  onSkip={() => setOffer('skipped')}
+                  onSave={(ids) =>
+                    void save(async () => {
+                      await state.actions.saveToDay(ids);
+                      setOffer('saved');
+                    })
+                  }
+                />
+              ) : null}
+              {day && offer === 'saved' ? (
+                <AppText accessibilityLiveRegion="polite" style={styles.saved}>
+                  {`Saved to ${day.name}.`}
+                </AppText>
+              ) : null}
+              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+            </WorkoutSummary>
           ) : library.status !== 'ready' ? (
             <LoadStatus state={library} />
           ) : (
@@ -530,5 +565,6 @@ const makeStyles = (t: Theme) =>
       paddingTop: t.space.xs,
       gap: t.space.lg,
     },
+    saved: { textAlign: 'center' },
     empty: { textAlign: 'center', paddingTop: t.space.lg },
   });

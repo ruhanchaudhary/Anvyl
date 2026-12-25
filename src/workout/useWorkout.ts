@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import {
+  addDayExercises,
   addExerciseToWorkout,
   deleteSet,
   deleteWorkout,
@@ -25,6 +26,7 @@ import {
   UnfinishedWorkoutError,
   updateSet,
   type Db,
+  type SplitDay,
   type SplitDetail,
   type WorkoutDetail,
 } from '../db';
@@ -54,6 +56,8 @@ export type WorkoutActions = {
   refresh: () => Promise<WorkoutDetail | null>;
   finish: (endedAt: Date) => Promise<void>;
   discard: () => Promise<void>;
+  /** Adds exercises to the split day this workout was started from. */
+  saveToDay: (exerciseIds: string[]) => Promise<void>;
 };
 
 export type WorkoutState =
@@ -68,8 +72,8 @@ export type WorkoutState =
   | {
       status: 'ready';
       workout: WorkoutDetail;
-      /** The exercises of the split day it was started from, which come first when adding one. */
-      today: readonly string[];
+      /** The day of a split it was started from, whose exercises come first when adding one. */
+      day: SplitDay | null;
       actions: WorkoutActions;
     };
 
@@ -83,7 +87,7 @@ export function useWorkout(finishedId: string | null) {
   const database = useDatabase();
   const db = database.status === 'ready' ? database.db : null;
   const [workout, setWorkout] = useState<WorkoutDetail | null>(null);
-  const [today, setToday] = useState<readonly string[]>([]);
+  const [day, setDay] = useState<SplitDay | null>(null);
   /** Set while there is no workout: the split in use. */
   const [choice, setChoice] = useState<{ split: SplitDetail | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,8 +103,7 @@ export function useWorkout(finishedId: string | null) {
         return;
       }
       const detail = await getWorkoutDetail(db, id);
-      const day = await getWorkoutDay(db, detail?.workout.routineId ?? null);
-      setToday(day?.exercises.map((e) => e.exerciseId) ?? []);
+      setDay(await getWorkoutDay(db, detail?.workout.splitDayId ?? null));
       setWorkout(detail);
       setChoice(null);
       setError(detail === null ? "This workout isn't here anymore." : null);
@@ -152,7 +155,7 @@ export function useWorkout(finishedId: string | null) {
     if (workout === null) {
       return choice === null ? { status: 'loading' } : { status: 'choosing', ...choice, start };
     }
-    return { status: 'ready', workout, today, actions: actionsFor(db, workout.workout.id) };
+    return { status: 'ready', workout, day, actions: actionsFor(db, workout.workout.id) };
   })();
 
   async function start(dayId: string | null) {
@@ -197,6 +200,9 @@ export function useWorkout(finishedId: string | null) {
         await flush();
         await then(finishLoggedWorkout(live, id, endedAt));
         updateSession({ open: false, heat: 0, minutes: 0 });
+      },
+      saveToDay: async (exerciseIds) => {
+        if (day !== null) await addDayExercises(live, day.id, exerciseIds);
       },
       discard: async () => {
         waiting.current.clear();
