@@ -5,12 +5,15 @@ import { AppState } from 'react-native';
 import {
   addDayExercises,
   addExerciseToWorkout,
+  adjustRest,
+  clearRest,
   deleteSet,
   deleteWorkout,
   errorText,
   finishLoggedWorkout,
   getActiveSplit,
   getLiveWorkout,
+  getRest,
   getUnfinishedWorkout,
   getWorkoutDetail,
   getWorkoutDay,
@@ -22,6 +25,7 @@ import {
   restoreSet,
   restoreWorkoutExercise,
   saveUndoneSet,
+  startRest,
   startSplitDay,
   UnfinishedWorkoutError,
   updateSet,
@@ -33,6 +37,7 @@ import {
 import { useDatabase } from '../db/useDatabase';
 import { workoutHeat } from '../science/workoutHeat';
 import { heatSets, minutesBetween, type SetDraft } from './logging';
+import { setRest } from './rest';
 import { updateSession } from './session';
 
 /** Time adds heat slowly, so this is often enough. */
@@ -43,8 +48,8 @@ const DRAFT_DELAY_MS = 300;
 /** Every one saves right away, then reads the workout again. */
 export type WorkoutActions = {
   addExercise: (exerciseId: string) => Promise<void>;
-  /** Saves a set as done now. */
-  logSet: (workoutExerciseId: string, draft: SetDraft) => Promise<void>;
+  /** Saves a set as done now, and starts a rest unless `restSeconds` is null. */
+  logSet: (workoutExerciseId: string, draft: SetDraft, restSeconds: number | null) => Promise<void>;
   updateSet: (setId: string, draft: SetDraft) => Promise<void>;
   deleteSet: (setId: string) => Promise<void>;
   restoreSet: (setId: string) => Promise<void>;
@@ -56,6 +61,10 @@ export type WorkoutActions = {
   refresh: () => Promise<WorkoutDetail | null>;
   finish: (endedAt: Date) => Promise<void>;
   discard: () => Promise<void>;
+  /** Starts a rest that no set is behind. Development only. */
+  testRest: (seconds: number) => Promise<void>;
+  adjustRest: (seconds: number) => Promise<void>;
+  skipRest: () => Promise<void>;
   /** Adds exercises to the split day this workout was started from. */
   saveToDay: (exerciseIds: string[]) => Promise<void>;
 };
@@ -179,17 +188,31 @@ export function useWorkout(finishedId: string | null) {
       await work;
       await reload();
     };
+    /** For work that may have deleted the set behind a rest, or ended the workout. */
+    const thenRest = async (work: Promise<unknown>) => {
+      await work;
+      setRest(await getRest(live));
+      await reload();
+    };
     return {
       addExercise: (exerciseId) => then(addExerciseToWorkout(live, id, exerciseId)),
-      logSet: (itemId, draft) => {
+      logSet: async (itemId, draft, seconds) => {
         waiting.current.delete(itemId);
-        return then(logSet(live, itemId, values(draft)));
+        const { id: setId, completedAt } = await logSet(live, itemId, values(draft));
+        if (seconds !== null) {
+          const from = completedAt === null ? live.now() : new Date(completedAt);
+          // The set is saved, so a timer that fails must not look like a set that failed.
+          await startRest(live, { workoutId: id, setId, from, seconds }).then(setRest, () =>
+            setRest(null),
+          );
+        }
+        await reload();
       },
       updateSet: (setId, draft) => then(updateSet(live, setId, values(draft))),
-      deleteSet: (setId) => then(deleteSet(live, setId)),
+      deleteSet: (setId) => thenRest(deleteSet(live, setId)),
       restoreSet: (setId) => then(restoreSet(live, setId)),
       orderSets: (itemId, ids) => then(flush().then(() => reorderSets(live, itemId, ids))),
-      removeExercise: (itemId) => then(flush().then(() => removeWorkoutExercise(live, itemId))),
+      removeExercise: (itemId) => thenRest(flush().then(() => removeWorkoutExercise(live, itemId))),
       restoreExercise: (itemId) => then(restoreWorkoutExercise(live, itemId)),
       orderExercises: (ids) => then(reorderWorkoutExercises(live, id, ids)),
       refresh: async () => {
@@ -198,15 +221,20 @@ export function useWorkout(finishedId: string | null) {
       },
       finish: async (endedAt) => {
         await flush();
-        await then(finishLoggedWorkout(live, id, endedAt));
+        await thenRest(finishLoggedWorkout(live, id, endedAt));
         updateSession({ open: false, heat: 0, minutes: 0 });
       },
+      testRest: async (seconds) =>
+        setRest(await startRest(live, { workoutId: id, setId: null, from: live.now(), seconds })),
+      adjustRest: async (seconds) => setRest(await adjustRest(live, seconds)),
+      skipRest: async () => setRest(await clearRest(live)),
       saveToDay: async (exerciseIds) => {
         if (day !== null) await addDayExercises(live, day.id, exerciseIds);
       },
       discard: async () => {
         waiting.current.clear();
         await deleteWorkout(live, id);
+        setRest(await getRest(live));
         updateSession({ open: false, heat: 0, minutes: 0 });
       },
     };

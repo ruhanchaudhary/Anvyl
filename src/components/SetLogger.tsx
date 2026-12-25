@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
 import type { Exercise, Targets } from '../db/types';
@@ -29,6 +29,10 @@ export type SetLoggerProps = {
     onUp?: () => void;
     onDown?: () => void;
   };
+  /** What was done last time, under the name. */
+  last: ReactNode;
+  /** The rest timer, right under the save button. */
+  rest: ReactNode;
   /** Shown under the set controls. Left out until the first set is logged. */
   next?: { label: string; onPress: () => void };
   rirExplained: boolean;
@@ -47,6 +51,8 @@ export function SetLogger({
   onChange,
   onSave,
   editing,
+  last,
+  rest,
   next,
   rirExplained,
   onExplainRir,
@@ -75,6 +81,7 @@ export function SetLogger({
           {title}
         </AppText>
       </View>
+      {last}
       <NumberStepper
         label={weightLabel(exercise)}
         value={draft.weight}
@@ -130,6 +137,7 @@ export function SetLogger({
           />
         </View>
       </View>
+      {rest}
       {editing ? (
         <View style={styles.chips}>
           <Chip label="Cancel" onPress={editing.onCancel} />
@@ -146,11 +154,8 @@ export function SetLogger({
           />
         </View>
       ) : null}
-      {next ? (
-        <View style={styles.next}>
-          <Button label={next.label} variant="secondary" onPress={next.onPress} />
-        </View>
-      ) : null}
+      {/* The rest timer keeps it far enough that a tired hand can't hit it for "Log set". */}
+      {next ? <Button label={next.label} variant="secondary" onPress={next.onPress} /> : null}
     </View>
   );
 }
@@ -161,7 +166,5 @@ const makeStyles = (t: Theme) =>
     heading: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
     fill: { flex: 1 },
     save: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
-    // With the usual gap, 32 points: far enough that a tired hand can't hit it for "Log set".
-    next: { marginTop: t.space.lg },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
   });

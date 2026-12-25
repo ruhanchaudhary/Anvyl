@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { RestKeeper } from '../src/components/RestKeeper';
 import { darkTheme } from '../src/theme';
 import { useReducedMotion } from '../src/theme/useReducedMotion';
 
@@ -39,6 +40,7 @@ export default function RootLayout() {
         <Stack.Screen name="dev/database" />
         <Stack.Screen name="dev/visual-lab" />
       </Stack>
+      <RestKeeper />
       <StatusBar style="light" />
     </>
   );

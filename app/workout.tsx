@@ -13,7 +13,9 @@ import { burstHaptic, setHaptic, successHaptic } from '../src/components/haptics
 import { IconButton } from '../src/components/IconButton';
 import { InlineMessage } from '../src/components/InlineMessage';
 import { keyboardDismissMode } from '../src/components/keyboard';
+import { LastSets } from '../src/components/LastSets';
 import { LoadStatus } from '../src/components/LoadStatus';
+import { RestBar } from '../src/components/RestBar';
 import { SaveToDay } from '../src/components/SaveToDay';
 import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
@@ -22,7 +24,7 @@ import { UndoBar } from '../src/components/UndoBar';
 import { WorkoutExerciseCard } from '../src/components/WorkoutExerciseCard';
 import { WorkoutStage, type Burst, type WorkoutStageHandle } from '../src/components/WorkoutStage';
 import { WorkoutSummary } from '../src/components/WorkoutSummary';
-import type { WeightUnit } from '../src/db';
+import type { RestAlert, WeightUnit } from '../src/db';
 import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
@@ -52,6 +54,11 @@ import {
 import { noteHeat, noteLoggedSet } from '../src/workout/session';
 import { useCalm } from '../src/workout/useCalm';
 import { useDemo } from '../src/workout/useDemo';
+import { matchingSet } from '../src/workout/lastSets';
+import { refreshRest } from '../src/workout/rest';
+import { alertPermission, requestAlerts } from '../src/workout/restAlert';
+import { REST_DEFAULTS, restAfter, shouldAsk } from '../src/workout/restRules';
+import { useLastSession } from '../src/workout/useLastSession';
 import { useSave } from '../src/workout/useSave';
 import { useProgress, useWorkout } from '../src/workout/useWorkout';
 
@@ -129,6 +136,9 @@ export default function WorkoutScreen() {
   const [finishing, setFinishing] = useState<{ check: FinishCheck; now: Date } | null>(null);
   const [explaining, setExplaining] = useState(false);
   const { save, error } = useSave();
+  const restSave = useSave();
+  /** Explaining rest alerts, before the phone asks to allow them. */
+  const [askingAlerts, setAskingAlerts] = useState(false);
 
   const exercises = library.status === 'ready' ? library.exercises : [];
   const items = (workout?.exercises ?? []).flatMap((item) => {
@@ -150,6 +160,7 @@ export default function WorkoutScreen() {
           day.exercises.map((e) => e.exerciseId),
         )
       : [];
+  const last = useLastSession(active?.exerciseId ?? null);
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
@@ -173,6 +184,25 @@ export default function WorkoutScreen() {
     if (settings.status !== 'ready' || explainedBefore) return;
     // If this fails, the sentence just shows again next time.
     settings.update({ rirExplained: true }).catch(() => undefined);
+  };
+
+  const setAlerts = async (restAlert: RestAlert) => {
+    if (settings.status !== 'ready') return;
+    // If this fails, it is asked again after a later set.
+    await settings.update({ restAlert }).catch(() => undefined);
+    refreshRest();
+  };
+  /** With the first rest ever, settles whether there may be a notification when one ends. */
+  const settleAlerts = async () => {
+    if (settings.status !== 'ready' || settings.settings.restAlert !== 'ask') return;
+    const permission = await alertPermission();
+    if (shouldAsk('ask', permission)) setAskingAlerts(true);
+    else if (permission !== 'unavailable') await setAlerts(permission === 'granted' ? 'on' : 'off');
+  };
+
+  const declineAlerts = () => {
+    setAskingAlerts(false);
+    void setAlerts('off');
   };
 
   const logger = () => {
@@ -204,8 +234,11 @@ export default function WorkoutScreen() {
         react(strength, noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
         rememberRir();
         setExplaining(false);
-        await actions.logSet(active.id, draft);
+        const lengths = settings.status === 'ready' ? settings.settings : REST_DEFAULTS;
+        const seconds = restAfter(draft.setType, active.exercise.movement, lengths);
+        await actions.logSet(active.id, draft, seconds);
         setDrafts(({ [active.id]: _, ...rest }) => rest);
+        if (seconds !== null) settleAlerts().catch(() => undefined);
       });
     return (
       <SetLogger
@@ -248,6 +281,28 @@ export default function WorkoutScreen() {
             onUp: place > 0 ? order(-1) : undefined,
             onDown: place < doneIds.length - 1 ? order(1) : undefined,
           }
+        }
+        last={
+          <LastSets
+            exercise={active.exercise}
+            last={last}
+            match={
+              last
+                ? matchingSet(
+                    last.sets,
+                    editing ? active.done.slice(0, place) : active.done,
+                    draft.setType,
+                  )
+                : null
+            }
+            now={new Date()}
+          />
+        }
+        rest={
+          <RestBar
+            onAdjust={(seconds) => void restSave.queue(() => actions.adjustRest(seconds))}
+            onSkip={() => void restSave.queue(actions.skipRest)}
+          />
         }
         next={
           editing || active.done.length === 0
@@ -373,7 +428,9 @@ export default function WorkoutScreen() {
                   No exercises yet.
                 </AppText>
               )}
-              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+              {(error ?? restSave.error) ? (
+                <InlineMessage tone="error">{error ?? restSave.error ?? ''}</InlineMessage>
+              ) : null}
 
               {items.map((item, i) => {
                 const ids = items.map((other) => other.id);
@@ -430,6 +487,7 @@ export default function WorkoutScreen() {
                   onPlay={demo.play}
                   onStop={demo.stop}
                   onBurst={(level) => react(1, level)}
+                  onRest={() => void restSave.queue(() => state.actions.testRest(10))}
                   onDiscard={discard}
                 />
               )}
@@ -449,6 +507,30 @@ export default function WorkoutScreen() {
               setUndo(null);
             })
           }
+        />
+      ) : null}
+
+      {askingAlerts ? (
+        <ActionDialog
+          title="Get told when rest ends?"
+          lines={[
+            'With your phone locked or another app open, Anvyl can send a notification when your rest is over. It sends nothing else.',
+            'Without it, the timer still works while Anvyl is open. You can change this in Settings.',
+          ]}
+          actions={[
+            {
+              label: 'Allow alerts',
+              onPress: () => {
+                setAskingAlerts(false);
+                requestAlerts().then(
+                  (p) => setAlerts(p === 'granted' ? 'on' : 'off'),
+                  () => undefined,
+                );
+              },
+            },
+            { label: 'Not now', onPress: () => declineAlerts() },
+          ]}
+          onCancel={() => declineAlerts()}
         />
       ) : null}
 
