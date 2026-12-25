@@ -11,29 +11,45 @@ export type DemoKind = (typeof DEMO_KINDS)[number];
 /** How long a demo plays, whatever the workout's length. */
 export const DEMO_SECONDS = 30;
 
-type DemoSet = { minute: number; setType: 'warmup' | 'working'; rir: Rir | null };
+type DemoSet = { minute: number; exercise: number; setType: 'warmup' | 'working'; rir: Rir | null };
 export type DemoPlan = { minutes: number; sets: DemoSet[] };
 
-function plan(minutes: number, warmups: number, rirs: readonly (Rir | null)[]): DemoPlan {
-  const count = warmups + rirs.length;
+/** `exercises` holds the RIR of each working set, by exercise. Warmups are for the first one. */
+function plan(minutes: number, warmups: number, exercises: readonly (Rir | null)[][]): DemoPlan {
+  const working = exercises.flatMap((rirs, exercise) => rirs.map((rir) => ({ exercise, rir })));
+  const count = warmups + working.length;
   // Sets are spread evenly, with the last one at the very end.
   const at = (i: number) => ((i + 1) * minutes) / count;
   return {
     minutes,
     sets: [
       ...Array.from({ length: warmups }, (_, i): DemoSet => {
-        return { minute: at(i), setType: 'warmup', rir: null };
+        return { minute: at(i), exercise: 0, setType: 'warmup', rir: null };
       }),
-      ...rirs.map((rir, i): DemoSet => ({ minute: at(warmups + i), setType: 'working', rir })),
+      ...working.map((set, i): DemoSet => {
+        return { minute: at(warmups + i), setType: 'working', ...set };
+      }),
     ],
   };
 }
 
 export const DEMO_PLANS: Record<DemoKind, DemoPlan> = {
-  easy: plan(40, 2, [5, 5, 4, 5, null, 5, 4, 5, 5, 4, null, 5]),
-  normal: plan(50, 3, [4, 3, 3, 2, 3, 3, 2, 2, 3, 3, 2, 3, 2, 2, 1]),
-  // 8 or 9 exercises with 1 or 2 sets each, all close to failure.
-  hard: plan(60, 2, [1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+  easy: plan(40, 2, [
+    [5, 5, 4],
+    [5, null, 5],
+    [4, 5, 5],
+    [4, null, 5],
+  ]),
+  normal: plan(50, 3, [
+    [4, 3, 3],
+    [2, 3, 3],
+    [2, 2, 3],
+    [3, 2, 3],
+    [2, 2, 1],
+  ]),
+  // 8 exercises with 1 or 2 sets each, all close to failure. Each level is reached by a set with some
+  // room to spare, not by time, so every burst plays.
+  hard: plan(60, 2, [[1, 1], [1, 1], [1], [1], [1], [0, 0], [0, 0], [0, 0]]),
 };
 
 export type DemoMoment = { startedAt: Date; now: Date; sets: HeatSet[] };
@@ -49,6 +65,7 @@ export function demoMoment(kind: DemoKind, seconds: number): DemoMoment {
     sets: sets
       .filter((s) => s.minute <= minute)
       .map((s) => ({
+        exerciseId: `demo ${s.exercise + 1}`,
         setType: s.setType,
         rir: s.rir,
         completedAt: time(s.minute).toISOString(),

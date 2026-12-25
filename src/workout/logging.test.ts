@@ -19,11 +19,31 @@ import {
   moved,
   nextDraft,
   sameDraft,
+  setTitle,
   summarize,
   type SetDraft,
 } from './logging';
 
 const draft: SetDraft = { weight: 60, weightUnit: 'kg', reps: 8, rir: 1, setType: 'working' };
+
+describe('setTitle', () => {
+  const [warmup, working, drop] = (['warmup', 'working', 'drop'] as const).map((setType) => ({
+    setType,
+  })) as [{ setType: 'warmup' }, { setType: 'working' }, { setType: 'drop' }];
+
+  it('counts every set without a plan', () => {
+    expect(setTitle([], 'working', null)).toBe('Set 1');
+    expect(setTitle([warmup, working], 'working', null)).toBe('Set 3');
+  });
+
+  it('counts toward the plan, past it, and never counts a warmup', () => {
+    expect(setTitle([], 'working', 2)).toBe('Set 1 of 2');
+    expect(setTitle([], 'warmup', 2)).toBe('Warmup');
+    expect(setTitle([warmup, warmup], 'working', 2)).toBe('Set 1 of 2');
+    expect(setTitle([warmup, working], 'working', 2)).toBe('Set 2 of 2');
+    expect(setTitle([working, drop], 'working', 2)).toBe('Set 3');
+  });
+});
 
 describe('nextDraft', () => {
   it('copies the last set, with its own unit, blank RIR included', () => {
@@ -116,13 +136,14 @@ describe('finishing', () => {
   it('finds nothing done in an empty workout, and ignores an undone set with nothing in it', async () => {
     const db = await createTestDb(start);
     const { id } = await openWorkout(db);
-    expect(checkFinish([], db.now())).toEqual({ done: 0, undone: [], lastSetAt: null });
+    expect(checkFinish([], db.now())).toEqual({ done: 0, undone: [], unused: 0, lastSetAt: null });
     const item = await addWorkoutExercise(db, id, (await bench(db)).id);
     await addSet(db, item.id, { weight: null, weightUnit: null, reps: null, rir: null });
     const open = await getWorkoutDetail(db, id);
     expect(checkFinish(open?.exercises ?? [], db.now())).toEqual({
       done: 0,
       undone: [],
+      unused: 1,
       lastSetAt: null,
     });
     db.close();

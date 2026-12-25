@@ -10,6 +10,8 @@ import { Icon } from './icons/Icon';
 export type RirPickerProps = {
   value: Rir | null;
   onChange: (value: Rir | null) => void;
+  /** What today's plan asks for, if anything. */
+  target?: Rir | null;
   /** Shows what RIR means. The info button turns it on and off. */
   explained: boolean;
   onExplain: () => void;
@@ -19,14 +21,20 @@ export const RIR_EXPLANATION =
   "RIR is how many more reps you could have done. If you leave it blank, the set won't count as a hard set.";
 
 /** Reps in reserve, 0 to 5+. Tapping the chosen one again leaves it blank. */
-export function RirPicker({ value, onChange, explained, onExplain }: RirPickerProps) {
+export function RirPicker({
+  value,
+  onChange,
+  target = null,
+  explained,
+  onExplain,
+}: RirPickerProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   return (
     <View style={styles.wrap} role="group" accessibilityLabel="RIR">
       <View style={styles.heading}>
         <AppText variant="label" tone="muted">
-          {value === null ? 'RIR · blank' : 'RIR · tap again to clear'}
+          {`RIR${target === null ? '' : ` · target ${target}`} · ${value === null ? 'blank' : 'tap again to clear'}`}
         </AppText>
         <Pressable
           onPress={onExplain}

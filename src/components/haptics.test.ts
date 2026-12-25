@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 
-import { burstHaptic, setHaptic } from './haptics';
+import { burstHaptic, restHaptic, setHaptic, stepHaptic } from './haptics';
 
 jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Heavy: 'heavy', Medium: 'medium', Light: 'light', Soft: 'soft' },
@@ -50,5 +50,43 @@ describe('burstHaptic', () => {
     jest.runAllTimers();
     expect(styles()).toEqual(['heavy', 'medium', 'light']);
     expect(tick).not.toHaveBeenCalled();
+  });
+});
+
+describe('restHaptic', () => {
+  // The clock starts over in each test, so forget what played in the last one.
+  beforeEach(() => {
+    setHaptic(0);
+    jest.advanceTimersByTime(100);
+    impact.mockClear();
+  });
+
+  it('knocks three times, and keeps small ticks out of the way', () => {
+    restHaptic();
+    jest.advanceTimersByTime(230);
+    stepHaptic();
+    expect(tick).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(300);
+    expect(styles()).toEqual(['medium', 'medium', 'medium']);
+    stepHaptic();
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until a level-up has settled', () => {
+    burstHaptic(4, false);
+    restHaptic();
+    jest.advanceTimersByTime(460);
+    const settled = styles().length;
+    expect(tick).toHaveBeenCalledTimes(1);
+    jest.runAllTimers();
+    expect(styles().slice(settled)).toEqual(['medium', 'medium', 'medium']);
+  });
+
+  it('is cut short by logging a set', () => {
+    restHaptic();
+    jest.advanceTimersByTime(10);
+    setHaptic(1);
+    jest.runAllTimers();
+    expect(styles()).toEqual(['medium', 'heavy']);
   });
 });

@@ -19,8 +19,14 @@ describe('TABS', () => {
 });
 
 describe('STACK_ROUTES', () => {
-  it('puts workout, messages, settings and the library above the tabs', () => {
-    expect(STACK_ROUTES.map((r) => r.name)).toEqual(['workout', 'messages', 'settings', 'library']);
+  it('puts workout, splits, messages, settings and the library above the tabs', () => {
+    expect(STACK_ROUTES.map((r) => r.name)).toEqual([
+      'workout',
+      'split',
+      'messages',
+      'settings',
+      'library',
+    ]);
   });
 
   it('never reuses a tab name', () => {

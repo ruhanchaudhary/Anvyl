@@ -9,7 +9,8 @@ export type IconButtonProps = {
   /** Required: what a screen reader says, such as "Messages" or "Close workout". */
   accessibilityLabel: string;
   accessibilityHint?: string;
-  onPress: () => void;
+  /** Left out when it can't be used: it is dimmed but keeps its place. */
+  onPress?: () => void;
 };
 
 /** A round, icon-only button with a 44 px touch target. */
@@ -21,16 +22,19 @@ export function IconButton({
 }: IconButtonProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
+  const disabled = onPress === undefined;
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       hitSlop={t.space.xs}
       style={({ pressed }) => [styles.base, pressed && styles.pressed]}
     >
-      <Icon name={icon} color={t.colors.text} />
+      <Icon name={icon} color={disabled ? t.colors.textDisabled : t.colors.text} />
     </Pressable>
   );
 }

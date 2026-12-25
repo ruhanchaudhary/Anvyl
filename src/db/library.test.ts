@@ -1,13 +1,18 @@
 /** @jest-environment node */
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import type { SqlValue } from './driver';
-import { getExercise, listExercises } from './exercises';
+import { createExercise, getExercise, listExercises, setExerciseArchived } from './exercises';
 import { getWorkoutDetail } from './history';
 import { runMigrations } from './migrate';
 import { migration0001 } from './migrations/0001_initial';
 import { migration0002 } from './migrations/0002_exercise_library';
+import { migration0003 } from './migrations/0003_body_settings';
+import { migration0004 } from './migrations/0004_rir_explained';
+import { migration0005 } from './migrations/0005_more_exercises';
 import { openNodeDriver } from './testing/nodeDriver';
+import { insertRow, insertWorkout, readRows, type RawRow } from './testing/raw';
 import { counterIds, createTestDb } from './testing/testDb';
 import { MUSCLE_KEYS, type Exercise } from './types';
 
@@ -22,8 +27,8 @@ describe('the built-in exercises', () => {
     db.close();
   });
 
-  it('are the 87 approved ones, all visible and built in', () => {
-    expect(list).toHaveLength(87);
+  it('are the 87 from step 5 and 161 from step 7, all visible and built in', () => {
+    expect(list).toHaveLength(87 + 161);
     expect(list.every((e) => !e.isCustom && !e.isArchived)).toBe(true);
   });
 
@@ -84,12 +89,55 @@ describe('the built-in exercises', () => {
     b.close();
   });
 
-  // If this fails, migration 2 changed. Once it is merged, undo that and add a new migration.
-  it('come from a migration that never changes', () => {
-    const hash = createHash('sha256')
-      .update(migration0002.sql.replace(/\r\n/g, '\n'))
-      .digest('hex');
-    expect(hash).toBe('7d90d1b2ae41e09385d7c244649932c6e3e3c3c14564a4aa19fa85b153e4adc7');
+  // If this fails, a migration changed. Once it is merged, undo that and add a new migration.
+  it.each([
+    [migration0002, '7d90d1b2ae41e09385d7c244649932c6e3e3c3c14564a4aa19fa85b153e4adc7'],
+    [migration0005, '2bcc8b30682d00cc9a086556883153dd8922adb56f7cacf7a500d9911314e31a'],
+  ])('come from migrations that never change (%#)', (migration, expected) => {
+    const hash = createHash('sha256').update(migration.sql.replace(/\r\n/g, '\n')).digest('hex');
+    expect(hash).toBe(expected);
+  });
+
+  it('match docs/step-7-exercises.csv exactly, IDs included', () => {
+    // Jest runs from the project folder.
+    const file = readFileSync('docs/step-7-exercises.csv', 'utf8');
+    const [head = '', ...lines] = file.trim().split(/\r?\n/);
+    const keys = head.split(',');
+    const items = (text = '') => text.split(';').filter((x) => x !== '');
+    const sorted = (muscles: readonly object[]) => muscles.map((m) => JSON.stringify(m)).sort();
+    expect(lines).toHaveLength(160);
+    for (const line of lines) {
+      const cells = line.split(',');
+      const row = Object.fromEntries(keys.map((key, i) => [key, cells[i] ?? '']));
+      const found = list.find((e) => e.id === row.id);
+      expect(found).toMatchObject({
+        name: row.name,
+        nicknames: items(row.nicknames),
+        equipment: row.equipment,
+        loadType: row.load_type,
+        movement: row.movement,
+        weightEntry: row.weight_entry,
+        loadIncrement: row.load_increment === '' ? null : Number(row.load_increment),
+        loadIncrementUnit: row.load_increment_unit === '' ? null : row.load_increment_unit,
+      });
+      const muscles = [
+        ...items(row.primary_muscles).map((muscle) => ({ muscle, role: 'primary' })),
+        ...items(row.secondary_level_1).map((m) => ({ muscle: m, role: 'secondary', level: 1 })),
+        ...items(row.secondary_level_2).map((m) => ({ muscle: m, role: 'secondary', level: 2 })),
+      ];
+      expect(sorted(found?.muscles ?? [])).toEqual(sorted(muscles));
+    }
+  });
+
+  it('only use muscles the app knows', () => {
+    const used = new Set(list.flatMap((e) => e.muscles.map((m) => m.muscle)));
+    expect([...used].filter((m) => !MUSCLE_KEYS.includes(m))).toEqual([]);
+  });
+
+  it('include Recline curl, which works the same muscles as Preacher curl', () => {
+    const muscles = (name: string) => list.find((e) => e.name === name)?.muscles;
+    expect(muscles('Recline curl')).toHaveLength(2);
+    expect(muscles('Recline curl')).toEqual(muscles('Preacher curl'));
   });
 });
 
@@ -100,16 +148,7 @@ describe('upgrading a version 1 database', () => {
   async function version1() {
     const { driver, close } = openNodeDriver();
     await runMigrations(driver, now, [migration0001]);
-    const insert = (table: string, values: Record<string, SqlValue>) => {
-      const row = { created_at: T, updated_at: T, ...values };
-      return driver.run(
-        `INSERT INTO ${table} (${Object.keys(row).join(', ')})
-         VALUES (${Object.keys(row)
-           .map(() => '?')
-           .join(', ')})`,
-        Object.values(row),
-      );
-    };
+    const insert = (table: string, values: RawRow) => insertRow(driver, table, values, T);
     // Same name as a built-in, to show that the user's own exercise is kept as it is.
     const exercise = { equipment: 'bodyweight', load_type: 'bodyweight' };
     await insert('exercises', { id: id(1), name: 'Pull-up', ...exercise });
@@ -158,14 +197,14 @@ describe('upgrading a version 1 database', () => {
       await Promise.all(TABLES.map(async (t) => [t, await read(t)] as const)),
     );
 
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7, 8]);
 
     for (const table of TABLES) {
       const after = await read(table);
       expect(after).toHaveLength(before[table]?.length ?? -1);
       after.forEach((row, i) => expect(row).toMatchObject(before[table]?.[i] ?? {}));
     }
-    expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 87 + 2 });
+    expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 248 + 2 });
     expect(await driver.all('PRAGMA foreign_key_check')).toEqual([]);
     expect(await driver.first('PRAGMA integrity_check')).toEqual({ integrity_check: 'ok' });
 
@@ -188,7 +227,7 @@ describe('upgrading a version 1 database', () => {
 
     // Opening the app again adds nothing.
     expect(await runMigrations(driver, now)).toEqual([]);
-    expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 87 + 2 });
+    expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 248 + 2 });
     close();
   });
 
@@ -200,7 +239,64 @@ describe('upgrading a version 1 database', () => {
     );
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 2 });
     expect(await driver.first('SELECT COUNT(*) AS n FROM exercise_muscles')).toEqual({ n: 3 });
-    expect(await runMigrations(driver, now)).toEqual([2, 3, 4]);
+    expect(await runMigrations(driver, now)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    close();
+  });
+});
+
+describe('upgrading a version 4 database to the longer list', () => {
+  const WORKOUTS = ['workouts', 'workout_exercises', 'sets'];
+  const VERSION_4 = [migration0001, migration0002, migration0003, migration0004];
+
+  it('keeps custom exercises, workouts and hidden built-ins, even when names match', async () => {
+    const { driver, close } = openNodeDriver();
+    await runMigrations(driver, now, VERSION_4);
+    const db = { driver, newId: counterIds(), now };
+    const custom = (name: string) =>
+      createExercise(db, {
+        name,
+        equipment: 'other',
+        loadType: 'external',
+        muscles: [{ muscle: 'abs', role: 'primary' }],
+      });
+    const own = await custom('Arnold press');
+    const hidden = await custom('recline CURL');
+    await setExerciseArchived(db, hidden.id, true);
+    const pullUp = (await listExercises(db)).find((e) => e.name === 'Pull-up');
+    await setExerciseArchived(db, pullUp?.id ?? '', true);
+    const at = '2026-12-20T10:00:00.000Z';
+    await insertWorkout(driver, [db.newId(), db.newId(), db.newId()], own.id, at);
+    const before = {
+      exercises: await listExercises(db, { includeArchived: true }),
+      workouts: await readRows(driver, WORKOUTS),
+    };
+
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7, 8]);
+
+    const after = await listExercises(db, { includeArchived: true });
+    expect(after).toHaveLength(before.exercises.length + 161);
+    // Every exercise that was there is unchanged, hidden ones included.
+    expect(after.filter((e) => before.exercises.some((b) => b.id === e.id))).toEqual(
+      before.exercises,
+    );
+    const workouts = await readRows(driver, WORKOUTS);
+    for (const t of WORKOUTS) expect(workouts[t]).toMatchObject(before.workouts[t] ?? []);
+    expect(workouts['sets']).toHaveLength(1);
+    // Both exercises with the same name are kept.
+    const same = after.filter((e) => plain(e.name) === 'arnoldpress');
+    expect(same.map((e) => e.isCustom).sort()).toEqual([false, true]);
+    expect(after.filter((e) => plain(e.name) === 'reclinecurl')).toHaveLength(2);
+    expect(await driver.all('PRAGMA foreign_key_check')).toEqual([]);
+    close();
+  });
+
+  it('changes nothing if the update fails partway', async () => {
+    const { driver, close } = openNodeDriver();
+    await runMigrations(driver, now, VERSION_4);
+    const broken = { ...migration0005, sql: `${migration0005.sql} NOT SQL;` };
+    await expect(runMigrations(driver, now, [...VERSION_4, broken])).rejects.toThrow(/rolled back/);
+    expect(await driver.first('SELECT COUNT(*) AS n FROM exercises')).toEqual({ n: 87 });
+    expect(await runMigrations(driver, now)).toEqual([5, 6, 7, 8]);
     close();
   });
 });

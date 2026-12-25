@@ -7,10 +7,14 @@ import { InlineMessage } from '../src/components/InlineMessage';
 import { LoadStatus } from '../src/components/LoadStatus';
 import { Screen } from '../src/components/Screen';
 import { SegmentedControl } from '../src/components/SegmentedControl';
+import { TimeStepper } from '../src/components/TimeStepper';
 import { Toggle } from '../src/components/Toggle';
 import { errorText, type Settings, type SettingsChanges } from '../src/db';
 import { useSettings } from '../src/db/useSettings';
 import { stackFallback } from '../src/navigation/routes';
+import { refreshRest } from '../src/workout/rest';
+import { ALERTS_AVAILABLE, requestAlerts } from '../src/workout/restAlert';
+import { useSave } from '../src/workout/useSave';
 
 /** Opens from the gear on Profile. */
 export default function SettingsScreen() {
@@ -22,7 +26,10 @@ export default function SettingsScreen() {
       leading={<BackButton fallback={stackFallback('settings')} />}
     >
       {state.status === 'ready' ? (
-        <BodyMapSettings settings={state.settings} update={state.update} />
+        <>
+          <RestSettings settings={state.settings} update={state.update} />
+          <BodyMapSettings settings={state.settings} update={state.update} />
+        </>
       ) : (
         <LoadStatus state={state} />
       )}
@@ -35,13 +42,60 @@ const BODIES = [
   { value: 'female', label: 'Female' },
 ] as const;
 
-function BodyMapSettings({
-  settings,
-  update,
-}: {
+type CardProps = {
   settings: Settings;
   update: (changes: SettingsChanges) => Promise<void>;
-}) {
+};
+
+function RestSettings({ settings, update }: CardProps) {
+  const { queue, error } = useSave();
+  const [blocked, setBlocked] = useState(false);
+  const setAlert = (on: boolean) => {
+    setBlocked(false);
+    void queue(async () => {
+      const allowed = on && (await requestAlerts()) === 'granted';
+      setBlocked(on && !allowed);
+      await update({ restAlert: allowed ? 'on' : 'off' });
+      refreshRest();
+    });
+  };
+  return (
+    <Card>
+      <AppText variant="heading" accessibilityRole="header">
+        Rest timer
+      </AppText>
+      <AppText variant="caption" tone="muted">
+        Starts when you log a working or drop set.
+      </AppText>
+      <TimeStepper
+        label="After compound exercises"
+        seconds={settings.restCompoundSeconds}
+        onChange={(restCompoundSeconds) => void queue(() => update({ restCompoundSeconds }))}
+      />
+      <TimeStepper
+        label="After isolation exercises"
+        seconds={settings.restIsolationSeconds}
+        onChange={(restIsolationSeconds) => void queue(() => update({ restIsolationSeconds }))}
+      />
+      {ALERTS_AVAILABLE ? (
+        <Toggle
+          label="Alert when rest ends"
+          note="A notification if your phone is locked or another app is open."
+          value={settings.restAlert === 'on'}
+          onChange={setAlert}
+        />
+      ) : null}
+      {blocked ? (
+        <InlineMessage tone="warning">
+          Notifications are off for this app. Turn them on in your phone’s settings, then try again.
+        </InlineMessage>
+      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+    </Card>
+  );
+}
+
+function BodyMapSettings({ settings, update }: CardProps) {
   const [error, setError] = useState<string | null>(null);
   const save = (changes: SettingsChanges) => {
     setError(null);

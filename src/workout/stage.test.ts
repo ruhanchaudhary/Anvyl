@@ -5,7 +5,8 @@ const phone = { windowHeight: 860, insets: 72, fontScale: 1, keyboardOpen: false
 
 describe('anvilHeight', () => {
   it('is large on an ordinary phone and never larger than the most', () => {
-    expect(anvilHeight(phone)).toBe(layout.anvilMax);
+    expect(anvilHeight(phone)).toBeGreaterThan(176);
+    expect(anvilHeight({ ...phone, windowHeight: 932 })).toBe(layout.anvilMax);
     expect(anvilHeight({ ...phone, windowHeight: 1200 })).toBe(layout.anvilMax);
   });
 
@@ -18,14 +19,22 @@ describe('anvilHeight', () => {
     );
   });
 
-  it('keeps room for "Next exercise" on an ordinary phone, but not by shrinking to a sliver', () => {
-    // 456 for the logger and 88 for the button and its gap.
-    for (const windowHeight of [812, 860, 932]) {
+  it('keeps room for the rest timer and "Next exercise" on an ordinary phone', () => {
+    // 488 for the logger, 52 for the rest timer, and 64 for the button with its gap.
+    for (const windowHeight of [860, 932]) {
       expect(windowHeight - 72 - anvilHeight({ ...phone, windowHeight })).toBeGreaterThanOrEqual(
-        456 + 88,
+        488 + 52 + 64,
       );
     }
-    expect(anvilHeight({ ...phone, windowHeight: 740 })).toBe(176);
+    // On a shorter one that button scrolls, rather than shrinking the anvil to a sliver.
+    expect(anvilHeight({ ...phone, windowHeight: 812 })).toBe(176);
+  });
+
+  it('keeps the logger and the rest timer in view at 640, and the logger with tall insets', () => {
+    const small = { ...phone, windowHeight: 640 };
+    expect(anvilHeight({ ...small, insets: 0 }) + 488 + 52).toBeLessThanOrEqual(640);
+    expect(anvilHeight({ ...small, insets: 24 }) + 488 + 52).toBeLessThanOrEqual(640 - 20);
+    expect(anvilHeight(small) + 488).toBeLessThanOrEqual(640 - 72);
   });
 
   it('never disappears, and is smallest with the keyboard open', () => {

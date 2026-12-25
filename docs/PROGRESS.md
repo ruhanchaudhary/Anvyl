@@ -2,6 +2,251 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 7, stage 4: Last session and rest timer (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.** This is the last stage of step 7.
+
+**Built:**
+
+- **Last session:** under the exercise name, the date and each set from the latest finished workout with a completed working set of it, as entered, with RIR. No warmups; drop sets are labelled. The set matching the one you are on is outlined with an arrow. It is one line that scrolls sideways, so many sets never push "Log set" down. With no history: "First time logging this".
+- **Rest timer:** logging a working or drop set starts it, in place of any running rest. Warmups, edits and undo don't. Deleting the set that started it stops it, and undoing that doesn't start it again.
+- 3:00 after compound exercises and 1:30 after isolation. Both can be changed in Settings, from 0:15 to 15:00.
+- Time left, −15 s, +15 s and Skip sit under "Log set". It also shows in the "Workout in progress" bar.
+- **The end time is in the database,** and the time left is always worked out from it.
+- **When rest ends:** with the app open, three even knocks and "Rest done". Otherwise a local notification. If rest ended while you were away, reopening the app doesn't buzz.
+- **Permission** is explained first, once, after the first rest starts. After "Not now" the timer still works in the app and it never asks again. The switch is in Settings.
+- **Development tools > Rest for 10 seconds.**
+
+**Files changed:**
+
+- `src/db/migrations/0008_rest_timer.ts`: the `rest_timer` table and three settings. Never edit after merge.
+- `src/db/rest.ts`, `src/db/lastSession.ts`: the queries. `src/workout/restRules.ts`, `lastSets.ts`: the rules, as pure functions.
+- `src/workout/rest.ts` (shared state), `restAlert.ts` (notifications; `restAlert.web.ts` does nothing), `src/components/RestKeeper.tsx` (says when rest is over, on any screen).
+- New: `RestBar`, `LastSets`, `TimeStepper`. Changed: `SetLogger`, `WorkoutBar`, `WorkoutDevTools`, `haptics.ts`, `app/settings.tsx`, `app/workout.tsx`, `app/_layout.tsx`, `useWorkout.ts`.
+- `src/workout/stage.ts`, `tokens.ts`: room for the two new rows. The smallest anvil is now 80 points, not 112.
+
+**How to test:** `npm install`, `npm test`, then `npx expo start --clear`.
+
+1. Add an exercise you never did: "First time logging this". Log a warmup: no rest. Log a set: rest starts, and the app explains alerts. Allow them.
+2. Try −15 s, +15 s and Skip. Log another set while resting. Close the workout: the bar shows the rest.
+3. Development tools > **Rest for 10 seconds**, and stay in the app: three knocks and "Rest done", no notification.
+4. The same, then lock the phone: one notification, and no second buzz on opening the app.
+5. Start a rest, force-close Expo Go and open it again: the time is right.
+6. Finish, start again with the same exercise: last session's sets show, and the mark moves as you log.
+
+**Checks done here:** 450 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844: starting, changing, stopping and restoring a rest (drop sets and compound exercises only in unit tests), "Rest done", Clear, the bar, Settings and last session's sets. Once the first set is logged, "Log set" stays in place when a rest starts, ends or is skipped. During a countdown only the time itself redraws. No console errors.
+
+**Not tested:** notifications, haptics, the permission question, locking and force-closing need a phone. So do VoiceOver, TalkBack and large text.
+
+**Dependencies added:** `expo-notifications` (with `npx expo install`). It plans a notification for when rest ends while the app is in the background, which nothing in the current stack can do. Local notifications run in Expo Go; remote push doesn't on Android, and we don't use it. It may print a warning about that in development.
+
+**Known issues:**
+
+- The rest lengths are product defaults, `needs source`. The app doesn't show them as science.
+- The anvil is smaller while logging, to make room: about 184 points instead of 240 on an 860-point-high phone.
+- The first time ever, "Log set" moves about 20 points when the RIR explanation closes after the first set. After that it stays put.
+- On very short screens the "Next exercise" button, and with tall safe areas the rest row, may need a scroll.
+- Android may deliver the notification some minutes late when the phone is asleep, because we don't ask for the exact-alarm permission. Decide that for the store build. "Force stop" in Android's settings cancels it.
+- Browsers get no notification.
+- A database opened on this branch can't be opened by older branches (migration 8).
+
+## Step 7, stage 3: Heat per exercise (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.**
+
+**Built:**
+
+- **A set's heat depends on its place within its exercise:** 1st 100%, 2nd 90%, 3rd 65%, 4th 20%, 5th and later 0%. A new exercise starts at 100%. Coming back to one continues its count, also if it was added twice.
+- Completed working and drop sets count, in the order they were done. Warmups take no place and keep their small heat. Edits, deletes and undo recalculate. Changing the listed order of sets changes nothing.
+- **The flare shrinks the same way,** and the haptic with it. From the 5th set there is a light tap and nothing to see. The app says nothing about it.
+- All other heat values are unchanged. They and the new ones are **product choices, not science.**
+- The demo workouts have exercises. Easy ends Warm, Normal ends Blazing and Hard ends White-hot. Hard's mix of RIR 0 and 1 changed, so that each burst still plays.
+
+**Heat over time**, all sets at RIR 1, spread evenly over 60 minutes:
+
+| Minutes | 8 exercises × 2 | 5 × 3 | 3 × 5 |
+| --- | --- | --- | --- |
+| 10 | 0.16 Warm | 0.16 Warm | 0.16 Warm |
+| 20 | 0.39 Hot | 0.36 Hot | 0.24 Warm |
+| 30 | 0.61 Blazing | 0.50 Hot | 0.40 Hot |
+| 40 | 0.77 Blazing | 0.71 Blazing | 0.49 Hot |
+| 50 | 0.99 White-hot | 0.84 Blazing | 0.64 Blazing |
+| 60 | 1.00 White-hot | 1.00 White-hot | 0.73 Blazing |
+
+**Files changed:** `src/science/workoutHeat.ts` (the rules), `src/db/live.ts` (each set's exercise), `src/workout/demo.ts`, `useDemo.ts`, `logging.ts` (`heatSets`), `useWorkout.ts` and `app/workout.tsx`.
+
+**How to test:** `npm test`, then `npx expo start --clear`.
+
+- In a workout, log five hard sets of one exercise. The flare shrinks, and the fifth gives only a light tap. Then log one set of a new exercise: a full flare.
+- Go back to the first exercise and log again: still only a light tap.
+- Delete the first set: the heat drops. Undo: it comes back.
+- Development tools > **Play demo workout** for Easy, Normal and Hard.
+
+**Checks done here:** 427 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests cover each place, switching between exercises, an exercise added twice, reordering, deleting, warmups, drop sets, bursts and all three demos. In headless Chrome at 360 × 640 and 390 × 844: six hard sets of one exercise stay at Warm, two of a new one reach Hot, "Log set" doesn't move between them, and no console errors.
+
+**Still to test on a phone:** how the smaller flares and haptics feel.
+
+**Dependencies added:** none.
+
+**Known issues:** 11 hard sets over 9 exercises now reach White-hot at about 54 minutes instead of 48, because second sets add 90%. A workout open during the update may show a little less heat.
+
+## Step 7.1: Make your own split, fast (2026-12-25, Ruhan)
+
+On the same branch, `step/7-splits-and-rest`. Also holds the two changes asked for when stage 2 was approved. **Not yet run on a phone.**
+
+**Taps** for Upper, Lower, Upper, Lower, Upper, Lower, Rest with 7 exercises per training day, counted from the screen the anvil opens:
+
+| | Before | Now |
+| --- | --- | --- |
+| Save the pattern | part of the total | 3 |
+| Fill both lists | part of the total | 20 |
+| Total | 81, plus typing 8 names | 23, no typing |
+
+**Built:**
+
+- **Changes from the stage 2 review:** workouts always start empty, and only that day's exercises are highlighted and first in "Add exercise".
+- **One screen to make or edit a split:** quick patterns, chips to add days, and buttons to move and remove them. It names itself. "Save split" works with no exercises. Changing the pattern asks first if picked exercises would be lost.
+- **Days of the same type share one list.** "Make this day different" gives one its own copy. Rest days have no list and are skipped.
+- **Picking exercises:** a list to tick, grouped by muscle, opening on the day's muscles with "Show all". Picks stay in a row above it. "Use suggestions", "Copy from another day" and "Name and order". Every tap saves itself. Suggestions and copies add to what is picked and take nothing out.
+- **After a workout** on a split day, new exercises are offered, ticked: "Save these to Upper?" with Save and Not now. Nothing is removed for being skipped.
+
+**Files changed:**
+
+- `src/db/migrations/0007_shared_days.ts`: day types, shared lists, rest days, `splits.auto_name` and `workouts.split_day_id`. Never edit after merge. Identical lists of the same type in one split are joined; ones that differ stay apart. A day someone had named "Rest" stays a custom day.
+- `src/db/splits.ts`: rewritten for the above. `src/splits/pattern.ts`: names, quick patterns, day muscles and what is new to a day. `plan.ts`, `presets.ts`, `src/library/search.ts` (groups).
+- `app/split/edit.tsx` replaces `new` and `[id]`; `app/split/day/[id].tsx` is now the list to tick. New: `SplitDayRow`, `PickedStrip`, `TickBox`, `SaveToDay`. Changed: `ExerciseList`, `SplitStart`, `WorkoutSummary`, `app/workout.tsx`, `useWorkout.ts`.
+- `src/db/testing/raw.ts`: fills old databases in upgrade tests.
+
+**How to test:**
+
+```sh
+git switch step/7-splits-and-rest
+npm install
+npm test
+npx expo start --clear
+```
+
+- Your splits from stage 2 are still there, with their exercises.
+- Press the anvil > **Change split** > **Make your own** (or straight to **Make your own** without a split) > **U L U L U L Rest** > **Save split**.
+- **Edit split** > **Day 1 · Upper**: tick exercises, search, tap **Show all**, then **Done**. Days 3 and 5 have them too.
+- **Day 3** > **Make this day different**: it becomes Upper B. Change it; Day 1 stays the same.
+- Leave Lower empty and start it. Do two exercises and finish: untick one, then **Save**. Start Lower again: the saved one is highlighted.
+
+**Checks done here:** 417 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests cover shared days, making one different, copying a list with it, rest and empty days, new patterns, saving from a workout, and upgrading a version 6 database with matching and differing lists, deleted days, and finished and open workouts. In headless Chrome at 360 × 640 and 390 × 844: the flows above, creating an exercise while picking, reset, delete, no console errors, every button on the builder and the list at least 44 points, and names and states for screen readers. "Log set" ends at 570 to 580 of 640.
+
+**Still to test on a phone:** the update on a phone's own database, how quick ticking feels, the keyboard over the list and the name field, Android's back button, VoiceOver and TalkBack, and the system's large text.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- **`needs source`:** the suggestions are the presets' exercises, so the same product defaults. Which muscles a day opens on is our judgment too. Neither is shown as science.
+- There are no suggestions for Full body and Custom days.
+- Days are moved with buttons, not by dragging.
+- A database opened on this branch can't be opened by an older branch (migration 7).
+
+## Step 7, stage 2: Splits (2026-12-25, Ruhan)
+
+**Changed since:** see step 7.1 above. Days no longer bring exercises into the workout, only that day's are highlighted, and `split/new` and `split/[id]` are gone.
+
+On the same branch as stage 1, `step/7-splits-and-rest`. It brings the routines part of step 9 forward. **Not yet run on a phone.**
+
+**Built:**
+
+- **Pressing the anvil** opens your split with the next day filled in; one tap starts it, and any day can be picked. Without a split it offers "Choose a split", "Make your own" and "Start without a split". An unfinished workout is resumed instead. Nothing is created until a day is picked.
+- **Presets:** Upper/Lower, Push/Pull/Legs and Upper/Lower/Push/Pull/Legs. Choosing one makes your own copy. Choosing it again returns to that copy, and resetting it asks first.
+- **Make your own:** name it, pick 1 to 7 days, name them, then add exercises. The list stays open while you add, and tapping an exercise again takes it out. Days and exercises can be renamed, reordered and removed later. Every change saves itself.
+- **In the workout:** a preset day brings its exercises, with "Set 1 of 2" and the rep and RIR targets in the labels. Warmups don't count toward the 2, and a third set is just "Set 3". Exercises with no sets are left out on finishing, and the question says how many. Reopening carries on at the exercise with the latest set.
+- **Add exercise:** today's exercises first, then the rest of the split, then all others, in searches too. Split exercises have a star, a red outline and "In your split".
+
+**Added beyond the request:** deleting a split (asks first), "Edit split" beside "Change split", and "Start without a split" on the choosing screen too, because it would otherwise be out of reach once a split is in use.
+
+**Files changed:**
+
+- `src/db/migrations/0006_splits.ts`: two tables and `settings.active_split_id`. Never edit after merge. `src/db/splits.ts`: everything that reads or changes a split. `routines.ts`, `workouts.ts`, `positions.ts`: parts reused inside its transactions. `useLoad.ts`: loads data for a screen.
+- `src/splits/`: `presets.ts` (data and targets) and `plan.ts` (next day, order, where a workout left off). Pure and tested.
+- `app/split/`: `choose`, `new`, `[id]` (a split) and `day/[id]`. `src/components/`: `SplitStart`, `EditableRow`, `NameField`, `TextLink`.
+- `app/workout.tsx`, `src/workout/useWorkout.ts` (no longer creates a workout on opening), `logging.ts` (`setTitle`), `SetLogger.tsx`, `NumberStepper.tsx`, `RirPicker.tsx`, `WorkoutExerciseCard.tsx`.
+- `src/library/search.ts`, `ExerciseList.tsx`, `Icon.tsx` (star), `src/theme/colors.ts` (`highlight`), `app/library/new.tsx` (adds a new exercise to the day being edited).
+
+**How to test:**
+
+```sh
+git switch step/7-splits-and-rest
+npm install
+npm test
+npx expo start --clear
+```
+
+- Finish or discard any open workout. Press the anvil, then close: Today still says "Start workout".
+- Press it again > **Choose a split** > **Upper/Lower** > **Day 1 · Upper**. Log three sets of the chest press: "Set 1 of 2", "Set 2 of 2", "Set 3".
+- **Add exercise:** the split's exercises are first and outlined in red. Search "curl": Incline dumbbell curl is first.
+- Force-close the app and resume: you are on the same exercise. Finish: 7 exercises are left out. Press the anvil: Day 2 is next.
+- **Change split** > **Make your own**. Name it, set 2 days, add exercises to both. Start a day: it is empty, and **Add exercise** shows that day's exercises first.
+- **Edit split:** rename, reorder and remove a day. On a preset, tap **Reset**.
+
+**Checks done here:** 397 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests cover the presets' days and exercise IDs, targets, 1 and 7 days, two days with the same name, the next day after skipping, deleting and resetting, a second workout being refused, and upgrading a version 5 database. In headless Chrome at 360 × 640 and 390 × 844: every flow above, a refresh during a workout and while editing, and no console errors. "Log set" ends at 570 to 580 of 640 and doesn't move from set to set.
+
+**Still to test on a phone:** the lift into the split screen; opening the split screens from the workout on iPhone, which sit above a see-through screen; the keyboard over the day names, above all on Android; Android's back button on each screen; VoiceOver and TalkBack; the system's large text.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- **`needs source`:** the presets' exercises, 2 sets per exercise, rep ranges and RIR target. The app shows them as a starting point, never as science.
+- The RIR target reads "target 2", because one number is stored for "1 to 2".
+- Targets can't be edited yet. An exercise added to a preset's copy gets the usual ones for its movement.
+- "Log set" moves once, after the very first set ever, when the RIR explanation closes. That dates from step 6.
+- A database opened on this branch can't be opened by an older branch (migration 6).
+
+## Step 7, stage 1: More exercises (2026-12-25, Ruhan)
+
+Built on `step/6.1-workout-feel`, so merge that first. Stages 2 to 4 (splits, heat per exercise, last session and rest timer) follow on this branch. **Not yet run on a phone.**
+
+**Built:**
+
+- **161 more built-in exercises** (migration 5): the 160 in `docs/step-7-exercises.csv` with the file's IDs, and Recline curl, with the same muscles as Preacher curl. That makes 248. The 87 from step 5 are unchanged.
+- A custom exercise with the same name as a new one stays as it is, and both are listed. Custom ones say "Custom".
+- **Search stays quick:** names are prepared for searching once, not on every key; the list draws after the search box; unchanged rows aren't redrawn; and fewer rows are kept off screen.
+
+**Files changed:**
+
+- `src/db/migrations/0005_more_exercises.ts`: the list. Never edit after merge.
+- `src/library/search.ts`, `src/components/ExerciseList.tsx`: the speed changes. Results and their order follow the same rules.
+- `src/db/library.test.ts`, `migrate.test.ts`, `src/library/search.test.ts`: new tests, and longer expected lists where new exercises match. `src/db/testing/node-fs.d.ts` lets a test read the file.
+
+**How to test:**
+
+```sh
+git switch step/7-splits-and-rest
+npm install
+npm test
+npx expo start --clear
+```
+
+- Profile > Lifts > Exercise library: 248 exercises, plus your own. Your custom exercises and past workouts are still there.
+- Type "zercher", then "recline". Clear, then fling the list to the bottom and back.
+- In a workout, tap **Add exercise** and search for "bayesian".
+
+**Checks done here:** 370 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The tests compare every exercise with the file; look for repeated IDs, names and nicknames, and unknown muscles; and upgrade a version 4 database with custom exercises (two named like new ones, one hidden), a hidden built-in and a finished workout. Nothing changed or was lost, and a failed update left it as it was. That ran on Node's SQLite, not on a phone.
+
+Speed, in headless Chrome at 390 × 844 with the production web build, typing "bench", "curl" and "zercher". The first key was 544 ms on the slowed processor before the list changes. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Key press to next frame | 10 to 32 ms | 38 to 167 ms |
+| Scrolling the whole list, slowest frame | 40 ms | 202 ms |
+
+**Still to test on a phone:** the update on a phone's own database, how quick typing and scrolling feel, and whether a hard fling shows blank rows for a moment.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- Recline curl's equipment wasn't given. It is set to a pair of dumbbells, isolation, weight per hand, 5 lb steps. It can be changed until this branch is merged.
+- The muscles of the new exercises are our product judgment, not research, and the load increments are in lb only, as in step 5.
+- A database opened on this branch can't be opened by an older branch (migration 5).
+
 ## Step 6.1: Workout feel (2026-12-25, Ruhan)
 
 Built on `step/6-live-workout`, so merge that first. **Not yet run on a phone.**

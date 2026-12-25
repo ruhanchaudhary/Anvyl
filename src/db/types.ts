@@ -122,6 +122,8 @@ export type Workout = Synced & {
   notes: string | null;
   audience: Audience;
   routineId: string | null;
+  /** The day of a split it was started from. */
+  splitDayId: string | null;
 };
 
 export type WorkoutExercise = Synced & {
@@ -150,6 +152,27 @@ export type Routine = Synced & {
   notes: string | null;
 };
 
+export const DAY_KINDS = [
+  'upper',
+  'lower',
+  'push',
+  'pull',
+  'legs',
+  'full_body',
+  'rest',
+  'custom',
+] as const;
+export type DayKind = (typeof DAY_KINDS)[number];
+
+/** An ordered set of days. Days can share a routine, which is their exercise list. */
+export type Split = Synced & {
+  name: string;
+  /** The preset this is a copy of, or null if the user made it. */
+  presetKey: string | null;
+  /** The name follows the days, until the user types one. */
+  autoName: boolean;
+};
+
 export type RoutineExercise = Synced & {
   routineId: string;
   exerciseId: string;
@@ -157,6 +180,10 @@ export type RoutineExercise = Synced & {
   notes: string | null;
   targets: Targets;
 };
+
+/** Whether to send a notification when rest ends. `ask` until the user has answered once. */
+export const REST_ALERTS = ['ask', 'on', 'off'] as const;
+export type RestAlert = (typeof REST_ALERTS)[number];
 
 export type Settings = {
   weightUnit: WeightUnit;
@@ -166,5 +193,9 @@ export type Settings = {
   liteMode: boolean;
   /** The workout has explained what RIR means. */
   rirExplained: boolean;
+  /** How long to rest after a set, by the exercise's movement. */
+  restCompoundSeconds: number;
+  restIsolationSeconds: number;
+  restAlert: RestAlert;
   updatedAt: IsoTime;
 };

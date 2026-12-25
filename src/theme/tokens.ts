@@ -95,10 +95,14 @@ export const layout = {
   muscleMapPicker: 480,
   /** The anvil above a workout: with the keyboard open, and its smallest and largest height. */
   anvilKeyboard: 72,
-  anvilMin: 112,
+  anvilMin: 80,
   anvilMax: 240,
   /** How much a dialog hides what is behind it. */
   scrimOpacity: 0.8,
+  /** The line with last time's sets, above the active set. */
+  lastSets: 24,
+  /** The box of something that can be ticked. */
+  tickBox: 28,
   /** The color of a muscle level, next to its name. */
   levelDot: 14,
 } as const;

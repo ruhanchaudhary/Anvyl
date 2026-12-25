@@ -2,6 +2,8 @@ import { useMemo, useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
+import { useRestPhase, useRestSeconds } from '../workout/rest';
+import { clockText } from '../workout/restRules';
 import { AppText } from './AppText';
 import { Icon } from './icons/Icon';
 import { AnvylLogo } from './logo/AnvylLogo';
@@ -14,6 +16,15 @@ export type WorkoutBarProps = {
   onPress: (place: MarkPlace | null) => void;
 };
 
+const REST_SPOKEN = { none: '', resting: ', resting', done: ', rest done' } as const;
+
+/** On its own, so the bar isn't redrawn every second. */
+function RestText() {
+  const left = useRestSeconds();
+  if (left === null) return null;
+  return left === 0 ? ' · Rest done' : ` · Rest ${clockText(left)}`;
+}
+
 /**
  * Sits directly above the tab bar while a workout is open, so it is one tap away from any
  * tab.
@@ -21,6 +32,7 @@ export type WorkoutBarProps = {
 export function WorkoutBar({ elapsedLabel, onPress }: WorkoutBarProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
+  const phase = useRestPhase();
   const mark = useRef<ComponentRef<typeof View>>(null);
   const press = () => {
     if (mark.current === null) return onPress(null);
@@ -32,7 +44,7 @@ export function WorkoutBar({ elapsedLabel, onPress }: WorkoutBarProps) {
     <Pressable
       onPress={press}
       accessibilityRole="button"
-      accessibilityLabel={`Workout in progress, ${elapsedLabel}`}
+      accessibilityLabel={`Workout in progress, ${elapsedLabel}${REST_SPOKEN[phase]}`}
       accessibilityHint="Opens the workout"
       style={({ pressed }) => [styles.bar, pressed && styles.pressed]}
     >
@@ -43,6 +55,7 @@ export function WorkoutBar({ elapsedLabel, onPress }: WorkoutBarProps) {
         <AppText variant="bodyStrong">Workout in progress</AppText>
         <AppText variant="label" tone="muted">
           {elapsedLabel}
+          <RestText />
         </AppText>
       </View>
       <Icon name="chevronRight" color={t.colors.textMuted} />

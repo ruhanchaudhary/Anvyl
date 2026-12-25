@@ -14,6 +14,8 @@ export type WorkoutExerciseCardProps = {
   exercise: Exercise;
   /** The sets that are done, in order. */
   sets: readonly SetRecord[];
+  /** How many sets today's plan asks for, if any. */
+  targetSets: number | null;
   current: boolean;
   /** The set being changed, if it is one of these. */
   editingId: string | null;
@@ -29,6 +31,7 @@ export type WorkoutExerciseCardProps = {
 export function WorkoutExerciseCard({
   exercise,
   sets,
+  targetSets,
   current,
   editingId,
   onSelect,
@@ -71,7 +74,11 @@ export function WorkoutExerciseCard({
           <Chip label="Remove" accessibilityLabel={`Remove ${exercise.name}`} onPress={onRemove} />
         </View>
       ) : null}
-      {sets.length === 0 ? <AppText tone="muted">No sets yet.</AppText> : null}
+      {sets.length === 0 ? (
+        <AppText tone="muted">
+          {targetSets === null ? 'No sets yet.' : `0 of ${countText(targetSets, 'set')} done.`}
+        </AppText>
+      ) : null}
       {sets.map((set, i) => (
         <Pressable
           key={set.id}

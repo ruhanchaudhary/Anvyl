@@ -13,18 +13,24 @@ import { burstHaptic, setHaptic, successHaptic } from '../src/components/haptics
 import { IconButton } from '../src/components/IconButton';
 import { InlineMessage } from '../src/components/InlineMessage';
 import { keyboardDismissMode } from '../src/components/keyboard';
+import { LastSets } from '../src/components/LastSets';
 import { LoadStatus } from '../src/components/LoadStatus';
+import { RestBar } from '../src/components/RestBar';
+import { SaveToDay } from '../src/components/SaveToDay';
 import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
+import { SplitStart } from '../src/components/SplitStart';
 import { UndoBar } from '../src/components/UndoBar';
 import { WorkoutExerciseCard } from '../src/components/WorkoutExerciseCard';
 import { WorkoutStage, type Burst, type WorkoutStageHandle } from '../src/components/WorkoutStage';
 import { WorkoutSummary } from '../src/components/WorkoutSummary';
-import type { WeightUnit } from '../src/db';
+import type { RestAlert, WeightUnit } from '../src/db';
 import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
-import { heatLevel, setFlare, workoutHeat } from '../src/science/workoutHeat';
+import { heatLevel, nextPlace, setFlare, workoutHeat } from '../src/science/workoutHeat';
+import { newToDay } from '../src/splits/pattern';
+import { planOrder } from '../src/splits/plan';
 import { useTheme, type Theme } from '../src/theme';
 import { useReducedMotion } from '../src/theme/useReducedMotion';
 import { burstPlan } from '../src/visuals/anvil/burst';
@@ -35,9 +41,11 @@ import {
   doneSets,
   draftOf,
   durationText,
+  heatSets,
   moved,
   nextDraft,
   sameDraft,
+  setTitle,
   summarize,
   undoneSet,
   type FinishCheck,
@@ -46,6 +54,11 @@ import {
 import { noteHeat, noteLoggedSet } from '../src/workout/session';
 import { useCalm } from '../src/workout/useCalm';
 import { useDemo } from '../src/workout/useDemo';
+import { matchingSet } from '../src/workout/lastSets';
+import { refreshRest } from '../src/workout/rest';
+import { alertPermission, requestAlerts } from '../src/workout/restAlert';
+import { REST_DEFAULTS, restAfter, shouldAsk } from '../src/workout/restRules';
+import { useLastSession } from '../src/workout/useLastSession';
 import { useSave } from '../src/workout/useSave';
 import { useProgress, useWorkout } from '../src/workout/useWorkout';
 
@@ -82,11 +95,13 @@ export default function WorkoutScreen() {
   const reduceMotion = useReducedMotion();
   /**
    * The anvil and the phone answer at once, before the save finishes. `level` is the level this set
-   * reached for the first time, if any.
+   * reached for the first time, if any. A strength of 0 gives a light tap and nothing to see.
    */
   const react = useCallback(
     (setStrength: number, level: number | null) => {
       wake();
+      // `setHaptic` is at its lightest here.
+      if (setStrength === 0) return setHaptic(0);
       if (level === null) {
         setHaptic(setStrength);
       } else {
@@ -121,6 +136,9 @@ export default function WorkoutScreen() {
   const [finishing, setFinishing] = useState<{ check: FinishCheck; now: Date } | null>(null);
   const [explaining, setExplaining] = useState(false);
   const { save, error } = useSave();
+  const restSave = useSave();
+  /** Explaining rest alerts, before the phone asks to allow them. */
+  const [askingAlerts, setAskingAlerts] = useState(false);
 
   const exercises = library.status === 'ready' ? library.exercises : [];
   const items = (workout?.exercises ?? []).flatMap((item) => {
@@ -128,6 +146,21 @@ export default function WorkoutScreen() {
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
   const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
+  const day = state.status === 'ready' ? state.day : null;
+  const places = useMemo(
+    () => (day === null ? undefined : planOrder(day.exercises.map((e) => e.exerciseId))),
+    [day],
+  );
+  /** What happened to the offer to save new exercises to the day. */
+  const [offer, setOffer] = useState<'open' | 'saved' | 'skipped'>('open');
+  const newIds =
+    finished && day
+      ? newToDay(
+          items.filter((i) => i.done.length > 0).map((i) => i.exerciseId),
+          day.exercises.map((e) => e.exerciseId),
+        )
+      : [];
+  const last = useLastSession(active?.exerciseId ?? null);
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
@@ -153,6 +186,25 @@ export default function WorkoutScreen() {
     settings.update({ rirExplained: true }).catch(() => undefined);
   };
 
+  const setAlerts = async (restAlert: RestAlert) => {
+    if (settings.status !== 'ready') return;
+    // If this fails, it is asked again after a later set.
+    await settings.update({ restAlert }).catch(() => undefined);
+    refreshRest();
+  };
+  /** With the first rest ever, settles whether there may be a notification when one ends. */
+  const settleAlerts = async () => {
+    if (settings.status !== 'ready' || settings.settings.restAlert !== 'ask') return;
+    const permission = await alertPermission();
+    if (shouldAsk('ask', permission)) setAskingAlerts(true);
+    else if (permission !== 'unavailable') await setAlerts(permission === 'granted' ? 'on' : 'off');
+  };
+
+  const declineAlerts = () => {
+    setAskingAlerts(false);
+    void setAlerts('off');
+  };
+
   const logger = () => {
     if (state.status !== 'ready' || active === undefined) return null;
     const { actions } = state;
@@ -175,19 +227,29 @@ export default function WorkoutScreen() {
         const now = new Date();
         const heatWith = (sets: Parameters<typeof workoutHeat>[0]['sets']) =>
           workoutHeat({ startedAt: new Date(state.workout.workout.startedAt), now, sets });
-        const sets = state.workout.exercises.flatMap((e) => e.sets);
-        const after = heatWith([...sets, { ...draft, completedAt: now.toISOString() }]);
-        react(setFlare(draft), noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
+        const sets = heatSets(state.workout);
+        const { exerciseId } = active;
+        const after = heatWith([...sets, { ...draft, exerciseId, completedAt: now.toISOString() }]);
+        const strength = setFlare(draft, nextPlace(sets, exerciseId));
+        react(strength, noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
         rememberRir();
         setExplaining(false);
-        await actions.logSet(active.id, draft);
+        const lengths = settings.status === 'ready' ? settings.settings : REST_DEFAULTS;
+        const seconds = restAfter(draft.setType, active.exercise.movement, lengths);
+        await actions.logSet(active.id, draft, seconds);
         setDrafts(({ [active.id]: _, ...rest }) => rest);
+        if (seconds !== null) settleAlerts().catch(() => undefined);
       });
     return (
       <SetLogger
         key={`${active.id} ${editing?.id ?? ''}`}
         exercise={active.exercise}
-        setNumber={(editing ? place : active.done.length) + 1}
+        title={
+          editing
+            ? `Editing set ${place + 1}`
+            : setTitle(active.done, draft.setType, active.targets.sets)
+        }
+        targets={active.targets}
         draft={draft}
         onChange={(next) => {
           if (editing) return setEdit({ setId: editing.id, draft: next });
@@ -219,6 +281,28 @@ export default function WorkoutScreen() {
             onUp: place > 0 ? order(-1) : undefined,
             onDown: place < doneIds.length - 1 ? order(1) : undefined,
           }
+        }
+        last={
+          <LastSets
+            exercise={active.exercise}
+            last={last}
+            match={
+              last
+                ? matchingSet(
+                    last.sets,
+                    editing ? active.done.slice(0, place) : active.done,
+                    draft.setType,
+                  )
+                : null
+            }
+            now={new Date()}
+          />
+        }
+        rest={
+          <RestBar
+            onAdjust={(seconds) => void restSave.queue(() => actions.adjustRest(seconds))}
+            onSkip={() => void restSave.queue(actions.skipRest)}
+          />
         }
         next={
           editing || active.done.length === 0
@@ -264,7 +348,9 @@ export default function WorkoutScreen() {
   const heat = demo.heat ?? progress.heat;
   const status = finished
     ? 'Heat: cooling down'
-    : `Heat: ${heatLevel(heat).name}${demo.heat === null && workout ? ` · ${durationText(progress.minutes)}` : ''}`;
+    : state.status === 'choosing'
+      ? 'Not started'
+      : `Heat: ${heatLevel(heat).name}${demo.heat === null && workout ? ` · ${durationText(progress.minutes)}` : ''}`;
 
   return (
     <View style={styles.fill}>
@@ -290,13 +376,47 @@ export default function WorkoutScreen() {
           keyboardDismissMode={keyboardDismissMode}
           automaticallyAdjustKeyboardInsets
         >
-          {state.status !== 'ready' ? (
+          {state.status === 'choosing' ? (
+            <>
+              <SplitStart
+                split={state.split}
+                onStart={(dayId) =>
+                  void save(async () => {
+                    await state.start(dayId);
+                    toTop();
+                  })
+                }
+              />
+              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+            </>
+          ) : state.status !== 'ready' ? (
             <LoadStatus state={state} />
           ) : finished ? (
             <WorkoutSummary
               summary={summarize(state.workout)}
               onDone={() => stage.current?.close()}
-            />
+            >
+              {day && offer === 'open' && newIds.length > 0 ? (
+                <SaveToDay
+                  dayName={day.name}
+                  empty={day.exercises.length === 0}
+                  exercises={exercises.filter((e) => newIds.includes(e.id))}
+                  onSkip={() => setOffer('skipped')}
+                  onSave={(ids) =>
+                    void save(async () => {
+                      await state.actions.saveToDay(ids);
+                      setOffer('saved');
+                    })
+                  }
+                />
+              ) : null}
+              {day && offer === 'saved' ? (
+                <AppText accessibilityLiveRegion="polite" style={styles.saved}>
+                  {`Saved to ${day.name}.`}
+                </AppText>
+              ) : null}
+              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+            </WorkoutSummary>
           ) : library.status !== 'ready' ? (
             <LoadStatus state={library} />
           ) : (
@@ -308,7 +428,9 @@ export default function WorkoutScreen() {
                   No exercises yet.
                 </AppText>
               )}
-              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+              {(error ?? restSave.error) ? (
+                <InlineMessage tone="error">{error ?? restSave.error ?? ''}</InlineMessage>
+              ) : null}
 
               {items.map((item, i) => {
                 const ids = items.map((other) => other.id);
@@ -319,6 +441,7 @@ export default function WorkoutScreen() {
                     key={item.id}
                     exercise={item.exercise}
                     sets={item.done}
+                    targetSets={item.targets.sets}
                     current={item.id === active?.id}
                     editingId={edit?.setId ?? null}
                     onSelect={() => goTo(item.id)}
@@ -364,6 +487,7 @@ export default function WorkoutScreen() {
                   onPlay={demo.play}
                   onStop={demo.stop}
                   onBurst={(level) => react(1, level)}
+                  onRest={() => void restSave.queue(() => state.actions.testRest(10))}
                   onDiscard={discard}
                 />
               )}
@@ -383,6 +507,30 @@ export default function WorkoutScreen() {
               setUndo(null);
             })
           }
+        />
+      ) : null}
+
+      {askingAlerts ? (
+        <ActionDialog
+          title="Get told when rest ends?"
+          lines={[
+            'With your phone locked or another app open, Anvyl can send a notification when your rest is over. It sends nothing else.',
+            'Without it, the timer still works while Anvyl is open. You can change this in Settings.',
+          ]}
+          actions={[
+            {
+              label: 'Allow alerts',
+              onPress: () => {
+                setAskingAlerts(false);
+                requestAlerts().then(
+                  (p) => setAlerts(p === 'granted' ? 'on' : 'off'),
+                  () => undefined,
+                );
+              },
+            },
+            { label: 'Not now', onPress: () => declineAlerts() },
+          ]}
+          onCancel={() => declineAlerts()}
         />
       ) : null}
 
@@ -413,6 +561,8 @@ export default function WorkoutScreen() {
           >
             <ExerciseList
               exercises={exercises.filter((e) => !e.isArchived)}
+              first={places}
+              marked={places}
               onSelect={(e) => {
                 picked();
                 void save(() => state.actions.addExercise(e.id));
@@ -445,7 +595,7 @@ function FinishDialog({
   onDiscard: () => void;
   onCancel: () => void;
 }) {
-  const { done, undone, lastSetAt } = check;
+  const { done, undone, unused, lastSetAt } = check;
   const keep = { label: 'Keep going', onPress: onCancel };
   const left =
     undone.length === 0
@@ -453,6 +603,9 @@ function FinishDialog({
       : [
           `Not marked done, so left out: ${countText(undone.length, 'set')} (${undone.join(', ')}).`,
         ];
+  if (done > 0 && unused > 0) {
+    left.push(`Left out, because nothing was logged: ${countText(unused, 'exercise')}.`);
+  }
   if (done === 0) {
     return (
       <ActionDialog
@@ -499,5 +652,6 @@ const makeStyles = (t: Theme) =>
       paddingTop: t.space.xs,
       gap: t.space.lg,
     },
+    saved: { textAlign: 'center' },
     empty: { textAlign: 'center', paddingTop: t.space.lg },
   });

@@ -14,6 +14,7 @@ export type TextFieldProps = Pick<
   | 'autoCorrect'
   | 'returnKeyType'
   | 'onSubmitEditing'
+  | 'onBlur'
 > & {
   /** Shown above the field, and read by screen readers. */
   label: string;
@@ -34,6 +35,7 @@ export function TextField({
   onChangeText,
   hint,
   error,
+  onBlur,
   ...input
 }: TextFieldProps) {
   const t = useTheme();
@@ -47,7 +49,10 @@ export function TextField({
         value={value}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         accessibilityLabel={label}
         accessibilityHint={hint}
         placeholderTextColor={t.colors.textMuted}

@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
-import type { Exercise } from '../db/types';
+import type { Exercise, Targets } from '../db/types';
 import { useTheme, type Theme } from '../theme';
 import { weightLabel, weightStep } from '../workout/format';
 import { missing, type SetDraft } from '../workout/logging';
@@ -13,8 +13,10 @@ import { RirPicker } from './RirPicker';
 
 export type SetLoggerProps = {
   exercise: Exercise;
-  /** 1 for the exercise's first set. */
-  setNumber: number;
+  /** Such as "Set 1 of 2". See `setTitle`. */
+  title: string;
+  /** What today's plan asks for. Only shown: nothing is logged from it. */
+  targets: Targets;
   draft: SetDraft;
   onChange: (draft: SetDraft) => void;
   /** Logs the set, or saves the changes to one already logged. */
@@ -27,6 +29,10 @@ export type SetLoggerProps = {
     onUp?: () => void;
     onDown?: () => void;
   };
+  /** What was done last time, under the name. */
+  last: ReactNode;
+  /** The rest timer, right under the save button. */
+  rest: ReactNode;
   /** Shown under the set controls. Left out until the first set is logged. */
   next?: { label: string; onPress: () => void };
   rirExplained: boolean;
@@ -39,11 +45,14 @@ const MAX_REPS = 999;
 /** The active set: large controls for weight, reps and RIR, and the button that saves it. */
 export function SetLogger({
   exercise,
-  setNumber,
+  title,
+  targets,
   draft,
   onChange,
   onSave,
   editing,
+  last,
+  rest,
   next,
   rirExplained,
   onExplainRir,
@@ -69,9 +78,10 @@ export function SetLogger({
           {exercise.name}
         </AppText>
         <AppText variant="label" tone="muted">
-          {editing ? `Editing set ${setNumber}` : `Set ${setNumber}`}
+          {title}
         </AppText>
       </View>
+      {last}
       <NumberStepper
         label={weightLabel(exercise)}
         value={draft.weight}
@@ -84,6 +94,11 @@ export function SetLogger({
       />
       <NumberStepper
         label="Reps"
+        note={
+          targets.repMin !== null && targets.repMax !== null
+            ? `target ${targets.repMin}–${targets.repMax}`
+            : undefined
+        }
         value={draft.reps}
         onChange={(reps) => onChange({ ...draft, reps })}
         onTyping={(valid) => setTyping((v) => ({ ...v, reps: valid }))}
@@ -95,6 +110,7 @@ export function SetLogger({
       />
       <RirPicker
         value={draft.rir}
+        target={targets.rir}
         onChange={(rir) => onChange({ ...draft, rir })}
         explained={rirExplained}
         onExplain={onExplainRir}
@@ -121,6 +137,7 @@ export function SetLogger({
           />
         </View>
       </View>
+      {rest}
       {editing ? (
         <View style={styles.chips}>
           <Chip label="Cancel" onPress={editing.onCancel} />
@@ -137,11 +154,8 @@ export function SetLogger({
           />
         </View>
       ) : null}
-      {next ? (
-        <View style={styles.next}>
-          <Button label={next.label} variant="secondary" onPress={next.onPress} />
-        </View>
-      ) : null}
+      {/* The rest timer keeps it far enough that a tired hand can't hit it for "Log set". */}
+      {next ? <Button label={next.label} variant="secondary" onPress={next.onPress} /> : null}
     </View>
   );
 }
@@ -152,7 +166,5 @@ const makeStyles = (t: Theme) =>
     heading: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
     fill: { flex: 1 },
     save: { flexDirection: 'row', alignItems: 'center', gap: t.space.sm },
-    // With the usual gap, 32 points: far enough that a tired hand can't hit it for "Log set".
-    next: { marginTop: t.space.lg },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm },
   });

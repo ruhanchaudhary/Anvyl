@@ -37,6 +37,11 @@ export type ColorScheme = {
   /** Error text and marks. Always paired with the word "Error". */
   danger: string;
   /**
+   * Red outline and star on the exercises of the user's split, always with the words "In your
+   * split". Not a heat stop and not the error color. For graphics only: 3:1, not 4.5:1.
+   */
+  highlight: string;
+  /**
    * Heat scale, coolest to hottest: dull ember, orange, pale white-hot.
    * Only for effort and progress, and always next to a number or label.
    */
@@ -84,6 +89,7 @@ export const darkColors: ColorScheme = {
   onPrimary: '#0B0D10',
   warning: '#E5D25A',
   danger: '#FF7D96',
+  highlight: '#F02D4B',
   heat: ['#BF4E2D', '#D85F2B', '#F0812F', '#F8B266', '#FFEBCF'],
   muscleLevel: { primary: '#63E6F5', 1: '#35A871', 2: '#9B6CF5' },
   steel: {

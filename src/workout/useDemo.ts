@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { logHeat, type Reached } from '../science/levelUp';
-import { setFlare, workoutHeat } from '../science/workoutHeat';
+import { nextPlace, setFlare, workoutHeat } from '../science/workoutHeat';
 import { DEMO_PLANS, DEMO_SECONDS, demoMoment, type DemoKind } from './demo';
 import { rirText } from './format';
 
@@ -30,10 +30,11 @@ export function useDemo(onSet: (flare: number, burst: number | null) => void) {
       const { sets } = moment;
       const last = sets[sets.length - 1];
       if (last !== undefined && sets.length > done) {
-        const before = workoutHeat({ ...moment, sets: sets.slice(0, done) });
+        const earlier = sets.slice(0, done);
+        const before = workoutHeat({ ...moment, sets: earlier });
         const result = logHeat(reached, kind, before, workoutHeat(moment));
         reached = result.reached;
-        onSet(setFlare(last), result.burst);
+        onSet(setFlare(last, nextPlace(earlier, last.exerciseId)), result.burst);
       }
       done = sets.length;
       setPlaying({ kind, seconds });

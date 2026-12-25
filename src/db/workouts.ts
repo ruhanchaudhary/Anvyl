@@ -26,6 +26,7 @@ export type NewWorkout = {
   /** Defaults to the start's date in the device's time zone. */
   localDate?: LocalDate;
   routineId?: string | null;
+  splitDayId?: string | null;
 };
 
 export const DEFAULT_WORKOUT_TITLE = 'Workout';
@@ -45,8 +46,8 @@ export async function insertWorkoutTx(
   const startedAt = input.startedAt ?? db.now();
   await tx.run(
     `INSERT INTO workouts (id, title, started_at, ended_at, local_date, notes, audience,
-       routine_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       routine_id, split_day_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.title?.trim() || DEFAULT_WORKOUT_TITLE,
@@ -56,6 +57,7 @@ export async function insertWorkoutTx(
       input.notes ?? null,
       input.audience ?? 'only_me',
       input.routineId ?? null,
+      input.splitDayId ?? null,
       now,
       now,
     ],

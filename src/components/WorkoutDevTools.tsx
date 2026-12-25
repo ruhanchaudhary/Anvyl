@@ -16,6 +16,8 @@ export type WorkoutDevToolsProps = {
   onStop: () => void;
   /** Plays a level's burst again, 1 (Warm) to 4 (White-hot). */
   onBurst: (level: number) => void;
+  /** Starts a short rest, to try its end. */
+  onRest: () => void;
   onDiscard: () => void;
 };
 
@@ -28,6 +30,7 @@ export function WorkoutDevTools({
   onPlay,
   onStop,
   onBurst,
+  onRest,
   onDiscard,
 }: WorkoutDevToolsProps) {
   const t = useTheme();
@@ -64,6 +67,7 @@ export function WorkoutDevTools({
           ),
         )}
       </View>
+      <Button label="Rest for 10 seconds" variant="secondary" onPress={onRest} />
       <Button label="Discard this workout" variant="secondary" onPress={onDiscard} />
     </View>
   );

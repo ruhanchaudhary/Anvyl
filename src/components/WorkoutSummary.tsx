@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
@@ -8,7 +8,16 @@ import { Button } from './Button';
 import { Card } from './Card';
 
 /** What a finished workout came to. */
-export function WorkoutSummary({ summary, onDone }: { summary: Summary; onDone: () => void }) {
+export function WorkoutSummary({
+  summary,
+  onDone,
+  children,
+}: {
+  summary: Summary;
+  onDone: () => void;
+  /** Between the numbers and "Done". */
+  children?: ReactNode;
+}) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const rows = [
@@ -33,6 +42,7 @@ export function WorkoutSummary({ summary, onDone }: { summary: Summary; onDone: 
           </View>
         ))}
       </Card>
+      {children}
       <Button label="Done" onPress={onDone} />
     </View>
   );

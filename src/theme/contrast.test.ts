@@ -60,6 +60,13 @@ describe('dark color tokens', () => {
     }
   });
 
+  it('the split highlight is at least 3:1 on surfaces and pressed controls, and its own color', () => {
+    for (const surface of [...Object.values(surfaces), c.surfacePressed]) {
+      expect(contrastRatio(c.highlight, surface)).toBeGreaterThanOrEqual(3);
+    }
+    expect([...c.heat, c.danger, c.warning, c.steel.firstGlow]).not.toContain(c.highlight);
+  });
+
   it('heat runs from dull to bright', () => {
     const lum = c.heat.map(relativeLuminance);
     for (let i = 1; i < lum.length; i++) {
