@@ -34,15 +34,15 @@ function synced(r: SyncedRow) {
   return { id: r.id, createdAt: r.created_at, updatedAt: r.updated_at };
 }
 
-type TargetRow = {
+export type TargetRow = {
   target_sets: number | null;
   target_rep_min: number | null;
   target_rep_max: number | null;
   target_rir: number | null;
 };
-const TARGETS = ['target_sets', 'target_rep_min', 'target_rep_max', 'target_rir'] as const;
+export const TARGETS = ['target_sets', 'target_rep_min', 'target_rep_max', 'target_rir'] as const;
 
-function targets(r: TargetRow): Targets {
+export function toTargets(r: TargetRow): Targets {
   return {
     sets: r.target_sets,
     repMin: r.target_rep_min,
@@ -162,7 +162,7 @@ export function toWorkoutExercise(r: WorkoutExerciseRow): WorkoutExercise {
     exerciseId: r.exercise_id,
     position: r.position,
     notes: r.notes,
-    targets: targets(r),
+    targets: toTargets(r),
   };
 }
 
@@ -227,7 +227,7 @@ export function toRoutineExercise(r: RoutineExerciseRow): RoutineExercise {
     exerciseId: r.exercise_id,
     position: r.position,
     notes: r.notes,
-    targets: targets(r),
+    targets: toTargets(r),
   };
 }
 
