@@ -31,7 +31,7 @@ On `step/8-history`, after stage 1. **Not yet run on a phone.**
 5. "..." > **Delete workout**, then **Undo** in the list.
 6. **Year** in the calendar, then a month.
 
-**Checks done here:** 546 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844, with no console errors: everything above, deleting a workout down to its last set, warmups only, a workout moved to another year, and a missing workout. Reduce motion and Lite mode at 390, and 1.5× text at 360 by a temporary change.
+**Checks done here:** 548 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844, with no console errors: everything above, deleting a workout down to its last set, warmups only, a workout moved to another year, and a missing workout. Reduce motion and Lite mode at 390, and 1.5× text at 360 by a temporary change.
 
 **Speed** with the sample year, production web build in Chrome at 390 × 844. These are not phone numbers:
 
@@ -56,7 +56,8 @@ The first open includes about 300 ms in which the web router loads the page's co
 - On a phone, a tap on the list during the 0.24 s flight back may be lost.
 - iOS's swipe from the edge doesn't go back from this page; use the arrow.
 - Times change in steps of 5 minutes or an hour, so an exact odd minute can't be entered.
-- How many hard sets make a muscle white-hot in one workout (6) is a product choice, not science.
+- A muscle is white-hot from 4 hard sets in one workout. Ruhan chose it (2026-12-31) so the map never rewards piling sets onto one muscle. It is a product choice, not science.
+- Reverse curls count half for biceps, because the exercise list has forearms as their target. So 2 of them and 2 preacher curls give biceps 3, not 4.
 
 ## Step 8, stage 1: The record (2026-12-31, Ruhan)
 

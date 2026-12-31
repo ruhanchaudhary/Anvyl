@@ -89,3 +89,21 @@ it('is white-hot from the chosen number of sets on, and never more', () => {
     quads: 1,
   });
 });
+
+it('makes a muscle white-hot with 4 hard sets over two exercises', () => {
+  const pulldown: ExerciseMuscle[] = [{ muscle: 'lats', role: 'primary' }];
+  const row: ExerciseMuscle[] = [...pulldown, { muscle: 'upper_back', role: 'primary' }];
+  const day = [pulldown, pulldown, row, row].map((muscles) => set({ muscles }));
+  expect(workoutMuscleHeat(countHardSets(day).byMuscle)).toEqual({ lats: 1, upper_back: 0.5 });
+  expect(workoutMuscleHeat(countHardSets(day.slice(1)).byMuscle).lats).toBe(0.75);
+});
+
+it('gives biceps 3 from 2 preacher curls and 2 reverse curls, which train them second', () => {
+  const preacher: ExerciseMuscle[] = [{ muscle: 'biceps', role: 'primary' }];
+  const reverse: ExerciseMuscle[] = [
+    { muscle: 'forearms', role: 'primary' },
+    { muscle: 'biceps', role: 'secondary', level: 1 },
+  ];
+  const day = [preacher, preacher, reverse, reverse].map((muscles) => set({ muscles }));
+  expect(countHardSets(day).byMuscle.biceps).toBe(3);
+});

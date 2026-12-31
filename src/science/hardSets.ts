@@ -50,11 +50,11 @@ export function rankMuscles(byMuscle: HardSets['byMuscle']): { muscle: MuscleKey
 }
 
 /**
- * How many hard sets in one workout make a muscle white-hot on the body map. A product choice, picked
- * so an ordinary workout shows a clear difference between its muscles. It isn't science: never show
- * it as a goal, or as how much is enough.
+ * How many hard sets in one workout make a muscle white-hot on the body map. A product choice by Ruhan
+ * (2026-12-31): low enough that the map never rewards piling more sets onto one muscle. It isn't
+ * science: never show it as a goal, or as how much is enough.
  */
-export const WHITE_HOT_SETS_PER_WORKOUT = 6;
+export const WHITE_HOT_SETS_PER_WORKOUT = 4;
 
 /** The body map's heat for one workout, 0 to 1, rising evenly. */
 export function workoutMuscleHeat(
