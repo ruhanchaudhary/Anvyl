@@ -105,8 +105,8 @@ export const RecordRow = memo(function RecordRow({
               {name}
             </AppText>
             {row.more > 0 && i === row.names.length - 1 ? (
-              <AppText variant="label" tone="muted" style={styles.digits}>
-                {`  +${row.more} more`}
+              <AppText variant="label" tone="muted" numberOfLines={1} style={styles.more}>
+                +{row.more} more
               </AppText>
             ) : null}
           </View>
@@ -223,6 +223,7 @@ const makeStyles = (t: Theme, sizes: RecordSizes) =>
     exercise: { height: sizes.line, flexDirection: 'row' },
     // Only a long name gives way, so how many more there are is always there.
     name: { flexShrink: 1 },
+    more: { flexShrink: 0, marginLeft: t.space.sm, fontVariant: ['tabular-nums'] },
     shape: { backgroundColor: t.colors.surface, borderRadius: t.radius.sm },
     shapes: { gap: t.space.sm },
   });
