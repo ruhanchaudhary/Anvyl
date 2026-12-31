@@ -2,7 +2,7 @@ import type { RecordedWorkout, TrainedWorkout } from '../db/record';
 import type { LocalDate } from '../db/types';
 import { levelIndex } from '../science/levelUp';
 import { countSets, type SetCounts } from '../science/setCounts';
-import { addDays, weekIndex, weekStart } from '../science/week';
+import { weekEnd, weekIndex, weekStart } from '../science/week';
 import { finalHeat, HEAT_LEVELS } from '../science/workoutHeat';
 import { countText, durationText, minutesBetween } from '../workout/logging';
 import { dateText } from '../workout/lastSets';
@@ -102,7 +102,7 @@ export function weekTitle(week: number, today: LocalDate): string {
   if (ago === 0) return 'This week';
   if (ago === 1) return 'Last week';
   const now = localNoon(today);
-  return `${dateText(weekStart(week), now)} – ${dateText(addDays(weekStart(week), 6), now)}`;
+  return `${dateText(weekStart(week), now)} – ${dateText(weekEnd(week), now)}`;
 }
 
 /** Noon exists on every date in every time zone, so formatting it can't slip a day. */
@@ -132,7 +132,7 @@ const monthName = (date: LocalDate, year: boolean, month: 'long' | 'short') =>
 
 /** The month or months a week is in: "December 2026" or "Dec 2026 – Jan 2027". */
 export function weekMonths(week: number): string {
-  const [from, to] = [weekStart(week), addDays(weekStart(week), 6)];
+  const [from, to] = [weekStart(week), weekEnd(week)];
   if (from.slice(0, 7) === to.slice(0, 7)) return monthName(from, true, 'long');
   const years = from.slice(0, 4) !== to.slice(0, 4);
   return `${monthName(from, years, 'short')} – ${monthName(to, true, 'short')}`;

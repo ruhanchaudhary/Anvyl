@@ -16,7 +16,7 @@ import {
 } from '../db';
 import { localDateOf } from '../db/context';
 import { useDatabase } from '../db/useDatabase';
-import { addDays, weekIndex, weekStart } from '../science/week';
+import { weekEnd, weekIndex, weekStart } from '../science/week';
 import { useChanges } from './open';
 import { recordRow, trainedDays, type RecordRow, type TrainedDays } from './record';
 
@@ -58,7 +58,7 @@ export type RecordState = {
 
 async function readDays(db: Db, { from, to }: Weeks): Promise<TrainedDays> {
   if (from > to) return {};
-  return trainedDays(await getTrainedWorkouts(db, weekStart(from), addDays(weekStart(to), 6)));
+  return trainedDays(await getTrainedWorkouts(db, weekStart(from), weekEnd(to)));
 }
 
 async function readRows(db: Db, limit: number, after: WorkoutCursor | null) {

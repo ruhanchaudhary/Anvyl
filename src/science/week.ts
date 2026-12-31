@@ -2,7 +2,7 @@ import type { LocalDate } from '../db/types';
 
 /**
  * Calendar math on local dates (YYYY-MM-DD). It never uses a time zone or the clock, so a date means
- * the same day wherever the phone is. Weeks run Monday to Sunday (A3 in PROJECT.md).
+ * the same day wherever the phone is. Weeks run Monday to Sunday (PROJECT.md).
  */
 
 const DAY_MS = 86_400_000;
@@ -29,6 +29,9 @@ export const weekIndex = (date: LocalDate): number =>
 
 /** The Monday of a week from `weekIndex`. */
 export const weekStart = (week: number): LocalDate => dateOfDay(week * 7 + FIRST_MONDAY);
+
+/** The Sunday of a week from `weekIndex`. */
+export const weekEnd = (week: number): LocalDate => addDays(weekStart(week), 6);
 
 export const weekDates = (week: number): LocalDate[] =>
   Array.from({ length: 7 }, (_, i) => addDays(weekStart(week), i));

@@ -6,6 +6,7 @@ import {
   monthStart,
   monthWeeks,
   weekDates,
+  weekEnd,
   weekIndex,
   weekStart,
 } from './week';
@@ -17,6 +18,7 @@ describe('weeks', () => {
     expect(mondayOf('2026-12-21')).toBe('2026-12-21'); // a Monday
     expect(mondayOf('2026-12-27')).toBe('2026-12-21'); // its Sunday
     expect(mondayOf('2026-12-28')).toBe('2026-12-28');
+    expect(weekEnd(weekIndex('2026-12-28'))).toBe('2027-01-03');
   });
 
   it('cross a year in one piece', () => {
