@@ -10,7 +10,10 @@ const DAY_MS = 86_400_000;
 const FIRST_MONDAY = 4;
 
 function dayNumber(date: LocalDate): number {
-  const [year = NaN, month = NaN, day = NaN] = date.split('-').map(Number);
+  // Slices, because splitting was the slowest part of a year of trends.
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const day = Number(date.slice(8, 10));
   return Math.round(Date.UTC(year, month - 1, day) / DAY_MS);
 }
 

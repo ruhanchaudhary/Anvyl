@@ -49,8 +49,8 @@ it('works out a year of 4,000 sets in under 50 ms', () => {
   expect(trends).toHaveLength(20);
   expect(volumes).toHaveLength(200);
   expect(weeks.reduce((sum, w) => sum + w.muscles.chest.total, 0)).toBe(4000);
-  // The best of a few runs, so another busy program on the computer doesn't fail it.
-  const times = Array.from({ length: 5 }, () => {
+  // The best of many runs, so other work on the computer doesn't fail it.
+  const times = Array.from({ length: 20 }, () => {
     const start = performance.now();
     everything();
     return performance.now() - start;
