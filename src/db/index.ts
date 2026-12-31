@@ -12,6 +12,7 @@ export * from './splits';
 export * from './settings';
 export * from './history';
 export * from './record';
+export * from './pastWorkout';
 export * from './lastSession';
 export * from './live';
 export * from './rest';
