@@ -57,7 +57,7 @@ import {
 import { BODY_LOOK_DEFAULT, type Look } from '../presets';
 import { useFrameLoop, type FrameStats } from '../useFrameLoop';
 import { getFigure, VIEW_HEIGHT, VIEW_WIDTH, type BodySex, type BodySide } from './artwork';
-import { bakeHalos, bakeSide, type BakedSide, type Sprites } from './bake';
+import { keepHalos, keepSide, type BakedSide, type Sprites } from './bake';
 import { muscleAt } from './hit';
 import { muscleShader } from './muscleShader';
 
@@ -128,20 +128,20 @@ export function BodyMap({
   const left = (width - VIEW_WIDTH * scale) / 2;
   const top = (height - VIEW_HEIGHT * scale) / 2;
 
-  // Baked once per body and size. Three pixels per point is as sharp as any phone shows.
+  // Baked once per body and size, and kept. Three pixels per point is as sharp as any phone shows.
   const pixelsPerUnit = scale * Math.min(PixelRatio.get(), 3);
   const sides = useMemo(
     () => ({
-      front: bakeSide(getFigure(sex, 'front'), colors.steel, pixelsPerUnit),
-      back: bakeSide(getFigure(sex, 'back'), colors.steel, pixelsPerUnit),
+      front: keepSide(getFigure(sex, 'front'), colors.steel, pixelsPerUnit),
+      back: keepSide(getFigure(sex, 'back'), colors.steel, pixelsPerUnit),
     }),
     [sex, colors.steel, pixelsPerUnit],
   );
   const glowSize = lite ? look.glowSize * 0.6 : look.glowSize;
   const halos = useMemo(
     () => ({
-      front: bakeHalos(sides.front.muscles, glowSize),
-      back: bakeHalos(sides.back.muscles, glowSize),
+      front: keepHalos(sides.front.muscles, glowSize),
+      back: keepHalos(sides.back.muscles, glowSize),
     }),
     [sides, glowSize],
   );

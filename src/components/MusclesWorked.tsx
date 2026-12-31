@@ -6,8 +6,8 @@ import type { BodyShown, MuscleKey } from '../db/types';
 import { trainedBy, uncountedText, type WorkoutPage } from '../history/detail';
 import { MUSCLE_NAMES } from '../library/labels';
 import { useTheme, type Theme } from '../theme';
-import { VIEW_HEIGHT, VIEW_WIDTH } from '../visuals/body/artwork';
 import { hotSide, sideShowing } from '../visuals/body/hotSide';
+import { VIEW_HEIGHT, VIEW_WIDTH } from '../visuals/body/size';
 import { heatColor, hexToRgb } from '../visuals/heat';
 import { SkiaPart } from '../visuals/SkiaPart';
 import { countText } from '../workout/logging';
@@ -44,7 +44,7 @@ export function MusclesWorked({ page, sex, lite, ready, selected, onSelect }: Mu
   const window = useWindowDimensions();
   const stacked = window.fontScale > STACK_FROM;
   // Chosen once, so correcting a set never turns the figure.
-  const [side, setSide] = useState(() => hotSide(sex, page.hard.byMuscle));
+  const [side, setSide] = useState(() => hotSide(page.hard.byMuscle));
   const [width, setWidth] = useState(
     Math.min(window.width, t.layout.maxContentWidth) - t.space.md * 2,
   );
@@ -58,7 +58,7 @@ export function MusclesWorked({ page, sex, lite, ready, selected, onSelect }: Mu
 
   const pick = (muscle: MuscleKey | null) => {
     onSelect(muscle === selected ? null : muscle);
-    if (muscle !== null) setSide(sideShowing(sex, side, muscle));
+    if (muscle !== null) setSide(sideShowing(side, muscle));
   };
   const names = selected === null ? [] : trainedBy(page.exercises, selected);
   const hint =
@@ -112,7 +112,11 @@ export function MusclesWorked({ page, sex, lite, ready, selected, onSelect }: Mu
           <AppText variant="label" tone="muted" style={styles.caption}>
             Hard sets
           </AppText>
-          {page.muscles.length === 0 ? <AppText tone="muted">None</AppText> : null}
+          {page.muscles.length === 0 ? (
+            <AppText tone="muted" style={styles.caption}>
+              None
+            </AppText>
+          ) : null}
           {page.muscles.map(({ muscle, sets }) => (
             <Pressable
               key={muscle}

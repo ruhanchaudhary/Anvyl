@@ -64,8 +64,8 @@ export const motion = {
   /** A slow, heavy start and a long, soft landing (a cubic bezier). */
   liftCurve: [0.5, 0.02, 0.12, 1],
   /** A workout opening from its row in Profile, and going back. Both stay under 0.4 s. */
-  durationOpen: 340,
-  durationClose: 260,
+  durationOpen: 300,
+  durationClose: 240,
   /** Moves on the first frame and lands softly. */
   openCurve: [0.3, 0.1, 0.12, 1],
   springSpeed: 24,
