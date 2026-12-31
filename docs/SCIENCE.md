@@ -143,6 +143,49 @@ A point uses only its own day and earlier ones, so a new session never changes t
 | The half-life of 14 days | Us, `needs source` |
 | At least 3 days | Us, `needs source` |
 
+## Next session (`progression.ts`)
+
+Suggests a weight and reps for an exercise's next session, from today's targets and its finished sessions. **All the rules and cutoffs are our choices, `needs source`.** They are never shown as science.
+
+**Which sets count:** done working sets with reps, and for an external lift a weight. No warmups or drop sets. The session's weight is the one used for the most of them; if tied, the heavier (on an assisted lift, the one with less help). Only sets at that weight are judged, up to the target number. Sessions saved with another rep range are skipped.
+
+**Missing targets** come from the presets for the exercise's movement. If only the number of sets is missing, it is last session's.
+
+The first rule that fits decides:
+
+| Rule | When | Next | Example (6–12, 2 sets, RIR 2, 5 lb steps) |
+| --- | --- | --- | --- |
+| 1 | No history | Only the rep range | 6–12 |
+| 2 | Over 28 days ago | Same weight, bottom of the range | 100 × 12, 12 → 100 × 6, 6 |
+| 3 | 2 sessions in a row missed at the same weight | About 5% less, in whole increments, at least one | 225 × 5, 4 at RIR 0, twice: 5% is 11.25, nearest to 2 steps → 215 × 6+ |
+| 4 | All sets done at the top of the range, none more than 1 below the target RIR | One increment more | 100 × 12 at RIR 2, 12 at RIR 1 → 105 × 6+ |
+| 5 | Anything else | Same weight. 1 more rep per set, up to the top; a set more than 1 below the target RIR repeats its reps | 100 × 12 at RIR 2, 10 at RIR 1 → 100 × 12, 11 |
+
+- **A miss:** a set misses if its reps are under the range, and reps + RIR − target RIR are too. 5 reps at RIR 4 count as 7 at RIR 2, so they don't miss 6–12. A session misses if more than half its judged sets do.
+- **Blank RIR** is never 0: those sets are judged on reps alone. **RIR 5** means "5 or more", so a set at RIR 5 never misses.
+- **Missing sets** are asked for with the reps of the last set done.
+- **Big jumps:** if one increment is over 10% of the weight, reps first go to 5 past the top. With 10–15 and 5 lb steps, 10 × 15, 15 → 10 × 16, 16, and 10 × 20, 20 → 15 × 10+. External lifts only: elsewhere the body is part of the load, and we don't know its weight.
+- **Assisted lifts** are reversed. 40 of help × 12, 12 → 30 of help. After the last step comes unassisted, and then more reps.
+- **Bodyweight lifts** go up in added weight, or without an increment in reps, with no limit. They never go below bodyweight.
+- **No lighter weight:** the weight stays and each set asks for one rep less. If the last session already had fewer reps than the one before, that isn't repeated, because it would lead down to 1 rep.
+- **Units:** the unit used last stays. In different units, weights closer than half an increment are the same: 60 kg and 132.5 lb.
+
+**Known weaknesses:**
+
+- **Light dumbbells can go up and down.** 20 reps at 10 lb don't mean 10 reps at 15 lb. In a made-up year (`progressionYear.test.ts`), a lifter who doesn't improve went from 10 to 15 and back 24 times.
+- **It drifts toward failure.** A set 1 below the target RIR still gets one more rep, so the next one often ends at RIR 0. In the made-up years, over half the sessions had a set at RIR 0 with a target of 2.
+- **It is slow.** The made-up lifter's best single went from 135 to 160 lb (18%), and the suggested weight from 100 to 110 lb.
+- **A top set with back-off sets** never goes up if the target counts them all, because the top set isn't at the judged weight: 1 + 2 sets with a target of 3 reads as one set missing.
+- After a long gap, reps start at the bottom and then grow by 1 per session, also for someone who lost nothing.
+- It doesn't know about sleep, food, order of exercises or rest, and RIR is a guess (see above).
+- The made-up lifter follows a formula. It tests how steady the rules are, not how people train.
+
+| Choice | From |
+| --- | --- |
+| More reps as well as more weight | Us, in line with one trial. Plotkin and others (2022) compared adding weight with adding reps in 43 trained people over 8 weeks. Most results were similar. Growth of one thigh muscle leaned toward reps (2.8 mm, 90% interval −0.5 to 5.8), and the 1RM leaned toward weight (2.0 kg, −2.4 to 7.8). It trained legs only, with sets meant to go to failure, so it doesn't test our rules, RIR targets or cutoffs |
+| 28 days, 2 misses, more than half the sets, 5%, RIR slack of 1, 10% and 5 extra reps | Us, `needs source` |
+| The RIR slack | Us: the presets save "RIR 1 to 2" as 2 |
+
 ## Ten sets to check by hand
 
 Built-in exercises, in lb. `src/db/trainingMath.test.ts` runs these from the database on.
@@ -170,3 +213,4 @@ Opened and read on 2026-12-31, as far as stated.
 - Nuzzo JL, Pinto MD, Nosaka K, Steele J. "Maximal Number of Repetitions at Percentages of the One Repetition Maximum". *Sports Medicine* 54(2), from page 303 (2024). [PMC10933212](https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/). Read: the abstract, the results used here and the discussion.
 - Halperin I, Malleron T, Har-Nir I, Androulakis-Korakakis P, Wolf M, Fisher J, Steele J. "Accuracy in Predicting Repetitions to Task Failure in Resistance Exercise". *Sports Medicine* 52, 377–390 (2022). [PubMed 34542869](https://pubmed.ncbi.nlm.nih.gov/34542869/). **Abstract only.** The web page wouldn't open for a script, so it was read through PubMed's own data service.
 - Reynolds JM, Gordon TJ, Robergs RA. "Prediction of One Repetition Maximum Strength from Multiple Repetition Maximum Testing and Anthropometry". *Journal of Strength and Conditioning Research* 20(3), 584–592 (2006). [PDF](https://www.unm.edu/~rrobergs/478RMStrengthPrediction.pdf). Read: the abstract, the comparison of formulas, table 5 and the conclusions.
+- Plotkin D, Coleman M, Van Every D, Maldonado J, Oberlin D, Israetel M, Feather J, Alto A, Vigotsky AD, Schoenfeld BJ. "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations". *PeerJ* 10, e14142 (2022). [peerj.com/articles/14142](https://peerj.com/articles/14142/). Read: the abstract, training methods, discussion and limitations. PeerJ's page wouldn't open for a script, so it was read as the open-access copy in PubMed Central, [PMC9528903](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528903/), through its data service. One author advises an equipment maker, and two work for a training company.
