@@ -2,6 +2,58 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 8, stage 1: The record (2026-12-31, Ruhan)
+
+On `step/8-history`, built on `step/7-splits-and-rest`, so merge that first. Stage 2 (one workout, and editing it) follows here. **Not yet run on a phone.**
+
+**Built:** Profile > Sessions lists every finished workout.
+
+- **Rows by week,** with workouts, working sets and total time. Each row has a still SVG anvil in the color of the heat it ended on, the level in words, title, day, duration, working sets, and three exercises, then "+4 more". Warmups never count, and drop sets are separate (A7).
+- **Calendar:** a week, or a month from its handle. It stays pinned while the name and photo scroll away. A tapped day goes to its workout and outlines it. Dragging the list moves the calendar; turning the calendar leaves the list alone.
+- **Paging:** the list loads 24 workouts at a time, with their sets in one query. A week that may have more to load waits, so a heading's totals never change.
+- **No workouts:** an empty week, one line and a button to Today.
+- **Settings > Development only:** create and remove a sample year of about 250 workouts. Their IDs can't match a real workout's.
+
+Rows can't be tapped yet. That is stage 2.
+
+**Files changed:**
+
+- `src/science/week.ts`, `setCounts.ts`, and `finalHeat` in `workoutHeat.ts`: the math.
+- `src/db/record.ts`: the queries. `sampleYear.ts`: the sample. `history.ts`: `listFinishedWorkouts` now sorts by local date first, so a flight west can't split a week. No migration.
+- `src/history/`: what rows and days say, exact row heights (so the list can go straight to any workout), and loading.
+- New in `src/components/`: `RecordList`, `RecordRow`, `TrainingCalendar`, `Pager`, `HeatAnvil`, `heatLook`, `useLate`, `SampleYearTools`.
+- `Screen.tsx` shares its header, `SegmentedControl.tsx` has full-height targets, and the profile photo circle is 48 points, not 64, for room on small phones.
+
+**How to test:** `npm install`, `npm test`, then `npx expo start --clear`.
+
+1. Profile, with no workouts: the empty week and **Go to Today**.
+2. Gear > **Create a sample year**, then back. Fling the list; the calendar follows.
+3. Swipe the calendar, then tap a trained day. Pull the handle down, go back some months and tap a day there.
+4. Go to Feed and back: the list is where you left it.
+5. Gear > **Remove the sample year**: only your own workouts are left.
+
+**Checks done here:** 493 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web (web again after the last changes). In headless Chrome at 360 × 640 and 390 × 844: all of the above except removing the sample (unit tests only), and no console errors. Opening the month with reduce motion, and 1.5× text by a temporary change to the text sizes.
+
+**Speed** with the sample year, production web build in Chrome at 390 × 844. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Tap on Profile until the list shows | 368 to 393 ms | 571 to 618 ms |
+| of which after the page itself shows | 47 to 69 ms | 218 to 261 ms |
+| Scrolling 60 points a frame, median and slowest | 16.6 and 21 ms | 21 and 111 ms |
+
+The first 320 ms is the same for Feed at full speed: it is the web router opening a tab for the first time.
+
+**Not tested:** everything on a phone, above all swiping and pulling the calendar inside the scrolling list, how smoothly it pins, the month opening, VoiceOver, TalkBack and the system's large text. Midnight passing while the app is open wasn't tried either.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- At 4× slowdown, a fast fling drops some frames.
+- The colors and glow of each heat level in the list are product choices, like the levels.
+- Long titles are cut to one line.
+
 ## Step 7, stage 4: Last session and rest timer (2026-12-25, Ruhan)
 
 On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.** This is the last stage of step 7.
