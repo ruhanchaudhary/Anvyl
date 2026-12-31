@@ -35,6 +35,8 @@ export type TextInput = {
   /** The sessions it was worked out from, oldest first. */
   used: readonly UsedSession[];
   daysAgo: number;
+  /** The weight that was dropped back from, if that decided it. */
+  jump: Load | null;
   /** The newest session was for another rep range. */
   otherRange: boolean;
   /** Some session, for any rep range, was not long ago. */
@@ -102,7 +104,8 @@ function leftText({ sets }: UsedSession): string {
   return `, ${same ? left[0] : list(left.map(String))} left`;
 }
 
-function whyText({ action, exercise, target, used, daysAgo, otherRange }: TextInput): string {
+function whyText(input: TextInput): string {
+  const { action, exercise, target, used, daysAgo, jump, otherRange } = input;
   const range =
     target.repMin === target.repMax
       ? `${target.repMin} reps`
@@ -117,6 +120,10 @@ function whyText({ action, exercise, target, used, daysAgo, otherRange }: TextIn
   }
   const before = used.length > 1 ? used[0] : undefined;
   if (before === undefined) return `${repsText(last)} ${where}${leftText(last)}.`;
+  if (jump !== null) {
+    const heavier = jump.amount === 0 ? 'unassisted' : `${jump.amount} ${jump.unit}`;
+    return `${repsText(last)} ${where}, ${repsText(before)} before ${heavier}.`;
+  }
   const whereBefore = whereText(before.load, exercise);
   return whereBefore === where
     ? `${repsText(before)}, then ${repsText(last)} ${where}.`

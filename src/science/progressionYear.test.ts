@@ -137,19 +137,30 @@ it('follows real progress, and invents none', () => {
   }
 });
 
-// Not wanted, but what the rules do: 20 reps at 10 lb don't mean 10 reps at 15 lb. A rule that fixes
-// this should change this test. See the weaknesses in docs/SCIENCE.md.
-it('known weakness: goes up and down between light dumbbells', () => {
-  const dumbbells: Lifter = {
-    exercise: DUMBBELLS,
-    targets: ISOLATION,
-    weight: 10,
-    max: 17.5,
-    gain: 0,
-  };
-  const days = year(dumbbells, 1);
-  show('dumbbells, no improvement', days);
-  show('dumbbells, improves', year({ ...dumbbells, gain: 6 }, 1));
-  expect(new Set(days.map((d) => d.weight))).toEqual(new Set([10, 15]));
-  expect(changes(days).length).toBeGreaterThan(20);
+/** 10 lb dumbbells, where one step is half the weight. */
+const dumbbells: Lifter = {
+  exercise: DUMBBELLS,
+  targets: ISOLATION,
+  weight: 10,
+  max: 17.5,
+  gain: 0,
+};
+
+it('goes up to the next dumbbell at most once without improving', () => {
+  show('dumbbells, does not improve', year(dumbbells, 1));
+  for (const seed of SEEDS) {
+    const days = year(dumbbells, seed);
+    expect(changes(days).filter(([, by]) => by > 0).length).toBeLessThanOrEqual(1);
+    expect(days[SESSIONS - 1]?.weight).toBe(10);
+  }
+});
+
+it('moves up to the next dumbbell and stays there when improving', () => {
+  const improving = { ...dumbbells, gain: 6 };
+  show('dumbbells, improves', year(improving, 1));
+  for (const seed of SEEDS) {
+    const days = year(improving, seed);
+    // The last quarter of the year. Before it, a few tries come back down, each after more reps.
+    expect(days.slice(-26).every((d) => d.weight === 15)).toBe(true);
+  }
 });

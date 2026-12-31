@@ -8,6 +8,7 @@ import {
   MISSED_SET_SHARE,
   MISSES_TO_REDUCE,
   REDUCE_SHARE,
+  RETRY_EXTRA_REPS,
   RIR_OPEN_ENDED,
   RIR_SLACK,
 } from './constants';
@@ -40,8 +41,10 @@ export type ProgressionInput = {
   exercise: ProgressionExercise;
   /** Today's targets. Anything missing falls back, see `resolveTargets`. */
   targets: Targets;
-  /** Finished sessions, in any order. */
+  /** Every finished session, in any order. With only the latest, a failed jump can be forgotten. */
   sessions: readonly ProgressionSession[];
+  /** The unit from Settings. Used only if no set in the history has a unit. */
+  settingsUnit?: WeightUnit;
 };
 
 export type ProgressionAction =
@@ -60,6 +63,8 @@ export type ProgressionReason =
   | 'top of the range'
   /** Rule 5, by what stood out most. */
   | 'sets missing'
+  /** At the usual top, but not yet far enough past the reps before a jump that didn't last. */
+  | 'dropped back before'
   | 'room for reps'
   | 'at the top but too hard'
   | 'harder than the target';
@@ -69,7 +74,7 @@ export type Suggestion = {
   /** Null for no weight: a first session, bodyweight alone, or an assisted lift without help. */
   weight: number | null;
   unit: WeightUnit | null;
-  /** What to aim for in each set. */
+  /** What to aim for in each set at this weight. Heavier top sets, if any, are not in it. */
   sets: { reps: number; rir: Rir }[];
   /** The reps are a minimum ("6+"), not an exact number. */
   orMore: boolean;
@@ -154,7 +159,12 @@ function isSameLoad(a: Load, b: Load, exercise: ProgressionExercise): boolean {
   return difference < weightStep(exercise, a.unit) / 2;
 }
 
-type Judged = { load: Load; sets: DoneSet[] };
+type Judged = {
+  load: Load;
+  sets: DoneSet[];
+  /** How many sets were heavier. They count as done, but aren't judged. */
+  heavier: number;
+};
 
 /** The weight used for the most sets, the harder one if tied, and its first `count` sets. */
 function judge(
@@ -164,7 +174,7 @@ function judge(
   count: number,
 ): Judged | null {
   const loadOf = (s: DoneSet): Load => ({ amount: s.weight ?? 0, unit: s.weightUnit ?? unit });
-  let best: Judged | null = null;
+  let best: Omit<Judged, 'heavier'> | null = null;
   for (const set of sets) {
     const load = loadOf(set);
     const same = sets.filter((s) => isSameLoad(load, loadOf(s), exercise));
@@ -176,7 +186,12 @@ function judge(
         (isSameLoad(load, best.load, exercise) || isHarder(load, best.load, exercise.loadType)));
     if (wins) best = { load, sets: same };
   }
-  return best === null ? null : { ...best, sets: best.sets.slice(0, count) };
+  if (best === null) return null;
+  const { load, sets: same } = best;
+  const heavier = sets
+    .map(loadOf)
+    .filter((l) => !isSameLoad(l, load, exercise) && isHarder(l, load, exercise.loadType)).length;
+  return { load, sets: same.slice(0, count), heavier };
 }
 
 /** Under the range, and still under it if the set had stopped at the target RIR. */
@@ -222,15 +237,36 @@ function easierLoad({ amount, unit }: Load, exercise: ProgressionExercise): Load
   return less > 0 ? { amount: less, unit } : null;
 }
 
-/** The most reps to ask for before the weight goes up, or Infinity if it can't. */
+/**
+ * An increment over 10% of the weight. Only for external lifts: elsewhere the body is part of the
+ * load, and we don't know its weight.
+ */
+function isBigJump({ amount, unit }: Load, exercise: ProgressionExercise): boolean {
+  const step = weightStep(exercise, unit);
+  return exercise.loadType === 'external' && step > amount * BIG_JUMP_SHARE + TINY;
+}
+
+/**
+ * The last session at this weight before a harder one that was dropped back from, or null. Only where
+ * a jump is large or its size unknown: a big jump, or an assisted lift. `judged` is newest first.
+ */
+function beforeFailedJump(
+  load: Load,
+  judged: readonly Judged[],
+  exercise: ProgressionExercise,
+): { before: Judged; jump: Load } | null {
+  if (exercise.loadType !== 'assisted' && !isBigJump(load, exercise)) return null;
+  const same = (j: Judged) => isSameLoad(load, j.load, exercise);
+  const at = judged.findIndex((j) => !same(j) && isHarder(j.load, load, exercise.loadType));
+  const jump = judged[at]?.load;
+  const before = at < 0 ? undefined : judged.slice(at + 1).find(same);
+  return jump === undefined || before === undefined ? null : { before, jump };
+}
+
+/** The usual most reps to ask for before the weight goes up, or Infinity if it can't. */
 function topReps(load: Load, exercise: ProgressionExercise, target: ResolvedTargets): number {
-  const next = harderLoad(load, exercise);
-  if (next === null) return Infinity;
-  // Only for external lifts: elsewhere the body is part of the load, and we don't know its weight.
-  const isBigJump =
-    exercise.loadType === 'external' &&
-    next.amount - load.amount > load.amount * BIG_JUMP_SHARE + TINY;
-  return target.repMax + (isBigJump ? BIG_JUMP_EXTRA_REPS : 0);
+  if (harderLoad(load, exercise) === null) return Infinity;
+  return target.repMax + (isBigJump(load, exercise) ? BIG_JUMP_EXTRA_REPS : 0);
 }
 
 const sum = (sets: readonly DoneSet[]) => sets.reduce((total, s) => total + s.reps, 0);
@@ -242,7 +278,13 @@ const newestFirst = (a: ProgressionSession, b: ProgressionSession): number => {
 };
 
 /** What to aim for in an exercise's next session. The first rule that fits decides. */
-export function suggestNext({ today, exercise, targets, sessions }: ProgressionInput): Suggestion {
+export function suggestNext({
+  today,
+  exercise,
+  targets,
+  sessions,
+  settingsUnit,
+}: ProgressionInput): Suggestion {
   const sorted = [...sessions]
     .sort(newestFirst)
     .filter((s) => s.sets.some(isUsable(exercise.loadType)));
@@ -255,13 +297,14 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
   // For lifts done with no weight at all, which have no unit of their own.
   const unit =
     sorted.flatMap((s) => s.sets).find((s) => s.weightUnit !== null)?.weightUnit ??
+    settingsUnit ??
     exercise.loadIncrementUnit ??
     'lb';
-  const recent = comparable
-    .slice(0, MISSES_TO_REDUCE)
+  const judged = comparable
     .map(({ sets }) => judge(sets, exercise, unit, target.sets))
     .filter((j) => j !== null);
-  const last = recent[0];
+  const recent = judged.slice(0, MISSES_TO_REDUCE);
+  const last = judged[0];
   const lastDate = comparable[0]?.session.localDate;
 
   const suggest = (
@@ -269,7 +312,12 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
     reason: ProgressionReason,
     load: Load | null,
     reps: readonly number[],
-    { orMore = false, used = last === undefined ? [] : [last], daysAgo = 0 } = {},
+    {
+      orMore = false,
+      used = last === undefined ? [] : [last],
+      daysAgo = 0,
+      jump = null,
+    }: { orMore?: boolean; used?: readonly Judged[]; daysAgo?: number; jump?: Load | null } = {},
   ): Suggestion => {
     const usedSets = used.flatMap((j) => j.sets);
     const newest = sorted[0]?.localDate;
@@ -289,6 +337,7 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
         orMore,
         used,
         daysAgo,
+        jump,
         otherRange: sorted[0]?.workoutId !== comparable[0]?.session.workoutId,
         trainedLately: newest !== undefined && dayDistance(newest, today) <= EASE_BACK_AFTER_DAYS,
       }),
@@ -297,7 +346,9 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
       rirLogged: usedSets.length > 0 && usedSets.every((s) => s.rir !== null),
     };
   };
-  const bottom = Array.from({ length: target.sets }, () => target.repMin);
+  // Heavier sets took some of the target's places, so only the rest are asked for at this weight.
+  const places = Math.max(target.sets - (last?.heavier ?? 0), last?.sets.length ?? 0);
+  const bottom = Array.from({ length: places }, () => target.repMin);
 
   // Rule 1: nothing to go by.
   if (last === undefined || lastDate === undefined) {
@@ -308,16 +359,22 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
   // Rule 2: a long time ago.
   const daysAgo = dayDistance(lastDate, today);
   if (daysAgo > EASE_BACK_AFTER_DAYS) {
-    return suggest('ease back', 'long gap', load, bottom, { daysAgo });
+    return suggest('ease back', 'long gap', load, bottom, { orMore: true, daysAgo });
   }
 
   const top = topReps(load, exercise, target);
+  const failed = beforeFailedJump(load, judged, exercise);
+  /** The top for one set: higher if it has to beat its reps from before a failed jump. */
+  const topOf = (i: number): number => {
+    const reps = failed?.before.sets[i]?.reps ?? failed?.before.sets.at(-1)?.reps;
+    return reps === undefined ? top : Math.max(top, reps + RETRY_EXTRA_REPS);
+  };
   /** One number per target set. A set that wasn't done takes the reps of the last one that was. */
   const perSet = (repsAfter: (set: DoneSet) => number): number[] => {
     const lastReps = sets[sets.length - 1]?.reps ?? target.repMin;
     return bottom.map((_, i) => {
       const set = sets[i];
-      return Math.min(set === undefined ? lastReps : repsAfter(set), top);
+      return Math.min(set === undefined ? lastReps : repsAfter(set), topOf(i));
     });
   };
 
@@ -344,9 +401,9 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
   }
 
   // Rule 4: every set at the top, and none too hard.
-  const allDone = sets.length >= target.sets;
+  const allDone = sets.length >= places;
   const anyTooHard = sets.some((s) => isTooHard(s, target));
-  const allAtTop = sets.every((s) => s.reps >= top);
+  const allAtTop = sets.every((s, i) => s.reps >= topOf(i));
   if (allDone && allAtTop && !anyTooHard) {
     const harder = harderLoad(load, exercise);
     if (harder !== null) {
@@ -356,17 +413,21 @@ export function suggestNext({ today, exercise, targets, sessions }: ProgressionI
 
   // Rule 5: the same weight.
   const reps = perSet((s) => (isTooHard(s, target) ? s.reps : s.reps + 1));
+  const heldBack = failed !== null && sets.some((s, i) => s.reps >= top && s.reps < topOf(i));
   const more = sets.some((s, i) => (reps[i] ?? 0) > s.reps);
   return suggest(
     more ? 'add reps' : 'hold',
     !allDone
       ? 'sets missing'
-      : more
-        ? 'room for reps'
-        : allAtTop
-          ? 'at the top but too hard'
-          : 'harder than the target',
+      : heldBack
+        ? 'dropped back before'
+        : more
+          ? 'room for reps'
+          : allAtTop
+            ? 'at the top but too hard'
+            : 'harder than the target',
     load,
     reps,
+    allDone && heldBack ? { used: [failed.before, last], jump: failed.jump } : {},
   );
 }

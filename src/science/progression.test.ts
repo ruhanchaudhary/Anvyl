@@ -284,9 +284,9 @@ describe('history', () => {
     expect(next(LIFT, [session(rows, 29)])).toMatchObject({
       action: 'ease back',
       weight: 100,
-      orMore: false,
+      orMore: true,
       display: {
-        target: '100 × 6, 6',
+        target: '100 × 6+',
         note: 'Been a while',
         why: 'Last done 29 days ago at 100 lb.',
       },
@@ -358,7 +358,7 @@ describe('history', () => {
     expect(next(LIFT, [other, session(miss, 5), session(miss, 9)])).toMatchObject({ weight: 95 });
     // The lift itself hasn't "been a while".
     expect(next(LIFT, [other, session(miss, 40)]).display).toEqual({
-      target: '100 × 6, 6',
+      target: '100 × 6+',
       note: 'Same weight',
       why: 'Last done 40 days ago at 100 lb for 6 to 12 reps.',
     });
@@ -869,6 +869,187 @@ describe('assisted lifts', () => {
       ),
     ).toMatchObject({ weight: 10 });
   });
+});
+
+describe('after dropping back from a jump', () => {
+  const DB = (rows: Row[], daysAgo: number) => session(rows, daysAgo, ISOLATION);
+  const both = (weight: number, n: number, rir: Rir | null): Row[] => [
+    [weight, n, rir],
+    [weight, n, rir],
+  ];
+  /** 20 and 20 at 10 lb, then two misses at 15 lb. */
+  const failed = [DB(both(15, 4, 0), 7), DB(both(15, 3, 2), 10), DB(both(10, 20, 2), 14)];
+
+  it('asks for 2 more reps than before it, past the usual 5 extra', () => {
+    expect(next(DUMBBELLS, failed, ISOLATION).display.target).toBe('10 × 10+');
+    const s = next(DUMBBELLS, [DB(both(10, 20, 2), 3), ...failed], ISOLATION);
+    expect(s).toMatchObject({ action: 'add reps', weight: 10, reason: 'dropped back before' });
+    expect(s.setIds).toHaveLength(4);
+    expect(s.display).toEqual({
+      target: '10 × 21, 21',
+      note: 'One more rep',
+      why: '20 and 20 at 10 lb per hand, 20 and 20 before 15 lb.',
+    });
+    // Every set must, not only one.
+    const one = [
+      DB(
+        [
+          [10, 22, 2],
+          [10, 21, 2],
+        ],
+        3,
+      ),
+      ...failed,
+    ];
+    expect(next(DUMBBELLS, one, ISOLATION).display.target).toBe('10 × 22, 22');
+    const all = [DB(both(10, 22, 2), 3), ...failed];
+    expect(next(DUMBBELLS, all, ISOLATION).display.target).toBe('15 × 10+');
+  });
+
+  it('raises the bar after each failed jump', () => {
+    const again = [
+      DB(both(10, 22, 2), 1),
+      DB(both(15, 4, 0), 2),
+      DB(both(15, 4, 0), 3),
+      DB(both(10, 22, 2), 5),
+      ...failed,
+    ];
+    expect(next(DUMBBELLS, again, ISOLATION).display.target).toBe('10 × 23, 23');
+  });
+
+  it('remembers it however long ago it was', () => {
+    const since = Array.from({ length: 60 }, (_, i) => DB(both(10, 20, 0), 3 + i));
+    const long = failed.map((s, i) => ({
+      ...s,
+      ...DB(both(i < 2 ? 15 : 10, i < 2 ? 4 : 20, 1), 70 + i),
+    }));
+    expect(next(DUMBBELLS, [...since, ...long], ISOLATION).reason).toBe('dropped back before');
+  });
+
+  it('follows the heavier weight if it was lifted anyway', () => {
+    const s = next(
+      DUMBBELLS,
+      [DB(both(15, 11, 2), 3), DB(both(10, 20, 2), 5), ...failed],
+      ISOLATION,
+    );
+    expect(s).toMatchObject({ weight: 15, reason: 'room for reps' });
+    expect(s.display.target).toBe('15 × 12, 12');
+  });
+
+  it('applies to assisted lifts', () => {
+    const history = [
+      session(both(40, 12, 2), 3),
+      session(both(30, 4, 0), 7),
+      session(both(30, 4, 0), 10),
+      session(both(40, 12, 2), 14),
+    ];
+    const s = next(ASSISTED, history);
+    expect(s.display).toEqual({
+      target: '40 help × 13, 13',
+      note: 'One more rep',
+      why: '12 and 12 with 40 lb of help, 12 and 12 before 30 lb.',
+    });
+    expect(next(ASSISTED, [session(both(40, 14, 2), 1), ...history])).toMatchObject({ weight: 30 });
+  });
+
+  it('leaves ordinary jumps and bodyweight lifts alone', () => {
+    const history = (low: number) => [
+      session(both(low, 12, 2), 3),
+      session(both(low + 5, 5, 0), 7),
+      session(both(low + 5, 5, 0), 10),
+      session(both(low, 12, 2), 14),
+    ];
+    expect(next(LIFT, history(100))).toMatchObject({ action: 'add weight', weight: 105 });
+    expect(next(PULL_UP, history(10))).toMatchObject({ action: 'add weight', weight: 15 });
+  });
+});
+
+describe('heavier top sets', () => {
+  const three = { ...COMPOUND, sets: 3 };
+  it('count as target sets done', () => {
+    const s = next(
+      LIFT,
+      [
+        session(
+          [
+            [225, 6, 2],
+            [205, 12, 2],
+            [205, 12, 2],
+          ],
+          3,
+          three,
+        ),
+      ],
+      three,
+    );
+    expect(s).toMatchObject({ action: 'add weight', weight: 210, setIds: ['s2', 's3'] });
+    expect(s.display).toMatchObject({ target: '210 × 6+', note: 'Up 5 lb' });
+    expect(s.sets).toHaveLength(2);
+    const less = next(
+      LIFT,
+      [
+        session(
+          [
+            [225, 6, 2],
+            [205, 12, 2],
+            [205, 10, 2],
+          ],
+          3,
+          three,
+        ),
+      ],
+      three,
+    );
+    expect(less.display).toMatchObject({ target: '205 × 12, 11', note: 'One more rep' });
+  });
+
+  it('but lighter sets do not', () => {
+    const s = next(
+      LIFT,
+      [
+        session(
+          [
+            [205, 12, 2],
+            [205, 12, 2],
+            [185, 12, 2],
+          ],
+          3,
+          three,
+        ),
+      ],
+      three,
+    );
+    expect(s).toMatchObject({ weight: 205, reason: 'sets missing' });
+    expect(s.display.target).toBe('205 × 12, 12, 12');
+  });
+
+  it('are the ones with less help on an assisted lift', () => {
+    const rows: Row[] = [
+      [30, 6, 2],
+      [40, 12, 2],
+      [40, 12, 2],
+    ];
+    expect(next(ASSISTED, [session(rows, 3, three)], three)).toMatchObject({ weight: 30 });
+  });
+});
+
+it('uses the unit from Settings only without one in the history', () => {
+  const suggest = (sessions: ProgressionSession[], settingsUnit?: WeightUnit) =>
+    suggestNext({ today: TODAY, exercise: PULL_UP, targets: COMPOUND, sessions, settingsUnit });
+  const plain = session([
+    [null, 12, 2],
+    [null, 12, 2],
+  ]);
+  expect(suggest([plain], 'kg')).toMatchObject({ weight: 2.5, unit: 'kg' });
+  expect(suggest([plain])).toMatchObject({ weight: 5, unit: 'lb' });
+  const inLb = session(
+    [
+      [5, 8, 2],
+      [5, 8, 2],
+    ],
+    7,
+  );
+  expect(suggest([plain, inLb], 'kg')).toMatchObject({ weight: 5, unit: 'lb' });
 });
 
 it('keeps notes short and says nothing it should not', () => {

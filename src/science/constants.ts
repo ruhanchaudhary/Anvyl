@@ -79,3 +79,9 @@ export const BIG_JUMP_SHARE = 0.1;
 
 /** Before a big jump, reps go this far past the top of the range. needs source. */
 export const BIG_JUMP_EXTRA_REPS = 5;
+
+/**
+ * After dropping back from a big jump, or on an assisted lift, every set must beat its reps from
+ * before that jump by this many before the next try. needs source.
+ */
+export const RETRY_EXTRA_REPS = 2;
