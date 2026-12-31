@@ -22,6 +22,12 @@ export function draftOf(set: SetLike, unit: WeightUnit): SetDraft {
   return { weight, weightUnit: weightUnit ?? unit, reps, rir, setType };
 }
 
+/** What to save. Without a weight there is no unit either. */
+export const valuesOf = (d: SetDraft) => ({
+  ...d,
+  weightUnit: d.weight === null ? null : d.weightUnit,
+});
+
 /** The next set copies the last one done, so a matching set takes one tap. */
 export function nextDraft(done: readonly SetLike[], unit: WeightUnit): SetDraft {
   const last = done[done.length - 1];

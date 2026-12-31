@@ -21,13 +21,15 @@ export type SetLoggerProps = {
   onChange: (draft: SetDraft) => void;
   /** Logs the set, or saves the changes to one already logged. */
   onSave: () => void;
-  /** Given while a logged set is being changed. */
+  /** What the save button says, instead of "Log set" or "Save changes". */
+  saveLabel?: string;
+  /** Given while a logged set is being changed, or one that was missed is added. */
   editing?: {
     onCancel: () => void;
-    onDelete: () => void;
-    /** Left out at the first or last place. */
-    onUp?: () => void;
-    onDown?: () => void;
+    /** Left out if there is nothing to delete yet. */
+    onDelete?: () => void;
+    /** Left out if its place can't be changed here. Each is left out at the first or last place. */
+    move?: { up?: () => void; down?: () => void };
   };
   /** What was done last time, under the name. */
   last: ReactNode;
@@ -50,6 +52,7 @@ export function SetLogger({
   draft,
   onChange,
   onSave,
+  saveLabel,
   editing,
   last,
   rest,
@@ -116,21 +119,19 @@ export function SetLogger({
         onExplain={onExplainRir}
       />
       <View style={styles.save}>
-        <Chip
-          label="Warmup"
-          selected={warmup}
-          onPress={() => onChange({ ...draft, setType: warmup ? 'working' : 'warmup' })}
-        />
+        <View>
+          <Chip
+            label="Warmup"
+            selected={warmup}
+            onPress={() => onChange({ ...draft, setType: warmup ? 'working' : 'warmup' })}
+          />
+        </View>
         <View style={styles.fill}>
           <Button
             label={
               needs !== null
                 ? `Enter ${needs}`
-                : editing
-                  ? 'Save changes'
-                  : warmup
-                    ? 'Log warmup'
-                    : 'Log set'
+                : (saveLabel ?? (editing ? 'Save changes' : warmup ? 'Log warmup' : 'Log set'))
             }
             disabled={needs !== null}
             onPress={save}
@@ -141,17 +142,21 @@ export function SetLogger({
       {editing ? (
         <View style={styles.chips}>
           <Chip label="Cancel" onPress={editing.onCancel} />
-          <Chip label="Delete set" onPress={editing.onDelete} />
-          <Chip
-            label="Move up"
-            disabled={editing.onUp === undefined}
-            onPress={() => editing.onUp?.()}
-          />
-          <Chip
-            label="Move down"
-            disabled={editing.onDown === undefined}
-            onPress={() => editing.onDown?.()}
-          />
+          {editing.onDelete ? <Chip label="Delete set" onPress={editing.onDelete} /> : null}
+          {editing.move ? (
+            <>
+              <Chip
+                label="Move up"
+                disabled={editing.move.up === undefined}
+                onPress={() => editing.move?.up?.()}
+              />
+              <Chip
+                label="Move down"
+                disabled={editing.move.down === undefined}
+                onPress={() => editing.move?.down?.()}
+              />
+            </>
+          ) : null}
         </View>
       ) : null}
       {/* The rest timer keeps it far enough that a tired hand can't hit it for "Log set". */}

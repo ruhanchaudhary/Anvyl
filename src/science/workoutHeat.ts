@@ -120,6 +120,15 @@ export function workoutHeat({ startedAt, now, sets }: HeatInput): number {
   return Math.min(hard + Math.min(light, LIGHT_SETS_HEAT_MAX) + time, 1);
 }
 
+/** The heat a finished workout ended on. Worked out each time, and never stored. */
+export function finalHeat(
+  workout: { startedAt: string; endedAt: string },
+  sets: readonly HeatSet[],
+): number {
+  const [startedAt, now] = [new Date(workout.startedAt), new Date(workout.endedAt)];
+  return workoutHeat({ startedAt, now, sets });
+}
+
 export function heatLevel(heat: number): HeatLevel {
   let level: HeatLevel = HEAT_LEVELS[0];
   for (const candidate of HEAT_LEVELS) if (heat >= candidate.from) level = candidate;

@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../../src/components/AppText';
 import { Card } from '../../src/components/Card';
 import { Icon } from '../../src/components/icons/Icon';
 import { IconButton } from '../../src/components/IconButton';
-import { Screen } from '../../src/components/Screen';
+import { RecordList } from '../../src/components/RecordList';
+import { ScreenHeader } from '../../src/components/Screen';
 import { SegmentedControl } from '../../src/components/SegmentedControl';
 import { useTheme, type Theme } from '../../src/theme';
 
@@ -28,65 +30,82 @@ export default function ProfileScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
   const view: ProfileView = params.view === 'lifts' ? 'lifts' : 'sessions';
 
-  return (
-    <Screen
-      title="Profile"
-      trailing={
-        <IconButton
-          icon="settings"
-          accessibilityLabel="Settings"
-          onPress={() => router.push('/settings')}
+  const top = useMemo(
+    () => (
+      <>
+        <ScreenHeader
+          title="Profile"
+          trailing={
+            <IconButton
+              icon="settings"
+              accessibilityLabel="Settings"
+              onPress={() => router.push('/settings')}
+            />
+          }
         />
-      }
-    >
-      <View style={styles.identity}>
-        <View style={styles.avatar} accessible accessibilityLabel="No profile photo">
-          <Icon name="profile" color={t.colors.textMuted} />
+        <View style={styles.identity}>
+          <View style={styles.avatar} accessible accessibilityLabel="No profile photo">
+            <Icon name="profile" color={t.colors.textMuted} />
+          </View>
+          <View style={styles.identityText}>
+            <AppText variant="heading">No name yet</AppText>
+            <AppText variant="label" tone="muted">
+              No streak yet
+            </AppText>
+          </View>
         </View>
-        <View style={styles.identityText}>
-          <AppText variant="heading">No name yet</AppText>
-          <AppText variant="label" tone="muted">
-            No streak yet
-          </AppText>
-        </View>
-      </View>
+        <SegmentedControl
+          segments={VIEWS}
+          value={view}
+          onChange={(next) => router.setParams({ view: next })}
+          accessibilityLabel="Profile view"
+        />
+      </>
+    ),
+    [styles, t, view],
+  );
 
-      <SegmentedControl
-        segments={VIEWS}
-        value={view}
-        onChange={(next) => router.setParams({ view: next })}
-        accessibilityLabel="Profile view"
-      />
-
-      {view === 'sessions' ? (
+  if (view === 'sessions') {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <RecordList top={top} />
+      </SafeAreaView>
+    );
+  }
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {top}
         <Card>
           <AppText tone="muted">
-            {'No sessions yet. Finished workouts will be listed here.'}
+            {'No lifts yet. Your best and most recent numbers for each exercise show here.'}
           </AppText>
         </Card>
-      ) : (
-        <>
-          <Card>
-            <AppText tone="muted">
-              {'No lifts yet. Your best and most recent numbers for each exercise show here.'}
-            </AppText>
-          </Card>
-          <Card
-            onPress={() => router.push('/library')}
-            accessibilityLabel="Exercise library"
-            accessibilityHint="Opens the list of exercises"
-          >
-            <AppText variant="bodyStrong">Exercise library</AppText>
-            <AppText tone="muted">Every exercise you can log.</AppText>
-          </Card>
-        </>
-      )}
-    </Screen>
+        <Card
+          onPress={() => router.push('/library')}
+          accessibilityLabel="Exercise library"
+          accessibilityHint="Opens the list of exercises"
+        >
+          <AppText variant="bodyStrong">Exercise library</AppText>
+          <AppText tone="muted">Every exercise you can log.</AppText>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.bg },
+    content: {
+      width: '100%',
+      maxWidth: t.layout.maxContentWidth,
+      alignSelf: 'center',
+      paddingHorizontal: t.space.md,
+      paddingTop: t.space.lg,
+      paddingBottom: t.space.xxl,
+      gap: t.space.lg,
+    },
     identity: { flexDirection: 'row', alignItems: 'center', gap: t.space.md },
     avatar: {
       width: t.layout.avatar,

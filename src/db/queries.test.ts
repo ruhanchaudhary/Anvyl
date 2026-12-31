@@ -138,6 +138,7 @@ describe('getSetsBetween', () => {
     expect(rows[0]).toMatchObject({
       exerciseName: 'Bench press',
       loadType: 'external',
+      weightEntry: 'total',
       localDate: '2026-12-22',
       muscles: [
         { muscle: 'chest', role: 'primary' },

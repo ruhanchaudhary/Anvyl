@@ -2,6 +2,152 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 10: Training math (2026-12-31, Ruhan)
+
+On `step/10-training-math`, built on `step/8-history`, so merge that first. No new screens, dependencies or migration. Step 9 (routines) was done as splits in step 7.
+
+**Built:** pure functions for the numbers the coach and Progress will show. [SCIENCE.md](SCIENCE.md) has each formula, an example, what is left out, its weaknesses and its sources.
+
+- **Estimated 1RM** for a set, a session and any sets of one exercise, with the set it came from.
+- **e1RM trend:** one point per training day, raw and smoothed.
+- **Volume load** in kg or lb, with how many sets were left out and why.
+- **Weekly effective sets** for all 18 muscles, direct and indirect, with the sets not counted by reason. A set with 0 or no reps never counts, here or in volume.
+- With no honest answer they return `null` and a reason, never a made-up 0.
+- Decided by Ruhan: weeks are Monday to Sunday (A3), bodyweight lifts count only added weight (A5), and drop sets count toward volume but not effective sets or e1RM (A7).
+
+**Files changed:**
+
+- New in `src/science/`: `constants.ts` (every cutoff, with its reason and source), `e1rm.ts`, `volume.ts`, `weight.ts`.
+- `hardSets.ts`: `countHardSets` from step 8 now also returns every muscle's direct and indirect sets, and the sets at RIR 5+ and with no reps. A past workout's "Not counted" line names sets with no reps too (`src/history/detail.ts`). `hardSetsInWeek` uses it for a week.
+- `week.ts`: `weekEnd`, now used by the history list too. `getSetsBetween` returns `weightEntry` (per hand or total).
+- `src/db/trainingMath.test.ts`: ten realistic sets from the database through the math. `speed.test.ts`: the time limit.
+- `PROJECT.md`: definitions, roadmap, and A3, A5 and A7 taken off the open list.
+
+**How to test:** `npm test`. Check the ten sets in [SCIENCE.md](SCIENCE.md#ten-sets-to-check-by-hand) by hand. In Expo Go nothing looks different: open Profile, a past workout and its muscles to see that they still work.
+
+**Checks done here:** 610 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The new tests also pass with the computer set to New York, London and Auckland time. A year of 200 workouts and 4,000 sets takes about 15 to 35 ms here, in Jest on a computer, not on a phone.
+
+**Not tested:** a phone or a browser.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- **`needs source`:** RIR 4 as the cutoff, the limit of 12 reps + RIR, adding RIR to reps in Epley, the 14-day half-life, 3 days for a trend, the same half for both secondary levels, and leaving out drop sets.
+- The source on 1RM formulas advises no more than 10 reps, so the limit of 12 is looser than what we read.
+- Two sources were read as abstracts only: Pelland (paywall) and Halperin (PubMed's page blocks scripts, so it was read through PubMed's data service). A developer should open both.
+- `getSetsForExercise` doesn't return load type or per hand, so use `getSetsBetween` for these functions.
+- A workout's page doesn't mention sets at RIR 5+ among those not counted, as before.
+
+## Step 8, stage 2: One workout, and the year (2026-12-31, Ruhan)
+
+On `step/8-history`, after stage 1. **Not yet run on a phone.**
+
+**Built:**
+
+- **Opening:** tap a row and its anvil flies up into the header while the details rise. Going back reverses it, and the list keeps its place.
+- **The page:** heat level, title, date, times, working sets and duration; the body map in heat colors beside each muscle's hard sets; exercises with their sets; notes. Tapping a muscle outlines the exercises that trained it. One line says which sets with blank RIR and drop sets weren't counted.
+- **Editing:** tap a set to change or delete it, or add one that was missed. "..." has title and notes, date and times, and delete. Deletes can be undone for 8 seconds. The last set of an exercise takes the exercise with it, and the last set of a workout offers to delete the workout.
+- **After any change,** the heat, week totals, calendar, last session's numbers and suggested split day follow, because all of them are worked out from the saved sets.
+- **The whole year:** "Year" in the calendar shows twelve small months on one screen, with how many days were trained in each. Tap a month to open it.
+
+**Files changed:**
+
+- `src/science/hardSets.ts` (step 10 reuses it) and `workoutTimes.ts`: the math.
+- `src/db/pastWorkout.ts`: reading, correcting, deleting and restoring. No migration.
+- `src/history/detail.ts`, `year.ts`, `open.ts`: what the page and year show, and what the list and page share.
+- `app/record/[id].tsx`, and new in `src/components/`: `PastWorkoutPage`, `MusclesWorked`, `PastExerciseCard`, `Sheet`, `SetSheet`, `WorkoutSheets`, `DayPicker`, `YearView`.
+- `SetLogger` is shared with logging, where "Move up" and "Move down" work as before. `src/visuals/body/bake.ts` keeps its last pictures, so the map isn't drawn again on every open.
+
+**How to test:** `npm test`, then `npx expo start --clear`. Gear > **Create a sample year** first.
+
+1. Profile: tap a workout, then the back arrow. Try it again after scrolling down.
+2. In a workout, tap a muscle, then look at the exercises.
+3. Tap a set, change the reps, **Save**. Tap it again, **Delete set**, **Undo**.
+4. "..." > **Change date and times**: pick another day, save and go back. The row and calendar have moved.
+5. "..." > **Delete workout**, then **Undo** in the list.
+6. **Year** in the calendar, then a month.
+
+**Checks done here:** 548 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844, with no console errors: everything above, deleting a workout down to its last set, warmups only, a workout moved to another year, and a missing workout. Reduce motion and Lite mode at 390, and 1.5× text at 360 by a temporary change.
+
+**Speed** with the sample year, production web build in Chrome at 390 × 844. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Tap on Profile until the list shows | 372 to 407 ms | 746 to 1009 ms |
+| Scrolling 60 points a frame, median and slowest | 16.6 and 25 ms | 33 and 198 ms |
+| Tap on a workout until all is in place | 330 to 365 ms | 600 to 963 ms |
+| The same, first time after starting | 642 ms | 944 ms |
+| Back to the list | 283 to 305 ms | 371 to 656 ms |
+| Opening the year | 157 to 162 ms | about 250 ms |
+
+The first open includes about 300 ms in which the web router loads the page's code, which phones already have. The first body map takes another 0.4 s after the page is in place.
+
+**Not tested:** everything on a phone, above all how smooth the flight is, the keyboard over the sheets, Android's back button, VoiceOver, TalkBack and the system's large text. The loading shapes were never seen, because loading was always faster than 200 ms. A real change of time zone was only tested in the unit tests.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- At 4× slowdown, opening a workout takes longer than 0.4 s, and fast scrolling drops frames.
+- On a phone, a tap on the list during the 0.24 s flight back may be lost.
+- iOS's swipe from the edge doesn't go back from this page; use the arrow.
+- Times change in steps of 5 minutes or an hour, so an exact odd minute can't be entered.
+- A muscle is white-hot from 4 hard sets in one workout. Ruhan chose it (2026-12-31) so the map never rewards piling sets onto one muscle. It is a product choice, not science.
+- Reverse curls count half for biceps, because the exercise list has forearms as their target. So 2 of them and 2 preacher curls give biceps 3, not 4.
+
+## Step 8, stage 1: The record (2026-12-31, Ruhan)
+
+On `step/8-history`, built on `step/7-splits-and-rest`, so merge that first. Stage 2 (one workout, and editing it) follows here. **Not yet run on a phone.**
+
+**Built:** Profile > Sessions lists every finished workout.
+
+- **Rows by week,** with workouts, working sets and total time. Each row has a still SVG anvil in the color of the heat it ended on, the level in words, title, day, duration, working sets, and three exercises, then "+4 more". Warmups never count, and drop sets are separate (A7).
+- **Calendar:** a week, or a month from its handle. It stays pinned while the name and photo scroll away. A tapped day goes to its workout and outlines it. Dragging the list moves the calendar; turning the calendar leaves the list alone.
+- **Paging:** the list loads 24 workouts at a time, with their sets in one query. A week that may have more to load waits, so a heading's totals never change.
+- **No workouts:** an empty week, one line and a button to Today.
+- **Settings > Development only:** create and remove a sample year of about 250 workouts. Their IDs can't match a real workout's.
+
+Rows can't be tapped yet. That is stage 2.
+
+**Files changed:**
+
+- `src/science/week.ts`, `setCounts.ts`, and `finalHeat` in `workoutHeat.ts`: the math.
+- `src/db/record.ts`: the queries. `sampleYear.ts`: the sample. `history.ts`: `listFinishedWorkouts` now sorts by local date first, so a flight west can't split a week. No migration.
+- `src/history/`: what rows and days say, exact row heights (so the list can go straight to any workout), and loading.
+- New in `src/components/`: `RecordList`, `RecordRow`, `TrainingCalendar`, `Pager`, `HeatAnvil`, `heatLook`, `useLate`, `SampleYearTools`.
+- `Screen.tsx` shares its header, `SegmentedControl.tsx` has full-height targets, and the profile photo circle is 48 points, not 64, for room on small phones.
+
+**How to test:** `npm install`, `npm test`, then `npx expo start --clear`.
+
+1. Profile, with no workouts: the empty week and **Go to Today**.
+2. Gear > **Create a sample year**, then back. Fling the list; the calendar follows.
+3. Swipe the calendar, then tap a trained day. Pull the handle down, go back some months and tap a day there.
+4. Go to Feed and back: the list is where you left it.
+5. Gear > **Remove the sample year**: only your own workouts are left.
+
+**Checks done here:** 493 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web (web again after the last changes). In headless Chrome at 360 × 640 and 390 × 844: all of the above except removing the sample (unit tests only), and no console errors. Opening the month with reduce motion, and 1.5× text by a temporary change to the text sizes.
+
+**Speed** with the sample year, production web build in Chrome at 390 × 844. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Tap on Profile until the list shows | 368 to 393 ms | 571 to 618 ms |
+| of which after the page itself shows | 47 to 69 ms | 218 to 261 ms |
+| Scrolling 60 points a frame, median and slowest | 16.6 and 21 ms | 21 and 111 ms |
+
+The first 320 ms is the same for Feed at full speed: it is the web router opening a tab for the first time.
+
+**Not tested:** everything on a phone, above all swiping and pulling the calendar inside the scrolling list, how smoothly it pins, the month opening, VoiceOver, TalkBack and the system's large text. Midnight passing while the app is open wasn't tried either.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- At 4× slowdown, a fast fling drops some frames.
+- The colors and glow of each heat level in the list are product choices, like the levels.
+- Long titles are cut to one line.
+
 ## Step 7, stage 4: Last session and rest timer (2026-12-25, Ruhan)
 
 On the same branch, `step/7-splits-and-rest`. **Not yet run on a phone.** This is the last stage of step 7.

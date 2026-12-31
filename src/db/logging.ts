@@ -55,7 +55,7 @@ export function logSet(db: Db, workoutExerciseId: string, input: SetInput): Prom
 }
 
 /** Brings a deleted row back where it was among the live ones. */
-async function restoreRow(
+export async function restoreRow(
   db: Db,
   tx: SqlExecutor,
   o: Ordered,

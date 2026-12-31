@@ -4,11 +4,13 @@ import { oneOf } from './parse';
 import { cols, SET_COLUMNS, toExerciseMuscle, toSet, type SetRow } from './rows';
 import {
   LOAD_TYPES,
+  WEIGHT_ENTRIES,
   type ExerciseMuscle,
   type IsoTime,
   type LoadType,
   type LocalDate,
   type SetRecord,
+  type WeightEntry,
 } from './types';
 
 export type ProgressSet = SetRecord & {
@@ -19,6 +21,8 @@ export type ProgressSet = SetRecord & {
   exerciseId: string;
   exerciseName: string;
   loadType: LoadType;
+  /** Whether each set's weight is the whole load, or for one hand of a pair. */
+  weightEntry: WeightEntry;
   /** The exercise's live muscle links, primary first. Empty if it has none. */
   muscles: ExerciseMuscle[];
 };
@@ -51,6 +55,7 @@ export async function getSetsBetween(
       e_id: string;
       e_name: string;
       e_load_type: string;
+      e_weight_entry: string;
       muscle_key: string | null;
       role: string | null;
       level: number | null;
@@ -59,7 +64,7 @@ export async function getSetsBetween(
     `SELECT ${cols('s', SET_COLUMNS)},
        w.id AS w_id, w.local_date AS w_local_date, w.started_at AS w_started_at,
        w.ended_at AS w_ended_at, e.id AS e_id, e.name AS e_name, e.load_type AS e_load_type,
-       em.muscle_key, em.role, em.level
+       e.weight_entry AS e_weight_entry, em.muscle_key, em.role, em.level
      FROM workouts w
      JOIN workout_exercises we ON we.workout_id = w.id AND we.deleted_at IS NULL
      JOIN sets s ON s.workout_exercise_id = we.id AND s.deleted_at IS NULL
@@ -85,6 +90,7 @@ export async function getSetsBetween(
         exerciseId: r.e_id,
         exerciseName: r.e_name,
         loadType: oneOf(LOAD_TYPES, r.e_load_type, 'load_type'),
+        weightEntry: oneOf(WEIGHT_ENTRIES, r.e_weight_entry, 'weight_entry'),
         muscles: [],
       };
       result.push(current);

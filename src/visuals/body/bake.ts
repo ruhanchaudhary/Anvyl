@@ -258,3 +258,32 @@ function bakeSprites(
     places: boxes.map((b) => Skia.RSXform(1 / scale, 0, b.x, b.y)),
   };
 }
+
+/** The last pictures of each side, so opening the map again doesn't draw them again. */
+const keptSides = new WeakMap<
+  BodyFigure,
+  { steel: ColorScheme['steel']; pixelsPerUnit: number; baked: BakedSide }
+>();
+const keptHalos = new WeakMap<readonly BakedMuscle[], { glowSize: number; halos: Sprites }>();
+
+/** `bakeSide`, or what it gave last time if nothing changed. */
+export function keepSide(
+  figure: BodyFigure,
+  steel: ColorScheme['steel'],
+  pixelsPerUnit: number,
+): BakedSide {
+  const kept = keptSides.get(figure);
+  if (kept && kept.steel === steel && kept.pixelsPerUnit === pixelsPerUnit) return kept.baked;
+  const baked = bakeSide(figure, steel, pixelsPerUnit);
+  keptSides.set(figure, { steel, pixelsPerUnit, baked });
+  return baked;
+}
+
+/** `bakeHalos`, or what it gave last time if nothing changed. */
+export function keepHalos(muscles: readonly BakedMuscle[], glowSize: number): Sprites {
+  const kept = keptHalos.get(muscles);
+  if (kept?.glowSize === glowSize) return kept.halos;
+  const halos = bakeHalos(muscles, glowSize);
+  keptHalos.set(muscles, { glowSize, halos });
+  return halos;
+}

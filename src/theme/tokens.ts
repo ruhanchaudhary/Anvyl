@@ -63,6 +63,11 @@ export const motion = {
   durationSettle: 320,
   /** A slow, heavy start and a long, soft landing (a cubic bezier). */
   liftCurve: [0.5, 0.02, 0.12, 1],
+  /** A workout opening from its row in Profile, and going back. Both stay under 0.4 s. */
+  durationOpen: 300,
+  durationClose: 240,
+  /** Moves on the first frame and lands softly. */
+  openCurve: [0.3, 0.1, 0.12, 1],
   springSpeed: 24,
   springBounciness: 6,
 } as const;
@@ -87,7 +92,7 @@ export const layout = {
   icon: 24,
   iconStroke: 2,
   /** Profile photo circle. */
-  avatar: 64,
+  avatar: 48,
   /** The body map hero takes this share of the window height, but never less than heroMin. */
   heroFraction: 0.62,
   heroMin: 360,

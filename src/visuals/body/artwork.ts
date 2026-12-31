@@ -11,6 +11,9 @@ import {
   thickness,
 } from './geometry';
 import { heatShare, muscleForShape } from './muscleMap';
+import { VIEW_WIDTH } from './size';
+
+export { VIEW_HEIGHT, VIEW_WIDTH } from './size';
 
 export type BodySex = 'male' | 'female';
 export type BodySide = 'front' | 'back';
@@ -45,9 +48,6 @@ type ArtworkFile = {
 
 const files: Record<BodySex, ArtworkFile> = { male: maleJson, female: femaleJson };
 
-/** The drawing area in the artwork's units: the figure, with room for light to spill past it. */
-export const VIEW_WIDTH = 608;
-export const VIEW_HEIGHT = 1178;
 /** Where the drawing area starts in the files, above both heads. */
 const TOP = 14;
 
