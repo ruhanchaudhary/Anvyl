@@ -86,7 +86,9 @@ export function MusclesWorked({ page, sex, lite, ready, selected, onSelect }: Mu
         </View>
       </View>
       <View style={stacked ? styles.stacked : styles.beside}>
-        <GestureHandlerRootView style={{ width: mapWidth, height: mapHeight }}>
+        <GestureHandlerRootView
+          style={[{ width: mapWidth, height: mapHeight }, stacked && styles.middle]}
+        >
           {ready ? (
             <SkiaPart
               load={loadMap}
@@ -172,6 +174,7 @@ const makeStyles = (t: Theme) =>
     sides: { flexGrow: 1, maxWidth: 180 },
     beside: { flexDirection: 'row', gap: t.space.sm },
     stacked: { gap: t.space.md, alignItems: 'stretch' },
+    middle: { alignSelf: 'center' },
     fill: { flex: 1 },
     caption: { textAlign: 'right', paddingRight: t.space.sm },
     muscle: {

@@ -534,7 +534,7 @@ function Stat({ value, label }: { value: string; label: string }) {
           </AppText>
         ))}
       </AppText>
-      <AppText variant="label" tone="muted" style={styles.digits}>
+      <AppText variant="label" tone="muted" style={[styles.digits, styles.centered]}>
         {label}
       </AppText>
     </View>
