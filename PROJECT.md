@@ -106,14 +106,19 @@ All of this lives in pure functions in `src/science/`.
 
 | Term | Definition |
 | --- | --- |
-| Working set | A completed set that is not a warm-up (whether drop sets count: *A7*) |
+| Working set | A completed set that is not a warm-up or a drop set |
 | Effective set (shown as "hard set") | A working set at RIR 4 or less |
 | Set credit | 1.0 for each primary muscle, 0.5 for each secondary muscle, whatever its level |
 | Weekly effective sets | Sum of set credit per muscle over one week |
-| Total volume | Sum of weight x reps over working sets |
-| Week | Monday to Sunday in the user's local time *(A3)* |
+| Drop set | Counts toward volume, but not toward effective sets or e1RM (A7, decided 2026-12-31) |
+| Total volume | Sum of weight x reps over working and drop sets, doubled for weights entered per hand. Bodyweight lifts count only added weight (A5, decided 2026-12-31), and assisted lifts count nothing |
+| Estimated 1RM (e1RM) | Epley: weight x (1 + (reps + RIR) / 30), from working sets with external weight and reps + RIR of 12 or fewer. Only for comparing a lift with itself |
+| e1RM trend | Each training day's best e1RM, smoothed over time with a half-life of 14 days |
+| Week | Monday to Sunday by local date (A3, decided 2026-12-31) |
 
-Cutoffs we have not sourced yet (target sets per muscle, what counts as a stall, rep-range bounds) go in one constants file, marked `needs source`. They are product defaults, not scientific claims, until one of us attaches a real source.
+[docs/SCIENCE.md](docs/SCIENCE.md) has the formulas, examples, weaknesses and sources. Every screen uses these functions and never repeats the math.
+
+Cutoffs go in one constants file, `src/science/constants.ts`, each with its reason and a source or `needs source`. That includes later ones, such as target sets per muscle, what counts as a stall and rep-range bounds. Heat has its own numbers beside its code. Those without a source are product defaults, not scientific claims, until one of us attaches a real one.
 
 ## Design direction
 
@@ -215,7 +220,7 @@ src/history/      Past workouts: what the list, calendar, year and page show, ex
 src/workout/      The live workout: loading and saving it, what Today shares with it, and the demo
 src/visuals/      Body map and burning anvil (Skia), their artwork, and the lab
 src/content/      Evidence cards
-docs/             PROGRESS.md
+docs/             PROGRESS.md, and SCIENCE.md (the training math and its sources)
 ```
 
 ## Data model
@@ -244,7 +249,7 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 - **Archiving** an exercise only hides it from lists. Old workouts still show it. An exercise used in a workout or routine can't be deleted, only archived.
 - **Built-in exercises** (248) come only from migrations, with fixed UUIDs that are the same on every device. They can be hidden, but not edited or deleted. To change one after release, add a migration. Their muscle mappings are our product judgment, not research.
 - **Custom exercises** can be edited. Workouts don't copy muscles, so changing an exercise's muscles also changes how its past sets count, and the form says so before saving.
-- **Secondary levels:** 1 works hard but isn't the target, 2 works less. Both count as half a set for now; step 10 decides whether that changes.
+- **Secondary levels:** 1 works hard but isn't the target, 2 works less. Both count as half a set (decided in step 10).
 - **Weight entry:** `total`, or `per_hand` for a pair (two dumbbells, or both sides of a cable crossover). A single dumbbell is a total. A barbell's total includes the bar.
 - **Routines:** a workout started from a routine copies its exercises and targets, so editing or deleting the routine never changes history. `workouts.routine_id` is optional.
 - **Splits:** an ordered set of 1 to 7 days (the app checks the 7; the database doesn't). Each day has a type: upper, lower, push, pull, legs, full body, rest or custom. `settings.active_split_id` is the one in use.
@@ -327,12 +332,16 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 7 (2026-12-25): exercises, splits, heat per exercise, last session and rest timer.** One branch, built in four stages, each reviewed by Ruhan before the next:
 
 1. 161 more built-in exercises, 248 in all (built).
-2. Splits: an ordered set of 1 to 7 days, each a routine, with presets (built). **This brings the routines part of step 9 of the 30-step plan forward**, so step 9 only covers what is left of it.
+2. Splits: an ordered set of 1 to 7 days, each a routine, with presets (built). **This was step 9 (routines) of the 30-step plan**, so step 9 is done.
    - 7.1: making a split on one screen, days that share a list, rest days, picking many exercises at once, and saving new exercises from a workout (built).
 3. Workout heat that depends on a set's place within its exercise (built).
 4. Last session's numbers beside the active set, and a rest timer with local notifications (built). This covers the previous-session half of roadmap 2.3.
 
 **Step 8 (2026-12-31): workout history.** Two stages, each reviewed by Ruhan. Stage 1: Profile > Sessions, with the calendar (built). Stage 2: one workout's page, editing it, and the whole year on one screen, which Ruhan added (built). This covers the history half of roadmap 2.3. Step 10 reuses `countHardSets` in `src/science/hardSets.ts` for weekly sets.
+
+**Step 9: routines.** Done as splits in step 7, stages 2 and 7.1. It has no entry of its own in PROGRESS.md.
+
+**Step 10 (2026-12-31): training math.** Estimated 1RM and its trend, volume load and weekly effective sets, as pure functions with no screens yet (built). This covers the volume and effective-set half of roadmap 2.4; the streak is still to do. Settled A3, A5 and A7.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 
@@ -418,8 +427,5 @@ These are our working defaults, not final decisions. When one is settled, move i
 | --- | --- | --- |
 | A1 | Friends see status, elapsed time and current exercise live, not each set | 4.4 |
 | A2 | The streak counts weeks in which the user hits their own session goal (default 3); rest days never break it | 2.4 |
-| A3 | Weeks run Monday to Sunday | 2.4 |
 | A4 | RIR can be left blank; that set counts toward volume but not effective sets, and the app says so | 2.2 |
-| A5 | Bodyweight lifts count only added weight toward volume | 2.4 |
 | A6 | Users can hide any session from friends (a workout's audience `only_me`) | 4.4 |
-| A7 | Whether drop sets count as working sets, and as effective sets, in the training math. The database stores them as their own set type (`drop`) either way | Step 10 (training math) |
