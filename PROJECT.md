@@ -95,6 +95,9 @@ Screens above the tabs (they cover the tab bar): Workout (full screen, with a cl
 - Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
 - Every back or close button still works after a browser refresh or a direct link: with nothing to go back to, it goes to the screen it opens from.
 - Profile > Sessions lists finished workouts by week under a calendar that stays pinned. Only a tap on a day moves the list, and only dragging the list moves the calendar, so neither can set the other off. Heat is worked out with the end time as "now" (`finalHeat`). In lists, use the still `HeatAnvil`, never a Skia canvas per row.
+- "Year" in the calendar zooms out to all twelve months on one screen (`YearView`). A tap on a month opens it in the calendar and doesn't move the list.
+- A row opens that workout's page (`record/[id]`). Its anvil flies from the row to the header in under 0.4 s, and back. The page only reads until something is tapped. It never shows or edits the workout in progress.
+- **Correcting a past workout** goes through `src/db/pastWorkout.ts`. Each delete returns the IDs of the rows it removed, and undo restores only those. A missed set takes the time of the exercise's last set. Moving the day moves the sets too; correcting only an hour leaves them. The date follows the start, by as many days as the start moved.
 - Profile keeps its current view in the URL (`/profile?view=lifts`).
 
 ## Training math definitions
@@ -208,7 +211,7 @@ src/components/   Shared UI
 src/theme/        Colors, type, spacing, motion
 src/library/      Exercise search, form logic and labels
 src/splits/       Split presets, and the rules for the next day and the exercise order
-src/history/      Past workouts: what the list and calendar show, exact row heights, and loading
+src/history/      Past workouts: what the list, calendar, year and page show, exact row heights, and loading
 src/workout/      The live workout: loading and saving it, what Today shares with it, and the demo
 src/visuals/      Body map and burning anvil (Skia), their artwork, and the lab
 src/content/      Evidence cards
@@ -329,7 +332,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 3. Workout heat that depends on a set's place within its exercise (built).
 4. Last session's numbers beside the active set, and a rest timer with local notifications (built). This covers the previous-session half of roadmap 2.3.
 
-**Step 8 (2026-12-31): workout history.** Two stages, each reviewed by Ruhan. Stage 1: Profile > Sessions, with the calendar (built). Stage 2: one workout's page, and editing it. This covers the history half of roadmap 2.3.
+**Step 8 (2026-12-31): workout history.** Two stages, each reviewed by Ruhan. Stage 1: Profile > Sessions, with the calendar (built). Stage 2: one workout's page, editing it, and the whole year on one screen, which Ruhan added (built). This covers the history half of roadmap 2.3. Step 10 reuses `countHardSets` in `src/science/hardSets.ts` for weekly sets.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 

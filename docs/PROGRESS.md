@@ -2,6 +2,62 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 8, stage 2: One workout, and the year (2026-12-31, Ruhan)
+
+On `step/8-history`, after stage 1. **Not yet run on a phone.**
+
+**Built:**
+
+- **Opening:** tap a row and its anvil flies up into the header while the details rise. Going back reverses it, and the list keeps its place.
+- **The page:** heat level, title, date, times, working sets and duration; the body map in heat colors beside each muscle's hard sets; exercises with their sets; notes. Tapping a muscle outlines the exercises that trained it. One line says which sets with blank RIR and drop sets weren't counted.
+- **Editing:** tap a set to change or delete it, or add one that was missed. "..." has title and notes, date and times, and delete. Deletes can be undone for 8 seconds. The last set of an exercise takes the exercise with it, and the last set of a workout offers to delete the workout.
+- **After any change,** the heat, week totals, calendar, last session's numbers and suggested split day follow, because all of them are worked out from the saved sets.
+- **The whole year:** "Year" in the calendar shows twelve small months on one screen, with how many days were trained in each. Tap a month to open it.
+
+**Files changed:**
+
+- `src/science/hardSets.ts` (step 10 reuses it) and `workoutTimes.ts`: the math.
+- `src/db/pastWorkout.ts`: reading, correcting, deleting and restoring. No migration.
+- `src/history/detail.ts`, `year.ts`, `open.ts`: what the page and year show, and what the list and page share.
+- `app/record/[id].tsx`, and new in `src/components/`: `PastWorkoutPage`, `MusclesWorked`, `PastExerciseCard`, `Sheet`, `SetSheet`, `WorkoutSheets`, `DayPicker`, `YearView`.
+- `SetLogger` is shared with logging, where "Move up" and "Move down" work as before. `src/visuals/body/bake.ts` keeps its last pictures, so the map isn't drawn again on every open.
+
+**How to test:** `npm test`, then `npx expo start --clear`. Gear > **Create a sample year** first.
+
+1. Profile: tap a workout, then the back arrow. Try it again after scrolling down.
+2. In a workout, tap a muscle, then look at the exercises.
+3. Tap a set, change the reps, **Save**. Tap it again, **Delete set**, **Undo**.
+4. "..." > **Change date and times**: pick another day, save and go back. The row and calendar have moved.
+5. "..." > **Delete workout**, then **Undo** in the list.
+6. **Year** in the calendar, then a month.
+
+**Checks done here:** 546 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844, with no console errors: everything above, deleting a workout down to its last set, warmups only, a workout moved to another year, and a missing workout. Reduce motion and Lite mode at 390, and 1.5× text at 360 by a temporary change.
+
+**Speed** with the sample year, production web build in Chrome at 390 × 844. These are not phone numbers:
+
+| | Full speed | Processor slowed 4× |
+| --- | --- | --- |
+| Tap on Profile until the list shows | 372 to 407 ms | 746 to 1009 ms |
+| Scrolling 60 points a frame, median and slowest | 16.6 and 25 ms | 33 and 198 ms |
+| Tap on a workout until all is in place | 330 to 365 ms | 600 to 963 ms |
+| The same, first time after starting | 642 ms | 944 ms |
+| Back to the list | 283 to 305 ms | 371 to 656 ms |
+| Opening the year | 157 to 162 ms | about 250 ms |
+
+The first open includes about 300 ms in which the web router loads the page's code, which phones already have. The first body map takes another 0.4 s after the page is in place.
+
+**Not tested:** everything on a phone, above all how smooth the flight is, the keyboard over the sheets, Android's back button, VoiceOver, TalkBack and the system's large text. The loading shapes were never seen, because loading was always faster than 200 ms. A real change of time zone was only tested in the unit tests.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- At 4× slowdown, opening a workout takes longer than 0.4 s, and fast scrolling drops frames.
+- On a phone, a tap on the list during the 0.24 s flight back may be lost.
+- iOS's swipe from the edge doesn't go back from this page; use the arrow.
+- Times change in steps of 5 minutes or an hour, so an exact odd minute can't be entered.
+- How many hard sets make a muscle white-hot in one workout (6) is a product choice, not science.
+
 ## Step 8, stage 1: The record (2026-12-31, Ruhan)
 
 On `step/8-history`, built on `step/7-splits-and-rest`, so merge that first. Stage 2 (one workout, and editing it) follows here. **Not yet run on a phone.**
