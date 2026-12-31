@@ -15,6 +15,7 @@ export type TextFieldProps = Pick<
   | 'returnKeyType'
   | 'onSubmitEditing'
   | 'onBlur'
+  | 'multiline'
 > & {
   /** Shown above the field, and read by screen readers. */
   label: string;
@@ -27,7 +28,7 @@ export type TextFieldProps = Pick<
   error?: string;
 };
 
-/** A one-line text input with its label, hint and error. */
+/** A text input with its label, hint and error. One line, unless `multiline`. */
 export function TextField({
   label,
   hideLabel = false,
@@ -58,7 +59,7 @@ export function TextField({
         placeholderTextColor={t.colors.textMuted}
         selectionColor={t.colors.primary}
         keyboardAppearance={t.scheme}
-        style={[styles.input, focused && styles.focused]}
+        style={[styles.input, input.multiline && styles.lines, focused && styles.focused]}
       />
       {hint ? (
         <AppText variant="caption" tone="muted">
@@ -88,5 +89,6 @@ const makeStyles = (t: Theme) =>
       // The border shows focus; this only removes the browser's extra outline.
       outlineWidth: 0,
     },
+    lines: { minHeight: t.layout.minTouchTarget * 2, textAlignVertical: 'top' },
     focused: { borderColor: t.colors.text },
   });

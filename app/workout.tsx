@@ -278,8 +278,10 @@ export default function WorkoutScreen() {
                   restore: () => actions.restoreSet(editing.id),
                 });
               }),
-            onUp: place > 0 ? order(-1) : undefined,
-            onDown: place < doneIds.length - 1 ? order(1) : undefined,
+            move: {
+              up: place > 0 ? order(-1) : undefined,
+              down: place < doneIds.length - 1 ? order(1) : undefined,
+            },
           }
         }
         last={

@@ -36,7 +36,7 @@ import {
 } from '../db';
 import { useDatabase } from '../db/useDatabase';
 import { workoutHeat } from '../science/workoutHeat';
-import { heatSets, minutesBetween, type SetDraft } from './logging';
+import { heatSets, minutesBetween, type SetDraft, valuesOf } from './logging';
 import { setRest } from './rest';
 import { updateSession } from './session';
 
@@ -86,8 +86,6 @@ export type WorkoutState =
       actions: WorkoutActions;
     };
 
-const values = (d: SetDraft) => ({ ...d, weightUnit: d.weight === null ? null : d.weightUnit });
-
 /**
  * The workout in progress. If there is none, the days to choose from, and nothing is made until one
  * is picked. With `finishedId`, that finished workout instead. `saveDraft` keeps a set that isn't done yet; null forgets it.
@@ -133,7 +131,7 @@ export function useWorkout(finishedId: string | null) {
     if (db === null) return;
     const all = [...waiting.current];
     waiting.current.clear();
-    for (const [id, draft] of all) await saveUndoneSet(db, id, draft && values(draft));
+    for (const [id, draft] of all) await saveUndoneSet(db, id, draft && valuesOf(draft));
   }, [db]);
   const saveDraft = useCallback(
     (workoutExerciseId: string, draft: SetDraft | null) => {
@@ -198,7 +196,7 @@ export function useWorkout(finishedId: string | null) {
       addExercise: (exerciseId) => then(addExerciseToWorkout(live, id, exerciseId)),
       logSet: async (itemId, draft, seconds) => {
         waiting.current.delete(itemId);
-        const { id: setId, completedAt } = await logSet(live, itemId, values(draft));
+        const { id: setId, completedAt } = await logSet(live, itemId, valuesOf(draft));
         if (seconds !== null) {
           const from = completedAt === null ? live.now() : new Date(completedAt);
           // The set is saved, so a timer that fails must not look like a set that failed.
@@ -208,7 +206,7 @@ export function useWorkout(finishedId: string | null) {
         }
         await reload();
       },
-      updateSet: (setId, draft) => then(updateSet(live, setId, values(draft))),
+      updateSet: (setId, draft) => then(updateSet(live, setId, valuesOf(draft))),
       deleteSet: (setId) => thenRest(deleteSet(live, setId)),
       restoreSet: (setId) => then(restoreSet(live, setId)),
       orderSets: (itemId, ids) => then(flush().then(() => reorderSets(live, itemId, ids))),
