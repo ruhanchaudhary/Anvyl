@@ -1,4 +1,5 @@
 import { suggestNext } from '../science/progression';
+import { addDays } from '../science/week';
 import { getExerciseSessions } from './exerciseSessions';
 import { addSet } from './sets';
 import { bench, finishedWorkout, squat, workingSet } from './testing/fixtures';
@@ -61,16 +62,13 @@ it('leaves out deleted, unfinished and warmup-only workouts', async () => {
   expect(sessions.map((s) => s.localDate)).toEqual(['2026-12-01']);
 });
 
-it('limits sessions, not sets', async () => {
+it('returns every session, however many there are', async () => {
   const b = await bench(db);
-  for (const day of ['01', '03', '05']) {
-    await finishedWorkout(db, b, `2026-12-${day}`, [workingSet(), workingSet()]);
+  for (let i = 0; i < 40; i += 1) {
+    await finishedWorkout(db, b, addDays('2026-01-01', i), [workingSet(), workingSet()]);
   }
-  const sessions = await getExerciseSessions(db, b.id, 2);
-  expect(sessions.map((s) => [s.localDate, s.sets.length])).toEqual([
-    ['2026-12-05', 2],
-    ['2026-12-03', 2],
-  ]);
-  await expect(getExerciseSessions(db, b.id, 0)).rejects.toThrow('above 0');
+  const sessions = await getExerciseSessions(db, b.id);
+  expect(sessions).toHaveLength(40);
+  expect(sessions[39]).toMatchObject({ localDate: '2026-01-01', sets: [{ reps: 8 }, { reps: 8 }] });
   expect(await getExerciseSessions(db, 'none')).toEqual([]);
 });
