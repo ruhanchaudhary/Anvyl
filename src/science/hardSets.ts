@@ -1,21 +1,31 @@
-import { MUSCLE_KEYS, type ExerciseMuscle, type MuscleKey, type SetRecord } from '../db/types';
-
-/** "Training math definitions" in PROJECT.md: a hard set is a working set at this RIR or less. */
-export const HARD_SET_MAX_RIR = 4;
-/** What one hard set gives each muscle of its exercise. A secondary muscle's level changes nothing. */
-export const SET_CREDIT = { primary: 1, secondary: 0.5 } as const;
+import {
+  MUSCLE_KEYS,
+  type ExerciseMuscle,
+  type LocalDate,
+  type MuscleKey,
+  type SetRecord,
+} from '../db/types';
+import { HARD_SET_MAX_RIR, SET_CREDIT } from './constants';
+import { weekEnd, weekStart } from './week';
 
 /** One set with the muscles of its exercise. */
 export type MuscleSet = Pick<SetRecord, 'setType' | 'rir' | 'completedAt'> & {
   muscles: readonly ExerciseMuscle[];
 };
 
+/** Credit from hard sets: 1 for each as a primary muscle (direct), 0.5 as a secondary one (indirect). */
+export type MuscleCredit = { direct: number; indirect: number; total: number };
+
 export type HardSets = {
-  /** Hard sets for each muscle that had any. */
+  /** Total credit for each muscle that had any. */
   byMuscle: Partial<Record<MuscleKey, number>>;
+  /** All 18 muscles, zeros included. */
+  muscles: Record<MuscleKey, MuscleCredit>;
   /** Working sets left out because their RIR is blank, which is unknown and never 0. */
   blankRir: number;
-  /** Drop sets left out. Whether they count is still open (A7 in PROJECT.md). */
+  /** Working sets left out because they were too easy: RIR 5, which means "5 or more". */
+  rirFivePlus: number;
+  /** Drop sets left out: they count toward volume only (A7 in PROJECT.md). */
   drop: number;
 };
 
@@ -28,17 +38,34 @@ export const isHardSet = (set: Omit<MuscleSet, 'muscles'>): boolean =>
 
 /** Hard sets per muscle over any sets: one workout's here, or a week's. */
 export function countHardSets(sets: readonly MuscleSet[]): HardSets {
-  const result: HardSets = { byMuscle: {}, blankRir: 0, drop: 0 };
+  const muscles = Object.fromEntries(
+    MUSCLE_KEYS.map((muscle) => [muscle, { direct: 0, indirect: 0, total: 0 }]),
+  ) as Record<MuscleKey, MuscleCredit>;
+  const result: HardSets = { byMuscle: {}, muscles, blankRir: 0, rirFivePlus: 0, drop: 0 };
   for (const set of sets) {
     if (set.completedAt === null) continue;
     if (set.setType === 'drop') result.drop += 1;
     else if (set.setType === 'working' && set.rir === null) result.blankRir += 1;
+    else if (set.setType === 'working' && !isHardSet(set)) result.rirFivePlus += 1;
     if (!isHardSet(set)) continue;
     for (const { muscle, role } of set.muscles) {
-      result.byMuscle[muscle] = (result.byMuscle[muscle] ?? 0) + SET_CREDIT[role];
+      const credit = muscles[muscle];
+      credit[role === 'primary' ? 'direct' : 'indirect'] += SET_CREDIT[role];
+      credit.total = credit.direct + credit.indirect;
+      result.byMuscle[muscle] = credit.total;
     }
   }
   return result;
+}
+
+/** Weekly effective sets: the hard sets of one Monday-to-Sunday week, from `weekIndex`. */
+export function hardSetsInWeek(
+  sets: readonly (MuscleSet & { localDate: LocalDate })[],
+  week: number,
+): HardSets {
+  // YYYY-MM-DD sorts as text, which is far quicker than working out every set's week.
+  const [from, to] = [weekStart(week), weekEnd(week)];
+  return countHardSets(sets.filter((s) => s.localDate >= from && s.localDate <= to));
 }
 
 /** The muscles that had hard sets, most first. Equal ones keep the order of `MUSCLE_KEYS`. */

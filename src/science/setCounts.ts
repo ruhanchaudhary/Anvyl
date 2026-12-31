@@ -3,7 +3,7 @@ import type { SetRecord } from '../db/types';
 export type SetCounts = {
   /** Done sets that are neither warmups nor drop sets. */
   working: number;
-  /** Kept apart, because whether they count as working sets is still open (A7 in PROJECT.md). */
+  /** Kept apart: they count toward volume, but not as working or hard sets (A7 in PROJECT.md). */
   drop: number;
 };
 
