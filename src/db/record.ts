@@ -94,15 +94,15 @@ export async function getTrainedWorkouts(
 ): Promise<TrainedWorkout[]> {
   const rows = await db.driver.all<
     { id: string; started_at: string; ended_at: string; local_date: string } & (
-      DoneSetRow | { exercise_id: null }
+      DoneSetRow | { completed_at: null }
     )
   >(
     `SELECT w.id, w.started_at, w.ended_at, w.local_date,
        we.workout_id, we.exercise_id, s.set_type, s.rir, s.completed_at
      FROM workouts w
-     LEFT JOIN (workout_exercises we JOIN sets s ON s.workout_exercise_id = we.id
-         AND s.deleted_at IS NULL AND s.completed_at IS NOT NULL)
-       ON we.workout_id = w.id AND we.deleted_at IS NULL
+     LEFT JOIN workout_exercises we ON we.workout_id = w.id AND we.deleted_at IS NULL
+     LEFT JOIN sets s ON s.workout_exercise_id = we.id
+       AND s.deleted_at IS NULL AND s.completed_at IS NOT NULL
      WHERE w.ended_at IS NOT NULL AND w.deleted_at IS NULL AND w.local_date BETWEEN ? AND ?
      ORDER BY w.local_date, w.started_at, w.id, we.position, s.position`,
     [from, to],
@@ -114,7 +114,7 @@ export async function getTrainedWorkouts(
       const { id, started_at: startedAt, ended_at: endedAt, local_date: localDate } = r;
       workouts.push((current = { id, startedAt, endedAt, localDate, sets: [] }));
     }
-    if (r.exercise_id !== null) current.sets.push(toDoneSet(r));
+    if (r.completed_at !== null) current.sets.push(toDoneSet(r));
   }
   return workouts;
 }

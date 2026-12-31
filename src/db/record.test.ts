@@ -127,6 +127,19 @@ describe('getTrainedWorkouts', () => {
     ]);
   });
 
+  it('never scans a whole table, so a long history stays as quick as a short one', async () => {
+    const plans: string[] = [];
+    const all = async <Row>(sql: string, params?: readonly (string | number | null)[]) => {
+      const plan = await db.driver.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, params);
+      plans.push(...plan.map((p) => p.detail));
+      return db.driver.all<Row>(sql, params);
+    };
+    const watched = { ...db, driver: { ...db.driver, all } };
+    await getTrainedWorkouts(watched, '2026-12-21', '2026-12-27');
+    expect(plans.join()).toContain('workouts_by_local_date');
+    expect(plans.filter((p) => /^(SCAN|MATERIALIZE)/.test(p))).toEqual([]);
+  });
+
   it('matches the list, set for set', async () => {
     const [b, s] = [await bench(db), await squat(db)];
     await finishedWorkout(db, b, '2026-12-21', [workingSet(), workingSet({ rir: null })]);
