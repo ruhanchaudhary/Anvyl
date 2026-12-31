@@ -107,7 +107,7 @@ All of this lives in pure functions in `src/science/`.
 | Term | Definition |
 | --- | --- |
 | Working set | A completed set that is not a warm-up or a drop set |
-| Effective set (shown as "hard set") | A working set at RIR 4 or less |
+| Effective set (shown as "hard set") | A working set of at least 1 rep at RIR 4 or less |
 | Set credit | 1.0 for each primary muscle, 0.5 for each secondary muscle, whatever its level |
 | Weekly effective sets | Sum of set credit per muscle over one week |
 | Drop set | Counts toward volume, but not toward effective sets or e1RM (A7, decided 2026-12-31) |

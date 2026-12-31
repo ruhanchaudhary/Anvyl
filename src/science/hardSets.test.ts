@@ -18,6 +18,7 @@ const BENCH: ExerciseMuscle[] = [
 const PUSHDOWN: ExerciseMuscle[] = [{ muscle: 'triceps', role: 'primary' }];
 const set = (over: Partial<MuscleSet> = {}): MuscleSet => ({
   setType: 'working',
+  reps: 8,
   rir: 2,
   completedAt: '2026-12-21T10:10:00.000Z',
   muscles: BENCH,
@@ -27,7 +28,14 @@ const set = (over: Partial<MuscleSet> = {}): MuscleSet => ({
 const ZERO = { direct: 0, indirect: 0, total: 0 };
 /** All 18 muscles at zero. */
 const NO_CREDIT = Object.fromEntries(MUSCLE_KEYS.map((m) => [m, ZERO]));
-const NOTHING = { byMuscle: {}, muscles: NO_CREDIT, blankRir: 0, rirFivePlus: 0, drop: 0 };
+const NOTHING = {
+  byMuscle: {},
+  muscles: NO_CREDIT,
+  noReps: 0,
+  blankRir: 0,
+  rirFivePlus: 0,
+  drop: 0,
+};
 
 it('counts nothing with no sets, and still lists all 18 muscles', () => {
   expect(countHardSets([])).toEqual(NOTHING);
@@ -61,10 +69,24 @@ it('leaves out blank RIR and drop sets, and says how many', () => {
       triceps: { direct: 0, indirect: 0.5, total: 0.5 },
       front_delts: { direct: 0, indirect: 0.5, total: 0.5 },
     },
+    noReps: 0,
     blankRir: 2,
     rirFivePlus: 0,
     drop: 1,
   });
+});
+
+it('never counts a set without reps, and gives that as the reason whatever its RIR', () => {
+  for (const reps of [0, null]) {
+    for (const rir of [0, 4, null] as const) {
+      expect(isHardSet(set({ reps, rir }))).toBe(false);
+      expect(countHardSets([set({ reps, rir })])).toEqual({ ...NOTHING, noReps: 1 });
+    }
+  }
+  expect(countHardSets([set({ reps: 1, rir: 0 })]).muscles.chest.total).toBe(1);
+  // Drop sets and warmups stay what they are.
+  expect(countHardSets([set({ setType: 'drop', reps: 0 })])).toEqual({ ...NOTHING, drop: 1 });
+  expect(countHardSets([set({ setType: 'warmup', reps: 0 })])).toEqual(NOTHING);
 });
 
 it('counts a drop set with a blank RIR once, as a drop set', () => {

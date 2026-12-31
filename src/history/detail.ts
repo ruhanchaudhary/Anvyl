@@ -79,8 +79,13 @@ const list = (parts: readonly string[]): string =>
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 
 /** One line on the sets that gave no muscle anything, or null if there were none. */
-export function uncountedText({ blankRir, drop }: Pick<HardSets, 'blankRir' | 'drop'>) {
+export function uncountedText({
+  noReps,
+  blankRir,
+  drop,
+}: Pick<HardSets, 'noReps' | 'blankRir' | 'drop'>) {
   const parts = [
+    ...(noReps > 0 ? [`${countText(noReps, 'set')} with no reps`] : []),
     ...(blankRir > 0 ? [`${countText(blankRir, 'set')} with blank RIR`] : []),
     ...(drop > 0 ? [countText(drop, 'drop set')] : []),
   ];

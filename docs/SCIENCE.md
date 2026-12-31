@@ -88,19 +88,18 @@ If no set counts, the total is `null`: a session of plain pull-ups wasn't "0 lb"
 
 ## Weekly effective sets (`hardSets.ts`, `week.ts`)
 
-**Formula:** each working set at RIR 4 or less gives 1 to every primary muscle of its exercise (direct) and 0.5 to every secondary one (indirect), whatever its level. The app calls these hard sets.
+**Formula:** each working set of at least 1 rep at RIR 4 or less gives 1 to every primary muscle of its exercise (direct) and 0.5 to every secondary one (indirect), whatever its level. The app calls these hard sets.
 
 **Example:** 5 sets of bench press and 3 of triceps pushdown, all at RIR 2. Triceps: 3 direct + 5 × 0.5 indirect = **5.5**. Chest: 5 direct.
 
 All 18 muscles come back, zeros included. Weeks run Monday to Sunday by local date (A3), so December 28, 2026 to January 3, 2027 is one week.
 
-**Left out, and counted by reason:** blank RIR (unknown), RIR 5 or more (too easy), and drop sets (A7). Warmups are left out without being reported.
+**Left out, and counted by reason:** no reps (0 or not entered, whatever the RIR), blank RIR (unknown), RIR 5 or more (too easy), and drop sets (A7). Warmups are left out without being reported.
 
 **Known weaknesses:**
 
 - A set at RIR 4 counts as much as one at RIR 0.
 - People misjudge RIR (see above), so sets near the cutoff can fall on the wrong side.
-- A set with 0 reps at a low RIR still counts, because reps aren't checked.
 - Which muscles an exercise trains, and which are primary, is our judgment. Changing a custom exercise's muscles changes its past weeks too.
 
 | Choice | From |
@@ -109,6 +108,7 @@ All 18 muscles come back, zeros included. Weeks run Monday to Sunday by local da
 | The same half for both secondary levels | Us, `needs source` |
 | RIR 4 as the cutoff | Us, `needs source`. Nothing we read tests it |
 | Leaving out drop sets | Us, `needs source` |
+| Leaving out sets with no reps | Us: no work was finished |
 | Weeks from Monday | Us |
 
 ## e1RM trend (`e1rm.ts`)

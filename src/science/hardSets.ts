@@ -7,9 +7,10 @@ import {
 } from '../db/types';
 import { HARD_SET_MAX_RIR, SET_CREDIT } from './constants';
 import { weekEnd, weekStart } from './week';
+import { isPositive } from './weight';
 
 /** One set with the muscles of its exercise. */
-export type MuscleSet = Pick<SetRecord, 'setType' | 'rir' | 'completedAt'> & {
+export type MuscleSet = Pick<SetRecord, 'setType' | 'reps' | 'rir' | 'completedAt'> & {
   muscles: readonly ExerciseMuscle[];
 };
 
@@ -21,7 +22,9 @@ export type HardSets = {
   byMuscle: Partial<Record<MuscleKey, number>>;
   /** All 18 muscles, zeros included. */
   muscles: Record<MuscleKey, MuscleCredit>;
-  /** Working sets left out because their RIR is blank, which is unknown and never 0. */
+  /** Working sets left out because no rep was done, or none was entered, whatever their RIR. */
+  noReps: number;
+  /** Other working sets left out because their RIR is blank, which is unknown and never 0. */
   blankRir: number;
   /** Working sets left out because they were too easy: RIR 5, which means "5 or more". */
   rirFivePlus: number;
@@ -29,10 +32,11 @@ export type HardSets = {
   drop: number;
 };
 
-/** Done, not a warmup or a drop set, and at RIR 4 or less. */
+/** Done with at least one rep, not a warmup or a drop set, and at RIR 4 or less. */
 export const isHardSet = (set: Omit<MuscleSet, 'muscles'>): boolean =>
   set.completedAt !== null &&
   set.setType === 'working' &&
+  isPositive(set.reps) &&
   set.rir !== null &&
   set.rir <= HARD_SET_MAX_RIR;
 
@@ -41,13 +45,23 @@ export function countHardSets(sets: readonly MuscleSet[]): HardSets {
   const muscles = Object.fromEntries(
     MUSCLE_KEYS.map((muscle) => [muscle, { direct: 0, indirect: 0, total: 0 }]),
   ) as Record<MuscleKey, MuscleCredit>;
-  const result: HardSets = { byMuscle: {}, muscles, blankRir: 0, rirFivePlus: 0, drop: 0 };
+  const result: HardSets = {
+    byMuscle: {},
+    muscles,
+    noReps: 0,
+    blankRir: 0,
+    rirFivePlus: 0,
+    drop: 0,
+  };
   for (const set of sets) {
-    if (set.completedAt === null) continue;
-    if (set.setType === 'drop') result.drop += 1;
-    else if (set.setType === 'working' && set.rir === null) result.blankRir += 1;
-    else if (set.setType === 'working' && !isHardSet(set)) result.rirFivePlus += 1;
-    if (!isHardSet(set)) continue;
+    if (!isHardSet(set)) {
+      if (set.completedAt === null || set.setType === 'warmup') continue;
+      if (set.setType === 'drop') result.drop += 1;
+      else if (!isPositive(set.reps)) result.noReps += 1;
+      else if (set.rir === null) result.blankRir += 1;
+      else result.rirFivePlus += 1;
+      continue;
+    }
     for (const { muscle, role } of set.muscles) {
       const credit = muscles[muscle];
       credit[role === 'primary' ? 'direct' : 'indirect'] += SET_CREDIT[role];

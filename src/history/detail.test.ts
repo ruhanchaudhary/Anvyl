@@ -102,8 +102,13 @@ it('counts bodyweight sets, and says what was left out', () => {
     { muscle: 'triceps', sets: 1 },
   ]);
   expect(uncountedText(page.hard)).toBe('Not counted: 1 set with blank RIR and 1 drop set.');
-  expect(uncountedText({ blankRir: 0, drop: 0 })).toBeNull();
-  expect(uncountedText({ blankRir: 2, drop: 0 })).toBe('Not counted: 2 sets with blank RIR.');
+  expect(uncountedText({ noReps: 0, blankRir: 0, drop: 0 })).toBeNull();
+  expect(uncountedText({ noReps: 0, blankRir: 2, drop: 0 })).toBe(
+    'Not counted: 2 sets with blank RIR.',
+  );
+  expect(uncountedText({ noReps: 1, blankRir: 2, drop: 0 })).toBe(
+    'Not counted: 1 set with no reps and 2 sets with blank RIR.',
+  );
 });
 
 it('finds the exercises that trained a muscle, only by their hard sets', () => {

@@ -51,6 +51,18 @@ it.each<[string, Partial<LiftSet>]>([
   expect(setVolume(set(over), 'lb')).toEqual({ value: null, reason });
 });
 
+it('leaves out sets without reps, whatever their RIR, and says how many', () => {
+  const none = [0, null].flatMap((reps) =>
+    ([0, 4, null] as const).map((rir) => set({ reps, rir })),
+  );
+  for (const s of none) expect(setVolume(s, 'lb')).toEqual({ value: null, reason: 'no reps' });
+  expect(volumeLoad([set(), ...none], 'lb')).toMatchObject({
+    total: 800,
+    counted: 1,
+    leftOut: { 'no reps': 6 },
+  });
+});
+
 it('adds up, and says how many sets were left out and why', () => {
   const sets = [
     set(),
