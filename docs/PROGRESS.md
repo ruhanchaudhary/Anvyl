@@ -11,21 +11,21 @@ On `step/10-training-math`, built on `step/8-history`, so merge that first. No n
 - **Estimated 1RM** for a set, a session and any sets of one exercise, with the set it came from.
 - **e1RM trend:** one point per training day, raw and smoothed.
 - **Volume load** in kg or lb, with how many sets were left out and why.
-- **Weekly effective sets** for all 18 muscles, direct and indirect, with the sets not counted by reason.
+- **Weekly effective sets** for all 18 muscles, direct and indirect, with the sets not counted by reason. A set with 0 or no reps never counts, here or in volume.
 - With no honest answer they return `null` and a reason, never a made-up 0.
 - Decided by Ruhan: weeks are Monday to Sunday (A3), bodyweight lifts count only added weight (A5), and drop sets count toward volume but not effective sets or e1RM (A7).
 
 **Files changed:**
 
 - New in `src/science/`: `constants.ts` (every cutoff, with its reason and source), `e1rm.ts`, `volume.ts`, `weight.ts`.
-- `hardSets.ts`: `countHardSets` from step 8 now also returns every muscle's direct and indirect sets, and the sets at RIR 5+. `hardSetsInWeek` uses it for a week.
+- `hardSets.ts`: `countHardSets` from step 8 now also returns every muscle's direct and indirect sets, and the sets at RIR 5+ and with no reps. A past workout's "Not counted" line names sets with no reps too (`src/history/detail.ts`). `hardSetsInWeek` uses it for a week.
 - `week.ts`: `weekEnd`, now used by the history list too. `getSetsBetween` returns `weightEntry` (per hand or total).
 - `src/db/trainingMath.test.ts`: ten realistic sets from the database through the math. `speed.test.ts`: the time limit.
 - `PROJECT.md`: definitions, roadmap, and A3, A5 and A7 taken off the open list.
 
 **How to test:** `npm test`. Check the ten sets in [SCIENCE.md](SCIENCE.md#ten-sets-to-check-by-hand) by hand. In Expo Go nothing looks different: open Profile, a past workout and its muscles to see that they still work.
 
-**Checks done here:** 608 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The new tests also pass with the computer set to New York, London and Auckland time. A year of 200 workouts and 4,000 sets takes about 25 ms here, in Jest on a computer, not on a phone.
+**Checks done here:** 610 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. The new tests also pass with the computer set to New York, London and Auckland time. A year of 200 workouts and 4,000 sets takes about 15 to 35 ms here, in Jest on a computer, not on a phone.
 
 **Not tested:** a phone or a browser.
 
@@ -36,7 +36,6 @@ On `step/10-training-math`, built on `step/8-history`, so merge that first. No n
 - **`needs source`:** RIR 4 as the cutoff, the limit of 12 reps + RIR, adding RIR to reps in Epley, the 14-day half-life, 3 days for a trend, the same half for both secondary levels, and leaving out drop sets.
 - The source on 1RM formulas advises no more than 10 reps, so the limit of 12 is looser than what we read.
 - Two sources were read as abstracts only: Pelland (paywall) and Halperin (PubMed's page blocks scripts, so it was read through PubMed's data service). A developer should open both.
-- A working set with 0 reps still counts as an effective set if its RIR is 4 or less.
 - `getSetsForExercise` doesn't return load type or per hand, so use `getSetsBetween` for these functions.
 - A workout's page doesn't mention sets at RIR 5+ among those not counted, as before.
 
