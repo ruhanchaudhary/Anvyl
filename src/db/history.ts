@@ -32,11 +32,14 @@ import {
 export type WorkoutSummary = Workout & { exerciseCount: number; completedSetCount: number };
 
 /** Where the next page starts: the last workout of the page before. */
-export type WorkoutCursor = { startedAt: IsoTime; id: string };
+export type WorkoutCursor = { localDate: LocalDate; startedAt: IsoTime; id: string };
 
 export type WorkoutPage = { workouts: WorkoutSummary[]; next: WorkoutCursor | null };
 
-/** Finished workouts, newest first, `limit` at a time. Pass the last page's `next` for more. */
+/**
+ * Finished workouts, newest first, `limit` at a time. Pass the last page's `next` for more. The local
+ * date comes before the start time, so after a flight west a week still stays in one piece.
+ */
 export async function listFinishedWorkouts(
   db: Db,
   options: { limit?: number; after?: WorkoutCursor | null } = {},
@@ -57,10 +60,10 @@ export async function listFinishedWorkouts(
           AND s.completed_at IS NOT NULL) AS completed_set_count
      FROM workouts w
      WHERE w.ended_at IS NOT NULL AND w.deleted_at IS NULL
-       ${after === null ? '' : 'AND (w.started_at < ? OR (w.started_at = ? AND w.id < ?))'}
-     ORDER BY w.started_at DESC, w.id DESC
+       ${after === null ? '' : 'AND (w.local_date, w.started_at, w.id) < (?, ?, ?)'}
+     ORDER BY w.local_date DESC, w.started_at DESC, w.id DESC
      LIMIT ?`,
-    after === null ? [limit + 1] : [after.startedAt, after.startedAt, after.id, limit + 1],
+    after === null ? [limit + 1] : [after.localDate, after.startedAt, after.id, limit + 1],
   );
   const page = rows.slice(0, limit).map((r) => ({
     ...toWorkout(r),
@@ -71,7 +74,9 @@ export async function listFinishedWorkouts(
   return {
     workouts: page,
     next:
-      rows.length > limit && last !== undefined ? { startedAt: last.startedAt, id: last.id } : null,
+      rows.length > limit && last !== undefined
+        ? { localDate: last.localDate, startedAt: last.startedAt, id: last.id }
+        : null,
   };
 }
 
