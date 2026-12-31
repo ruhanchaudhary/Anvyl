@@ -87,7 +87,7 @@ export const layout = {
   icon: 24,
   iconStroke: 2,
   /** Profile photo circle. */
-  avatar: 64,
+  avatar: 48,
   /** The body map hero takes this share of the window height, but never less than heroMin. */
   heroFraction: 0.62,
   heroMin: 360,

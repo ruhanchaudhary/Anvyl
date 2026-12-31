@@ -28,6 +28,33 @@ export type ScreenProps = {
   layout?: 'scroll' | 'fixed';
 };
 
+/** The standard large title, with what sits around it. */
+export function ScreenHeader({
+  title,
+  eyebrow,
+  leading,
+  trailing,
+}: Pick<ScreenProps, 'title' | 'eyebrow' | 'leading' | 'trailing'>) {
+  const t = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
+  return (
+    <View style={styles.header}>
+      {leading ? <View style={styles.leading}>{leading}</View> : null}
+      {eyebrow ? (
+        <AppText variant="label" tone="muted">
+          {eyebrow}
+        </AppText>
+      ) : null}
+      <View style={styles.titleRow}>
+        <AppText variant="title" accessibilityRole="header" style={styles.title}>
+          {title}
+        </AppText>
+        {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+      </View>
+    </View>
+  );
+}
+
 /**
  * Every screen's frame: safe areas, scrolling, the standard header, and a readable
  * maximum width on web and tablets.
@@ -68,20 +95,7 @@ export function Screen({
         keyboardDismissMode={keyboardDismissMode}
         automaticallyAdjustKeyboardInsets
       >
-        <View style={styles.header}>
-          {leading ? <View style={styles.leading}>{leading}</View> : null}
-          {eyebrow ? (
-            <AppText variant="label" tone="muted">
-              {eyebrow}
-            </AppText>
-          ) : null}
-          <View style={styles.titleRow}>
-            <AppText variant="title" accessibilityRole="header" style={styles.title}>
-              {title}
-            </AppText>
-            {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-          </View>
-        </View>
+        <ScreenHeader title={title} eyebrow={eyebrow} leading={leading} trailing={trailing} />
         {children}
       </ScrollView>
     </SafeAreaView>
