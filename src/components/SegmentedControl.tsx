@@ -39,6 +39,8 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={s.value}
             onPress={() => onChange(s.value)}
+            // The track's own edge counts too, which makes the target full size.
+            hitSlop={{ top: t.space.xs, bottom: t.space.xs }}
             accessibilityRole="tab"
             accessibilityLabel={s.label}
             accessibilityState={{ selected }}
