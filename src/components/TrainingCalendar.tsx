@@ -49,6 +49,8 @@ export type TrainingCalendarProps = {
   /** Shows a month. Changes as it starts to open and once it has closed. */
   open: boolean;
   onOpen: (open: boolean) => void;
+  /** Zooms out to the whole year. */
+  onYear: () => void;
   /** The user turned to another week, or to a month whose last week this is. */
   onWeek: (week: number) => void;
   /** A trained day was tapped. */
@@ -69,6 +71,7 @@ export function TrainingCalendar({
   sizes,
   open,
   onOpen,
+  onYear,
   onWeek,
   onDay,
 }: TrainingCalendarProps) {
@@ -146,10 +149,7 @@ export function TrainingCalendar({
         onDay={onDay}
       />
     ));
-  const turnMonth = (m: number) => {
-    const own = monthWeeks(m).filter((w) => monthOfWeek(w) === m);
-    onWeek(Math.min(last, Math.max(first, own[own.length - 1] ?? week)));
-  };
+  const turnMonth = (m: number) => onWeek(lastWeekIn(m, first, last));
   const unit = open ? 'month' : 'week';
   const [atStart, atEnd] = open
     ? [month <= monthOfWeek(first), month >= monthOfWeek(last)]
@@ -168,6 +168,16 @@ export function TrainingCalendar({
           >
             {open ? monthTitle(monthStart(month)) : weekMonths(week)}
           </AppText>
+          <Pressable
+            onPress={onYear}
+            accessibilityRole="button"
+            accessibilityLabel="Show the whole year"
+            style={({ pressed }) => [styles.year, pressed && styles.dayPressed]}
+          >
+            <AppText variant="labelStrong" tone="muted" maxFontSizeMultiplier={t.maxNumberScale}>
+              Year
+            </AppText>
+          </Pressable>
           <IconButton
             icon="back"
             accessibilityLabel={`Previous ${unit}`}
@@ -339,6 +349,12 @@ const Day = memo(function Day({
   );
 });
 
+/** The week to mark when a month is opened: its last one that can be shown. */
+export function lastWeekIn(month: number, first: number, last: number): number {
+  const own = monthWeeks(month).filter((w) => monthOfWeek(w) === month);
+  return Math.min(last, Math.max(first, own[own.length - 1] ?? last));
+}
+
 /** The first and last week the calendar can show. */
 export function calendarEnds(
   today: LocalDate,
@@ -371,6 +387,13 @@ const makeStyles = (t: Theme, sizes: RecordSizes) =>
       marginRight: -t.space.sm,
     },
     title: { flex: 1 },
+    year: {
+      minWidth: t.layout.minTouchTarget,
+      height: t.layout.minTouchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: t.radius.pill,
+    },
     letters: { height: sizes.letters, flexDirection: 'row' },
     letter: { flex: 1, textAlign: 'center' },
     clip: { overflow: 'hidden' },
