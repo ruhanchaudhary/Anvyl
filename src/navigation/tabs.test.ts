@@ -19,9 +19,10 @@ describe('TABS', () => {
 });
 
 describe('STACK_ROUTES', () => {
-  it('puts workout, splits, messages, settings and the library above the tabs', () => {
+  it('puts workout, one past workout, splits, messages, settings and the library above the tabs', () => {
     expect(STACK_ROUTES.map((r) => r.name)).toEqual([
       'workout',
+      'record',
       'split',
       'messages',
       'settings',

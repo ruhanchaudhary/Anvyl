@@ -27,6 +27,8 @@ export type AnvilProps = {
   cooling?: boolean;
   /** Written by the anvil, so the background can breathe in time with it. */
   pulse?: Pulse;
+  /** Called once the live anvil is drawn. Something else then stands in for it until it is. */
+  onReady?: () => void;
 };
 
 const WHITE_HOT_LOOK: Look = { ...ANVIL_LOOK_DEFAULT, pulseSpeed: WHITE_HOT_PULSE_SPEED };
@@ -46,13 +48,14 @@ export function Anvil({
   calm = false,
   cooling = false,
   pulse,
+  onReady,
 }: AnvilProps) {
   const t = useTheme();
   const settings = useSettings();
   const active = useScreenActive();
   const reduceMotion = useReducedMotion();
   const mark = size * ANVIL_MARK_SHARE;
-  const plain = (
+  const plain = onReady ? null : (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       {/* The canvas centers the drawing, which sits one unit low in the logo's 48-unit grid. */}
       <View style={{ transform: [{ translateY: -mark / 48 }] }}>
@@ -66,6 +69,7 @@ export function Anvil({
     calm,
     cooling,
     pulse,
+    onReady,
     look: levelIndex(heat) >= LEVEL_INDEX.whiteHot ? WHITE_HOT_LOOK : ANVIL_LOOK_DEFAULT,
     width: size,
     height: size,

@@ -1,5 +1,6 @@
 import {
   addDays,
+  dayDistance,
   monthIndex,
   monthOfWeek,
   monthStart,
@@ -29,6 +30,12 @@ describe('weeks', () => {
       '2027-01-03',
     ]);
     expect(weekIndex('2027-01-04')).toBe(weekIndex('2026-12-31') + 1);
+  });
+
+  it('are a whole number of days apart, across years and backwards', () => {
+    expect(dayDistance('2026-12-31', '2027-01-01')).toBe(1);
+    expect(dayDistance('2027-01-01', '2026-01-01')).toBe(-365);
+    expect(dayDistance('2026-12-21', '2026-12-21')).toBe(0);
   });
 
   it('are never cut short by daylight saving or a leap day', () => {

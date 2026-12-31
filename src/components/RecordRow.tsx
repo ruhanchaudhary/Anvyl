@@ -1,8 +1,9 @@
-import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeOut } from 'react-native-reanimated';
 
 import type { LocalDate } from '../db/types';
+import { addRow, useLifted } from '../history/open';
 import { ROW_PADDING, rowHeight, type RecordSizes } from '../history/layout';
 import {
   shortDay,
@@ -15,6 +16,7 @@ import {
 } from '../history/record';
 import { useTheme, type Theme } from '../theme';
 import { durationText } from '../workout/logging';
+import type { AnvilPlace } from '../workout/session';
 import { AppText } from './AppText';
 import { HeatAnvil } from './HeatAnvil';
 
@@ -31,6 +33,8 @@ export type RecordRowProps = {
   first: boolean;
   /** Just reached from the calendar. */
   outlined: boolean;
+  /** `from` is where its anvil is in the window. */
+  onOpen: (row: Row, from: AnvilPlace) => void;
 };
 
 /** One finished workout. The title and the working sets stand out; the rest is quiet. */
@@ -40,10 +44,20 @@ export const RecordRow = memo(function RecordRow({
   sizes,
   first,
   outlined,
+  onOpen,
 }: RecordRowProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t, sizes), [t, sizes]);
   const { counts } = row;
+  const lifted = useLifted(row.id);
+  const anvil = useRef<ComponentRef<typeof View>>(null);
+  const measure = useCallback((done: (place: AnvilPlace | null) => void) => {
+    if (anvil.current === null) return done(null);
+    anvil.current.measureInWindow((x, y, width, height) =>
+      done({ centerX: x + width / 2, centerY: y + height / 2, size: ANVIL }),
+    );
+  }, []);
+  useEffect(() => addRow(row.id, measure), [row.id, measure]);
   const count = (
     <View style={styles.count}>
       <AppText
@@ -68,51 +82,59 @@ export const RecordRow = memo(function RecordRow({
   const day = shortDay(row.localDate, today);
   const length = durationText(row.minutes);
   return (
-    <View
+    <Pressable
       style={[styles.row, { height: rowHeight(row, sizes) }]}
-      accessible
+      onPress={() => measure((from) => from && onOpen(row, from))}
+      accessibilityRole="button"
       accessibilityLabel={spokenRow(row, today)}
     >
-      {first ? null : <View style={styles.line} />}
-      {outlined ? <Outline /> : null}
-      <View style={styles.anvil}>
-        <HeatAnvil size={ANVIL} level={row.heat.level} />
-        <AppText variant="label" tone="muted" numberOfLines={1}>
-          {row.heat.name}
-        </AppText>
-      </View>
-      <View style={styles.body}>
-        <View style={styles.top}>
-          <View style={styles.names}>
-            <AppText variant="heading" numberOfLines={1}>
-              {row.title}
+      {({ pressed }) => (
+        <>
+          {pressed ? <View style={styles.pressed} /> : null}
+          {first ? null : <View style={styles.line} />}
+          {outlined ? <Outline /> : null}
+          <View style={styles.anvil}>
+            <View ref={anvil} collapsable={false} style={lifted ? styles.lifted : null}>
+              <HeatAnvil size={ANVIL} level={row.heat.level} />
+            </View>
+            <AppText variant="label" tone="muted" numberOfLines={1}>
+              {row.heat.name}
             </AppText>
-            {sizes.stacked ? count : null}
-            <AppText variant="label" tone="muted" numberOfLines={1} style={styles.digits}>
-              {sizes.stacked ? day : `${day} · ${length}`}
-            </AppText>
-            {sizes.stacked ? (
-              <AppText variant="label" tone="muted" numberOfLines={1} style={styles.digits}>
-                {length}
-              </AppText>
-            ) : null}
           </View>
-          {sizes.stacked ? null : count}
-        </View>
-        {row.names.map((name, i) => (
-          <View key={name} style={styles.exercise}>
-            <AppText variant="label" tone="muted" numberOfLines={1} style={styles.name}>
-              {name}
-            </AppText>
-            {row.more > 0 && i === row.names.length - 1 ? (
-              <AppText variant="label" tone="muted" numberOfLines={1} style={styles.more}>
-                +{row.more} more
-              </AppText>
-            ) : null}
+          <View style={styles.body}>
+            <View style={styles.top}>
+              <View style={styles.names}>
+                <AppText variant="heading" numberOfLines={1}>
+                  {row.title}
+                </AppText>
+                {sizes.stacked ? count : null}
+                <AppText variant="label" tone="muted" numberOfLines={1} style={styles.digits}>
+                  {sizes.stacked ? day : `${day} · ${length}`}
+                </AppText>
+                {sizes.stacked ? (
+                  <AppText variant="label" tone="muted" numberOfLines={1} style={styles.digits}>
+                    {length}
+                  </AppText>
+                ) : null}
+              </View>
+              {sizes.stacked ? null : count}
+            </View>
+            {row.names.map((name, i) => (
+              <View key={name} style={styles.exercise}>
+                <AppText variant="label" tone="muted" numberOfLines={1} style={styles.name}>
+                  {name}
+                </AppText>
+                {row.more > 0 && i === row.names.length - 1 ? (
+                  <AppText variant="label" tone="muted" numberOfLines={1} style={styles.more}>
+                    +{row.more} more
+                  </AppText>
+                ) : null}
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-    </View>
+        </>
+      )}
+    </Pressable>
   );
 });
 
@@ -205,6 +227,15 @@ const makeStyles = (t: Theme, sizes: RecordSizes) =>
       paddingVertical: ROW_PADDING,
     },
     anvil: { width: ANVIL_COLUMN * Math.min(sizes.scale, 1.5), alignItems: 'center' },
+    lifted: { opacity: 0 },
+    // Reaches past the text on both sides, and never moves it.
+    pressed: {
+      ...StyleSheet.absoluteFill,
+      left: -t.space.sm,
+      right: -t.space.sm,
+      borderRadius: t.radius.md,
+      backgroundColor: t.colors.surface,
+    },
     body: { flex: 1 },
     top: { flex: 1, flexDirection: 'row', gap: t.space.sm },
     // Under the words only, so the anvils stand in one clear column.

@@ -27,6 +27,16 @@ export default function RootLayout() {
             gestureEnabled: false,
           }}
         />
+        {/* The same, but its anvil flies up from a row in Profile. */}
+        <Stack.Screen
+          name="record/[id]"
+          options={{
+            presentation: 'transparentModal',
+            animation: 'none',
+            contentStyle: { backgroundColor: 'transparent' },
+            gestureEnabled: false,
+          }}
+        />
         <Stack.Screen name="split/choose" />
         <Stack.Screen name="split/edit" />
         <Stack.Screen name="split/day/[id]" />

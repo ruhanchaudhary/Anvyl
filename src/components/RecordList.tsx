@@ -30,17 +30,26 @@ import {
   weekAt,
   type RecordItem,
 } from '../history/layout';
-import { recordWeeks } from '../history/record';
+import { setDeleted, setOpened, useDeleted } from '../history/open';
+import { recordWeeks, type RecordRow as Row } from '../history/record';
 import { useRecord } from '../history/useRecord';
 import { MONTH_ROWS, monthOfWeek, monthWeeks, weekIndex } from '../science/week';
 import { useTheme, type Theme } from '../theme';
 import { useReducedMotion } from '../theme/useReducedMotion';
+import type { AnvilPlace } from '../workout/session';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { LoadStatus } from './LoadStatus';
 import { RecordHeading, RecordRow, RecordSkeleton } from './RecordRow';
-import { calendarEnds, TrainingCalendar, type TrainingCalendarProps } from './TrainingCalendar';
+import {
+  calendarEnds,
+  lastWeekIn,
+  TrainingCalendar,
+  type TrainingCalendarProps,
+} from './TrainingCalendar';
+import { UndoBar } from './UndoBar';
 import { useLate } from './useLate';
+import { YearView } from './YearView';
 
 type Item = { key: string; kind: 'top' } | { key: string; kind: 'calendar' } | RecordItem;
 
@@ -55,11 +64,13 @@ const OUTLINE_MS = 1100;
 const JUMP_MS = 900;
 
 /** Passed around the list, so turning a week redraws the calendar and no rows. */
-const CalendarContext = createContext<TrainingCalendarProps | null>(null);
+const CalendarContext = createContext<(TrainingCalendarProps & { drawn: number }) | null>(null);
 
 function PinnedCalendar() {
   const props = useContext(CalendarContext);
-  return props && <TrainingCalendar {...props} />;
+  if (props === null) return null;
+  const { drawn, ...calendar } = props;
+  return <TrainingCalendar key={drawn} {...calendar} />;
 }
 
 /**
@@ -74,7 +85,8 @@ export function RecordList({ top }: { top: ReactNode }) {
   const sizes = useMemo(() => recordSizes(window.fontScale), [window.fontScale]);
   const styles = useMemo(() => makeStyles(t), [t]);
   const reduceMotion = useReducedMotion();
-  const { data, error, retry, loadMore, loadTo, loadWeeks } = useRecord();
+  const { data, error, retry, loadMore, loadTo, loadWeeks, restore } = useRecord();
+  const deleted = useDeleted();
 
   const [today, setToday] = useState<LocalDate | null>(null);
   const [week, setWeek] = useState(0);
@@ -84,6 +96,9 @@ export function RecordList({ top }: { top: ReactNode }) {
     setWeek(weekIndex(data.today));
   }
   const [open, setOpen] = useState(false);
+  const [year, setYear] = useState(false);
+  /** Goes up when a month is picked in the year, which draws the calendar anew, already open. */
+  const [drawn, setDrawn] = useState(0);
   const [topHeight, setTopHeight] = useState(0);
   const [height, setHeight] = useState(0);
   const [width, setWidth] = useState(
@@ -201,8 +216,9 @@ export function RecordList({ top }: { top: ReactNode }) {
   const late = useLate(data === null);
   const ends = data && calendarEnds(data.today, data.oldest, data.rows[0]?.localDate);
   const calendarProps = useMemo(
-    (): TrainingCalendarProps | null =>
+    () =>
       data && {
+        drawn,
         today: data.today,
         week,
         first: ends?.first ?? week,
@@ -212,10 +228,11 @@ export function RecordList({ top }: { top: ReactNode }) {
         sizes,
         open,
         onOpen: setOpen,
+        onYear: () => setYear(true),
         onWeek: turnTo,
         onDay: pressDay,
       },
-    [data, week, ends?.first, ends?.last, width, sizes, open, turnTo, pressDay],
+    [data, drawn, week, ends?.first, ends?.last, width, sizes, open, turnTo, pressDay],
   );
 
   const renderItem = useCallback(
@@ -245,6 +262,7 @@ export function RecordList({ top }: { top: ReactNode }) {
           sizes={sizes}
           first={item.week.rows[0] === item.row}
           outlined={outlined === item.row.localDate}
+          onOpen={openRow}
         />
       );
     },
@@ -269,34 +287,73 @@ export function RecordList({ top }: { top: ReactNode }) {
 
   return (
     <GestureHandlerRootView style={styles.fill}>
-      <CalendarContext.Provider value={calendarProps}>
-        <FlatList
-          ref={list}
-          style={styles.fill}
-          contentContainerStyle={styles.content}
-          onLayout={(e) => {
-            const { width: w, height: h } = e.nativeEvent.layout;
-            setHeight(h);
-            setWidth(Math.min(w, t.layout.maxContentWidth) - t.space.md * 2);
+      <View
+        style={styles.fill}
+        aria-hidden={year}
+        importantForAccessibility={year ? 'no-hide-descendants' : 'auto'}
+      >
+        <CalendarContext.Provider value={calendarProps}>
+          <FlatList
+            ref={list}
+            style={styles.fill}
+            contentContainerStyle={styles.content}
+            onLayout={(e) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              setHeight(h);
+              setWidth(Math.min(w, t.layout.maxContentWidth) - t.space.md * 2);
+            }}
+            data={listed}
+            keyExtractor={(item) => item.key}
+            renderItem={renderItem}
+            getItemLayout={getItemLayout}
+            stickyHeaderIndices={PINNED}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={7}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            onScrollBeginDrag={release}
+            onEndReached={loadMore}
+            onEndReachedThreshold={2}
+            ListFooterComponent={footer || undefined}
+          />
+        </CalendarContext.Provider>
+      </View>
+      {year && data ? (
+        <YearView
+          today={data.today}
+          month={monthOfWeek(week)}
+          first={ends?.first ?? week}
+          last={ends?.last ?? week}
+          days={data.days}
+          loaded={data.weeks}
+          onLoad={loadWeeks}
+          onMonth={(month) => {
+            setOpen(true);
+            setDrawn(drawn + 1);
+            turnTo(lastWeekIn(month, ends?.first ?? week, ends?.last ?? week));
           }}
-          data={listed}
-          keyExtractor={(item) => item.key}
-          renderItem={renderItem}
-          getItemLayout={getItemLayout}
-          stickyHeaderIndices={PINNED}
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
-          windowSize={7}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          onScrollBeginDrag={release}
-          onEndReached={loadMore}
-          onEndReachedThreshold={2}
-          ListFooterComponent={footer || undefined}
+          onClosed={() => setYear(false)}
         />
-      </CalendarContext.Provider>
+      ) : null}
+      {deleted ? (
+        <UndoBar
+          key={deleted.at}
+          text={deleted.text}
+          onExpire={() => setDeleted(null)}
+          onUndo={() => {
+            setDeleted(null);
+            restore(deleted.removed);
+          }}
+        />
+      ) : null}
     </GestureHandlerRootView>
   );
+}
+
+function openRow(row: Row, from: AnvilPlace): void {
+  setOpened({ row, from });
+  router.push({ pathname: '/record/[id]', params: { id: row.id } });
 }
 
 const makeStyles = (t: Theme) =>

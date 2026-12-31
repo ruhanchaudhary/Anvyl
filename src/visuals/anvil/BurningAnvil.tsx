@@ -37,6 +37,8 @@ export type BurningAnvilProps = {
   /** Changes heat very slowly, like metal left to cool. */
   cooling?: boolean;
   pulse?: Pulse;
+  /** Called once, when it is there to be seen. */
+  onReady?: () => void;
   onStats?: (stats: SharedValue<FrameStats>) => void;
 };
 
@@ -79,6 +81,7 @@ export function BurningAnvil({
   calm = false,
   cooling = false,
   pulse,
+  onReady,
   onStats,
 }: BurningAnvilProps) {
   const { colors } = useTheme();
@@ -169,6 +172,7 @@ export function BurningAnvil({
   );
   const stats = useFrameLoop(active, step);
   useEffect(() => onStats?.(stats), [onStats, stats]);
+  useEffect(() => onReady?.(), [onReady]);
 
   const scale = (Math.min(width, height) * ANVIL_MARK_SHARE) / MARK_SIZE;
   const fixed = useMemo(() => {

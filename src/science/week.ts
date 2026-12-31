@@ -19,6 +19,10 @@ const dateOfDay = (n: number): LocalDate => new Date(n * DAY_MS).toISOString().s
 export const addDays = (date: LocalDate, days: number): LocalDate =>
   dateOfDay(dayNumber(date) + days);
 
+/** Days from one date to another, negative if it is earlier. */
+export const dayDistance = (from: LocalDate, to: LocalDate): number =>
+  dayNumber(to) - dayNumber(from);
+
 /** Weeks counted from the first Monday of 1970, so neighbors differ by 1, also across years. */
 export const weekIndex = (date: LocalDate): number =>
   Math.floor((dayNumber(date) - FIRST_MONDAY) / 7);

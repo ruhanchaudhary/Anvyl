@@ -8,13 +8,16 @@ import {
   getFirstTrainedDate,
   getTrainedWorkouts,
   listRecordedWorkouts,
+  restoreRemoved,
   type Db,
   type LocalDate,
+  type Removed,
   type WorkoutCursor,
 } from '../db';
 import { localDateOf } from '../db/context';
 import { useDatabase } from '../db/useDatabase';
 import { addDays, weekIndex, weekStart } from '../science/week';
+import { useChanges } from './open';
 import { recordRow, trainedDays, type RecordRow, type TrainedDays } from './record';
 
 const PAGE = 24;
@@ -32,9 +35,11 @@ export type RecordData = {
   /** The date of the first workout ever. */
   oldest: LocalDate | null;
   days: TrainedDays;
+  /** The weeks `days` covers. A day outside them isn't known yet. */
+  weeks: Weeks;
 };
 
-type Loaded = RecordData & { weeks: Weeks; changes: number };
+type Loaded = RecordData & { changes: number };
 
 export type RecordState = {
   /** Null while it is read for the first time. */
@@ -47,6 +52,8 @@ export type RecordState = {
   loadTo: (date: LocalDate) => void;
   /** Loads the calendar for these weeks. */
   loadWeeks: (from: number, to: number) => void;
+  /** Brings a deleted workout back. */
+  restore: (removed: Removed) => void;
 };
 
 async function readDays(db: Db, { from, to }: Weeks): Promise<TrainedDays> {
@@ -119,6 +126,11 @@ export function useRecord(): RecordState {
     [run],
   );
   useFocusEffect(refresh);
+  // A workout's page is open over the list and changed something: be ready before it closes.
+  const changed = useChanges();
+  useEffect(() => {
+    if (changed > 0) refresh();
+  }, [changed, refresh]);
   useEffect(() => {
     // It may be another day by now.
     const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
@@ -147,6 +159,11 @@ export function useRecord(): RecordState {
             next = page.next;
           }
           return rows === now.rows ? now : { ...now, rows, next };
+        }),
+      restore: (removed: Removed) =>
+        run(async (live, now) => {
+          await restoreRemoved(live, removed);
+          return readAll(live, now);
         }),
       loadWeeks: (from: number, to: number) =>
         run(async (live, now) => {
