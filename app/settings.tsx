@@ -16,6 +16,13 @@ import { refreshRest } from '../src/workout/rest';
 import { ALERTS_AVAILABLE, requestAlerts } from '../src/workout/restAlert';
 import { useSave } from '../src/workout/useSave';
 
+// Required only in development, so the buttons stay out of production bundles.
+type SampleTools = typeof import('../src/components/SampleYearTools');
+const SampleYearTools = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('../src/components/SampleYearTools') as SampleTools).SampleYearTools
+  : null;
+
 /** Opens from the gear on Profile. */
 export default function SettingsScreen() {
   const state = useSettings();
@@ -29,6 +36,7 @@ export default function SettingsScreen() {
         <>
           <RestSettings settings={state.settings} update={state.update} />
           <BodyMapSettings settings={state.settings} update={state.update} />
+          {SampleYearTools ? <SampleYearTools /> : null}
         </>
       ) : (
         <LoadStatus state={state} />
