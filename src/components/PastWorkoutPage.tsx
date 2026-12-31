@@ -298,6 +298,32 @@ export function PastWorkoutPage({ id }: { id: string }) {
   return (
     <View style={styles.root} pointerEvents={leaving ? 'none' : 'auto'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
+      {/* First, so a screen reader starts with the way back. It is drawn over the page. */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.bar, { paddingTop: barTop }, fadeStyle]}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.barBack, barStyle]}
+        />
+        <IconButton icon="back" accessibilityLabel="Back to all workouts" onPress={() => close()} />
+        <Animated.View
+          pointerEvents="none"
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.fill, barStyle]}
+        >
+          <AppText variant="bodyStrong" numberOfLines={1} style={styles.centered}>
+            {page?.title}
+          </AppText>
+        </Animated.View>
+        <IconButton
+          icon="more"
+          accessibilityLabel="Change or delete this workout"
+          onPress={page ? () => setPanel({ kind: 'menu' }) : undefined}
+        />
+      </Animated.View>
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -405,32 +431,6 @@ export function PastWorkoutPage({ id }: { id: string }) {
           )}
         </Animated.View>
       </Animated.ScrollView>
-
-      <Animated.View
-        pointerEvents="box-none"
-        style={[styles.bar, { paddingTop: barTop }, fadeStyle]}
-      >
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.barBack, barStyle]}
-        />
-        <IconButton icon="back" accessibilityLabel="Back" onPress={() => close()} />
-        <Animated.View
-          pointerEvents="none"
-          aria-hidden
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.fill, barStyle]}
-        >
-          <AppText variant="bodyStrong" numberOfLines={1} style={styles.centered}>
-            {page?.title}
-          </AppText>
-        </Animated.View>
-        <IconButton
-          icon="more"
-          accessibilityLabel="Change or delete this workout"
-          onPress={page ? () => setPanel({ kind: 'menu' }) : undefined}
-        />
-      </Animated.View>
 
       {undo ? (
         <UndoBar
@@ -587,6 +587,7 @@ const makeStyles = (t: Theme) =>
     notes: { gap: t.space.sm },
     bar: {
       position: 'absolute',
+      zIndex: 1,
       top: 0,
       left: 0,
       right: 0,
