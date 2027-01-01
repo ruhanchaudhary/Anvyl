@@ -85,3 +85,13 @@ export const BIG_JUMP_EXTRA_REPS = 5;
  * before that jump by this many before the next try. needs source.
  */
 export const RETRY_EXTRA_REPS = 2;
+
+/**
+ * Saved with every suggestion, so results from different rules are never added together. Raise it
+ * whenever anything above or in progression.ts changes what is suggested. `rulesVersion.test.ts` fails
+ * if that is forgotten.
+ */
+export const PROGRESSION_RULES_VERSION = 1;
+
+/** How far from the target RIR a set may end and still count as near it, when measuring. A product choice. */
+export const RIR_NEAR = 1;

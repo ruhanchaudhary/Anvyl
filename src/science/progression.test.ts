@@ -267,6 +267,7 @@ describe('history', () => {
         { reps: 6, rir: 2 },
         { reps: 6, rir: 2 },
       ],
+      topSets: 0,
       orMore: true,
       display: { target: '6–12', note: null, why: 'No sessions yet.' },
       reason: 'no history',

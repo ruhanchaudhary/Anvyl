@@ -1,11 +1,5 @@
-import type { Rir } from '../db/types';
-import type {
-  Load,
-  ProgressionAction,
-  ProgressionExercise,
-  ProgressionReason,
-  ResolvedTargets,
-} from './progression';
+import type { ProgressionAction, Rir } from '../db/types';
+import type { Load, ProgressionExercise, ProgressionReason, ResolvedTargets } from './progression';
 import { RIR_OPEN_ENDED } from './constants';
 import { convertWeight } from './weight';
 
