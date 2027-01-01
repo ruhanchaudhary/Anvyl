@@ -2,6 +2,56 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 12: Suggestions in the live workout (2026-12-31, Ruhan)
+
+On `step/12-suggestions`, built on `step/11-progression`, so merge that first. **Not yet run on a phone.**
+
+**Built:**
+
+- **Filled in:** the working set has the suggested weight and reps, and "6+" beside Reps when the reps are a minimum. RIR always starts blank. With no history nothing is filled in.
+- **The note** ("Up 5 lb") sits in the Weight label's row. Tapping it swaps last session's line for the target and why. If the numbers were changed, that line has "Use 105 × 6+" to put them back.
+- **Later sets** take the next set's reps, or copy the last set after "6+". Another weight ends it for that exercise, except heavier first sets, as many as last session had.
+- **Warmup** clears untouched suggested numbers and brings them back. The first working set after a warmup starts with blank RIR.
+- **Saved once**, when an exercise is first opened in a workout, words included, so nothing changes it later.
+- **Measured** on the development database screen: followed, heavier, lighter or not done, by action and rules version. Worked out from the sets every time.
+
+**Files changed:**
+
+- `src/db/migrations/0009_suggestions.ts`: one new table. Never edit after merge. `src/db/suggestions.ts`: making, reading and measuring. `workouts.ts`, `logging.ts` and `pastWorkout.ts` delete and restore a suggestion with its exercise.
+- `src/science/suggestion.ts`: what a saved suggestion asks next, and how it turned out. `progression.ts` also returns `topSets`; its rules are the same. `rulesVersion.test.ts` fails if they change without a new version.
+- `src/workout/logging.ts`: filling in, putting back and Warmup. `suggestedSets.test.ts` goes through the live workout's steps on a real database.
+- `SuggestionNote.tsx`, `SuggestionWhy.tsx`, `SetLogger.tsx`, `NumberStepper.tsx`, `app/workout.tsx`.
+- `Button.tsx` and `NumberStepper.tsx`: with large text, "Enter weight and reps" stays on one line and an empty field is as high as a full one, so "Log set" doesn't move when Warmup empties them.
+
+**How to test:** `npm test`, then `npx expo start --clear`.
+
+1. Log Barbell bench press 100 × 12 at RIR 2, twice, and finish. Start again and add it: 105, 6, "6+" and "Up 5 lb", with RIR blank.
+2. Tap a RIR, then **Log set**. That is all it takes.
+3. Tap "Up 5 lb", change the weight, then tap **Use 105 × 6+**.
+4. Turn **Warmup** on and off.
+5. Change the reps, force-close the app and reopen it.
+6. Log a different weight: the note goes away and the next set copies yours.
+7. Gear > **Create a sample year**, then open a few exercises in a new workout.
+8. Finish, then open `/dev/database` for the totals.
+
+**Checks done here:** 732 unit tests, type check, lint, Prettier, and production bundles for Android, iOS and web. In headless Chrome at 360 × 640 and 390 × 844: everything above, an assisted, a bodyweight and a per-hand lift, the exercise twice, removing with undo, a bad number typed and a reload mid-set, with no console errors. Top sets, kg, a late suggestion and the update with an open workout are covered by unit tests only. "Log set" stayed in the same place in every state, also with 1.5× text (by a temporary change). The note and "Use" are at least 44 px high to the touch.
+
+**Speed** with the sample year, production web build in Chrome. From tapping an exercise to its numbers being filled in: 50 to 87 ms, and 140 to 158 ms with the processor slowed 4×. These are not phone numbers. This happens once per exercise; after that the numbers are there at once.
+
+**Not tested:** a phone, VoiceOver, TalkBack, and the system's large text.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- The first time an exercise is opened, its fields are empty for a moment before the numbers appear.
+- An exercise that already had a working set when the app was updated gets no suggestion in that workout.
+- With the sample year present, suggestions in a real workout come from it, and are measured. Remove it before trusting the totals.
+- At 360 × 640 with 1.5× text, the very first set ever, while RIR is explained, has "Log set" 25 px below the screen until you scroll. Before this step it was 35 px.
+- With large text, "Added weight · blank if none" is cut off beside the note. Screen readers still read all of it.
+- On web, screen readers aren't told whether the note is open. React Native for web drops that state.
+- **`needs source`:** within 1 RIR as "near", besides step 11's rules.
+
 ## Step 11: Progression engine (2026-12-31, Ruhan)
 
 On `step/11-progression`. No screen uses it yet. No migration.
