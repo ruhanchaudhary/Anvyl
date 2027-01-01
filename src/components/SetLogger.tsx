@@ -31,6 +31,17 @@ export type SetLoggerProps = {
     /** Left out if its place can't be changed here. Each is left out at the first or last place. */
     move?: { up?: () => void; down?: () => void };
   };
+  /** Turns Warmup on or off, if that changes more than the type. */
+  onWarmup?: () => void;
+  /** At the end of the Weight label's row. */
+  weightAside?: ReactNode;
+  /** Beside Reps, instead of the plan's range. Such as "6+". */
+  repsNote?: string;
+  /**
+   * Changes whenever the weight or reps are replaced from outside, so a field that is open doesn't go
+   * on showing, or put back, what was typed before.
+   */
+  numbersKey?: number;
   /** What was done last time, under the name. */
   last: ReactNode;
   /** The rest timer, right under the save button. */
@@ -54,6 +65,10 @@ export function SetLogger({
   onSave,
   saveLabel,
   editing,
+  onWarmup,
+  weightAside,
+  repsNote,
+  numbersKey = 0,
   last,
   rest,
   next,
@@ -63,6 +78,11 @@ export function SetLogger({
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const [typing, setTyping] = useState({ weight: true, reps: true });
+  const [shownKey, setShownKey] = useState(numbersKey);
+  if (shownKey !== numbersKey) {
+    setShownKey(numbersKey);
+    setTyping({ weight: true, reps: true });
+  }
   const needs = missing(exercise.loadType, draft);
   const warmup = draft.setType === 'warmup';
 
@@ -86,7 +106,9 @@ export function SetLogger({
       </View>
       {last}
       <NumberStepper
+        key={`weight ${numbersKey}`}
         label={weightLabel(exercise)}
+        aside={weightAside}
         value={draft.weight}
         onChange={(weight) => onChange({ ...draft, weight })}
         onTyping={(valid) => setTyping((v) => ({ ...v, weight: valid }))}
@@ -96,11 +118,13 @@ export function SetLogger({
         unit={draft.weightUnit}
       />
       <NumberStepper
+        key={`reps ${numbersKey}`}
         label="Reps"
         note={
-          targets.repMin !== null && targets.repMax !== null
+          repsNote ??
+          (targets.repMin !== null && targets.repMax !== null
             ? `target ${targets.repMin}–${targets.repMax}`
-            : undefined
+            : undefined)
         }
         value={draft.reps}
         onChange={(reps) => onChange({ ...draft, reps })}
@@ -123,7 +147,9 @@ export function SetLogger({
           <Chip
             label="Warmup"
             selected={warmup}
-            onPress={() => onChange({ ...draft, setType: warmup ? 'working' : 'warmup' })}
+            onPress={
+              onWarmup ?? (() => onChange({ ...draft, setType: warmup ? 'working' : 'warmup' }))
+            }
           />
         </View>
         <View style={styles.fill}>
@@ -134,6 +160,7 @@ export function SetLogger({
                 : (saveLabel ?? (editing ? 'Save changes' : warmup ? 'Log warmup' : 'Log set'))
             }
             disabled={needs !== null}
+            oneLine
             onPress={save}
           />
         </View>

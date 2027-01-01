@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { useTheme, type Theme } from '../theme';
 import { AppText } from './AppText';
@@ -20,6 +27,8 @@ export type NumberStepperProps = {
   label: string;
   /** Shown after the label, such as "target 6–12". */
   note?: string;
+  /** At the end of the label's row. It must be no higher than the label. */
+  aside?: ReactNode;
   /** Current value, or null when empty. */
   value: number | null;
   onChange: (value: number | null) => void;
@@ -48,6 +57,7 @@ type Direction = 1 | -1;
 export function NumberStepper({
   label,
   note,
+  aside,
   value,
   onChange,
   step,
@@ -60,6 +70,10 @@ export function NumberStepper({
 }: NumberStepperProps) {
   const t = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
+  // Large text makes a number higher than the buttons. Empty takes that height too, so nothing below
+  // moves when a number comes or goes.
+  const { fontScale } = useWindowDimensions();
+  const height = t.type.number.lineHeight * Math.min(fontScale, t.maxNumberScale);
   const config: StepperConfig = useMemo(
     () => ({ step, min, max, integer }),
     [step, min, max, integer],
@@ -131,9 +145,17 @@ export function NumberStepper({
 
   return (
     <View style={styles.wrap}>
-      <AppText variant="label" tone="muted">
-        {note ? `${label} · ${note}` : label}
-      </AppText>
+      <View style={styles.labelRow}>
+        <AppText
+          variant="label"
+          tone="muted"
+          numberOfLines={aside ? 1 : undefined}
+          style={styles.label}
+        >
+          {note ? `${label} · ${note}` : label}
+        </AppText>
+        {aside}
+      </View>
       <View style={styles.row}>
         <StepButton
           direction={-1}
@@ -142,7 +164,7 @@ export function NumberStepper({
           hold={hold}
           styles={styles}
         />
-        <View style={styles.valueArea}>
+        <View style={[styles.valueArea, { minHeight: Math.max(height, t.layout.stepperTarget) }]}>
           {editing ? (
             <TextInput
               autoFocus
@@ -301,6 +323,9 @@ function useHoldRepeat(onStep: (direction: Direction) => boolean) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     wrap: { gap: t.space.sm },
+    // Above the row below, which the aside's touch area may reach into.
+    labelRow: { flexDirection: 'row', justifyContent: 'space-between', zIndex: 1 },
+    label: { flexShrink: 1 },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -319,7 +344,7 @@ const makeStyles = (t: Theme) =>
     },
     stepButtonPressed: { backgroundColor: t.colors.surfacePressed },
     valueEmpty: { alignItems: 'center' },
-    valueArea: { flex: 1, minHeight: t.layout.stepperTarget, justifyContent: 'center' },
+    valueArea: { flex: 1, justifyContent: 'center' },
     valueButton: {
       flexDirection: 'row',
       alignItems: 'baseline',
