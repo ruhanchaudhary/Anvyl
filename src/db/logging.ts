@@ -91,7 +91,7 @@ export function restoreSet(db: Db, id: string): Promise<void> {
   });
 }
 
-/** Undoes `removeWorkoutExercise`: the exercise, and the sets deleted with it. */
+/** Undoes `removeWorkoutExercise`: the exercise, and the sets and suggestion deleted with it. */
 export function restoreWorkoutExercise(db: Db, id: string): Promise<void> {
   return db.driver.transaction(async (tx) => {
     const deletedAt = await restoreRow(db, tx, WORKOUT_EXERCISES, id, 'workout exercise');
@@ -100,11 +100,17 @@ export function restoreWorkoutExercise(db: Db, id: string): Promise<void> {
        WHERE workout_exercise_id = ? AND deleted_at = ?`,
       [nowIso(db), id, deletedAt],
     );
+    await tx.run(
+      `UPDATE suggestions SET deleted_at = NULL, updated_at = ?
+       WHERE workout_exercise_id = ? AND deleted_at = ?`,
+      [nowIso(db), id, deletedAt],
+    );
   });
 }
 
 /**
  * Ends the workout in progress, leaving out sets that aren't done and exercises with none done.
+ * Those exercises keep their suggestions, which count as not done.
  * `endedAt` is moved to the start if a changed clock puts it earlier. Refuses an empty workout.
  */
 export function finishLoggedWorkout(db: Db, id: string, endedAt: Date): Promise<Workout> {

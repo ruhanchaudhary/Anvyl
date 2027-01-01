@@ -14,10 +14,12 @@ import {
   getActiveSplit,
   getLiveWorkout,
   getRest,
+  getSuggestions,
   getUnfinishedWorkout,
   getWorkoutDetail,
   getWorkoutDay,
   logSet,
+  makeSuggestion,
   openWorkout,
   removeWorkoutExercise,
   reorderSets,
@@ -35,6 +37,7 @@ import {
   type WorkoutDetail,
 } from '../db';
 import { useDatabase } from '../db/useDatabase';
+import type { SavedSuggestion } from '../science/suggestion';
 import { workoutHeat } from '../science/workoutHeat';
 import { heatSets, minutesBetween, type SetDraft, valuesOf } from './logging';
 import { setRest } from './rest';
@@ -69,6 +72,12 @@ export type WorkoutActions = {
   saveToDay: (exerciseIds: string[]) => Promise<void>;
 };
 
+type Suggestions = ReadonlyMap<string, SavedSuggestion>;
+const NO_SUGGESTIONS: Suggestions = new Map();
+/** Logging works without them, so one that can't be read is just not there. */
+const readSuggestions = (db: Db, workoutId: string): Promise<Suggestions> =>
+  getSuggestions(db, workoutId).catch(() => NO_SUGGESTIONS);
+
 export type WorkoutState =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry: () => void }
@@ -83,12 +92,15 @@ export type WorkoutState =
       workout: WorkoutDetail;
       /** The day of a split it was started from, whose exercises come first when adding one. */
       day: SplitDay | null;
+      /** By workout exercise. One is missing until its exercise is opened, and after a failure. */
+      suggestions: Suggestions;
       actions: WorkoutActions;
     };
 
 /**
  * The workout in progress. If there is none, the days to choose from, and nothing is made until one
- * is picked. With `finishedId`, that finished workout instead. `saveDraft` keeps a set that isn't done yet; null forgets it.
+ * is picked. With `finishedId`, that finished workout instead. `saveDraft` keeps a set that isn't done yet; null forgets it. `suggest` is for the exercise
+ * being shown: it makes its suggestion the first time.
  */
 export function useWorkout(finishedId: string | null) {
   const database = useDatabase();
@@ -97,6 +109,7 @@ export function useWorkout(finishedId: string | null) {
   const [day, setDay] = useState<SplitDay | null>(null);
   /** Set while there is no workout: the split in use. */
   const [choice, setChoice] = useState<{ split: SplitDetail | null } | null>(null);
+  const [suggestions, setSuggestions] = useState(NO_SUGGESTIONS);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -111,6 +124,7 @@ export function useWorkout(finishedId: string | null) {
       }
       const detail = await getWorkoutDetail(db, id);
       setDay(await getWorkoutDay(db, detail?.workout.splitDayId ?? null));
+      if (finishedId === null) setSuggestions(await readSuggestions(db, id));
       setWorkout(detail);
       setChoice(null);
       setError(detail === null ? "This workout isn't here anymore." : null);
@@ -122,6 +136,21 @@ export function useWorkout(finishedId: string | null) {
     useCallback(() => {
       void load();
     }, [load]),
+  );
+
+  /** Exercises that were opened, so one that can't have a suggestion is asked about once. */
+  const opened = useRef(new Set<string>());
+  const suggest = useCallback(
+    (workoutId: string, workoutExerciseId: string) => {
+      if (db === null || opened.current.has(workoutExerciseId)) return;
+      opened.current.add(workoutExerciseId);
+      makeSuggestion(db, workoutExerciseId)
+        .then(() => getSuggestions(db, workoutId))
+        .then(setSuggestions)
+        // Not worth an error over the logging, which works without it.
+        .catch(() => undefined);
+    },
+    [db],
   );
 
   const waiting = useRef(new Map<string, SetDraft | null>());
@@ -162,7 +191,13 @@ export function useWorkout(finishedId: string | null) {
     if (workout === null) {
       return choice === null ? { status: 'loading' } : { status: 'choosing', ...choice, start };
     }
-    return { status: 'ready', workout, day, actions: actionsFor(db, workout.workout.id) };
+    return {
+      status: 'ready',
+      workout,
+      day,
+      suggestions,
+      actions: actionsFor(db, workout.workout.id),
+    };
   })();
 
   async function start(dayId: string | null) {
@@ -179,7 +214,9 @@ export function useWorkout(finishedId: string | null) {
   function actionsFor(live: Db, id: string): WorkoutActions {
     const reload = async () => {
       const detail = await getWorkoutDetail(live, id);
+      const saved = await readSuggestions(live, id);
       setWorkout(detail);
+      setSuggestions(saved);
       return detail;
     };
     const then = async (work: Promise<unknown>) => {
@@ -238,7 +275,7 @@ export function useWorkout(finishedId: string | null) {
     };
   }
 
-  return { state, saveDraft };
+  return { state, saveDraft, suggest };
 }
 
 /**

@@ -75,6 +75,17 @@ export const MUSCLE_KEYS = [
 ] as const;
 export type MuscleKey = (typeof MUSCLE_KEYS)[number];
 
+/** What a suggestion does with the last session. src/science/progression.ts says when. */
+export const PROGRESSION_ACTIONS = [
+  'start',
+  'add weight',
+  'add reps',
+  'hold',
+  'reduce',
+  'ease back',
+] as const;
+export type ProgressionAction = (typeof PROGRESSION_ACTIONS)[number];
+
 /** UTC time as ISO text, e.g. 2026-12-23T18:04:05.123Z. */
 export type IsoTime = string;
 /** The user's local calendar date, YYYY-MM-DD. */

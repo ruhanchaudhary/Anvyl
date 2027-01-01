@@ -15,7 +15,7 @@ import {
   type WorkoutExerciseRow,
   type WorkoutRow,
 } from './rows';
-import type { Audience, LocalDate, Targets, Workout, WorkoutExercise } from './types';
+import type { Audience, IsoTime, LocalDate, Targets, Workout, WorkoutExercise } from './types';
 
 export type NewWorkout = {
   title?: string;
@@ -160,7 +160,7 @@ export function updateWorkout(db: Db, id: string, changes: WorkoutChanges): Prom
 }
 
 /**
- * Soft-deletes a workout with its exercises and sets, all with the same time. History, progress
+ * Soft-deletes a workout with its exercises, sets and suggestions, all with the same time. History, progress
  * and per-exercise queries also skip anything whose workout is deleted.
  */
 export async function deleteWorkoutTx(db: Db, tx: SqlExecutor, id: string): Promise<void> {
@@ -172,6 +172,12 @@ export async function deleteWorkoutTx(db: Db, tx: SqlExecutor, id: string): Prom
   if (changes === 0) throw new NotFoundError('Workout', id);
   await tx.run(
     `UPDATE sets SET deleted_at = ?, updated_at = ?
+     WHERE deleted_at IS NULL AND workout_exercise_id IN
+       (SELECT id FROM workout_exercises WHERE workout_id = ?)`,
+    [now, now, id],
+  );
+  await tx.run(
+    `UPDATE suggestions SET deleted_at = ?, updated_at = ?
      WHERE deleted_at IS NULL AND workout_exercise_id IN
        (SELECT id FROM workout_exercises WHERE workout_id = ?)`,
     [now, now, id],
@@ -232,7 +238,20 @@ export function addWorkoutExercise(
   return db.driver.transaction((tx) => addWorkoutExerciseTx(db, tx, workoutId, exerciseId, input));
 }
 
-/** Soft-deletes an exercise from a workout, with its sets. */
+/** Soft-deletes a workout exercise's suggestion, if it has one, with the time the exercise got. */
+export async function deleteSuggestionTx(
+  tx: SqlExecutor,
+  workoutExerciseId: string,
+  now: IsoTime,
+): Promise<void> {
+  await tx.run(
+    `UPDATE suggestions SET deleted_at = ?, updated_at = ?
+     WHERE workout_exercise_id = ? AND deleted_at IS NULL`,
+    [now, now, workoutExerciseId],
+  );
+}
+
+/** Soft-deletes an exercise from a workout, with its sets and its suggestion. */
 export function removeWorkoutExercise(db: Db, id: string): Promise<void> {
   return db.driver.transaction(async (tx) => {
     const now = nowIso(db);
@@ -246,6 +265,7 @@ export function removeWorkoutExercise(db: Db, id: string): Promise<void> {
        WHERE workout_exercise_id = ? AND deleted_at IS NULL`,
       [now, now, id],
     );
+    await deleteSuggestionTx(tx, id, now);
   });
 }
 

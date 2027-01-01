@@ -39,8 +39,8 @@ Video is never required. Nutrition never appears on the card.
 ### (c) Set logging
 Every set records weight, reps and reps in reserve (RIR). Logging must be fast, work one-handed and work with no connection.
 
-### (d) Next-set suggestions
-The app suggests weight and reps for the next set, with a plain-English reason. Example: "Last set was 8 reps with 3 left, so add a little weight."
+### (d) Suggestions
+The app fills in the weight and reps of each working set, with a short reason one tap away. **Suggestions come from past sessions, not from the set just done** (decided 2026-12-31). Example: "105 × 6+ · 12 and 12 at 100 lb, 2 left." They never feel like a tutorial: no cards, pop-ups, tips or extra taps, and no words but the engine's.
 
 ### (e) Plateau Doctor
 Detects stalled lifts, names the likely cause and shows the evidence. The causes it can name:
@@ -89,7 +89,7 @@ Set in step 3.5. Four tabs, each with our own icon and a text label:
 Screens above the tabs (they cover the tab bar): Workout (full screen, with a close button), Messages, Settings and Exercise library (with a page per exercise, and forms to create and edit one), and the split screens (choose a split, make or edit one, pick a day's exercises). Their routes and their back fallbacks are listed in `src/navigation/routes.ts`; the tabs are in `src/navigation/tabs.ts`.
 
 - While a workout is open, a "Workout in progress" bar (`WorkoutBar`) with its length sits directly above the tab bar and reopens it. The anvil lifts out of the bar, or out of Today's anvil on Today. The bar also shows a running rest.
-- The active set shows the last finished workout with that exercise on one line that scrolls sideways, with the matching set marked. The rest timer sits under "Log set", and its place is kept when none runs, so the button doesn't move. `RestKeeper` (in the root layout) brings a rest back after a restart and says once when it ends: a haptic if the app is in front, else a local notification.
+- The active set shows the last finished workout with that exercise on one line that scrolls sideways, with the matching set marked. A suggestion's note ("Up 5 lb") sits in the Weight label's row; tapping it swaps that line for the target and why. The rest timer sits under "Log set", and its place is kept when none runs, so the button doesn't move. `RestKeeper` (in the root layout) brings a rest back after a restart and says once when it ends: a haptic if the app is in front, else a local notification.
 - Closing a workout leaves it running. Finishing shows a short summary at `/workout?done=<id>`, so a refresh shows it again.
 - With no workout open, the workout screen first asks what to do today: the days of the split in use with the next one filled in (rest days are shown but can't be started), or, before there is a split, "Choose a split", "Make your own" and "Start without a split". The workout is created only when a day is picked, so closing leaves nothing behind.
 - Pressing the anvil on Today lifts it to the top of the workout while the logging rises below it; closing reverses it. The workout covers the tabs, and its frame is `WorkoutStage`.
@@ -226,7 +226,7 @@ docs/             PROGRESS.md, and SCIENCE.md (the training math and its sources
 
 ## Data model
 
-The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits, 7 lets split days share a list, 8 adds the rest timer). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
+The phone tables were settled in step 4 and live in `src/db/` (migrations in `src/db/migrations/`: 1 makes the tables, 2 adds the exercise library, 3 and 4 add settings, 5 adds more exercises, 6 adds splits, 7 lets split days share a list, 8 adds the rest timer, 9 adds suggestions). Screens use the typed repository in `src/db/index.ts` and never write SQL. Server tables are still a plan.
 
 ### Rules
 
@@ -246,6 +246,13 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 - **The database enforces** valid values (`CHECK`s on `STRICT` tables), foreign keys (turned on every time it opens), and these rules:
   - At most one unfinished workout (`ended_at` empty), ignoring soft-deleted ones.
   - Positions are unique within a workout, exercise or routine, ignoring soft-deleted rows. Reordering runs in one transaction.
+- **Suggestions** are made once, when an exercise is first opened in a workout, and never change, whatever happens to the history.
+  - None is made once a working set is done, and only the first of an exercise listed twice gets one. A failed or late one never holds up logging or changes what was entered.
+  - **RIR is never filled in from a suggestion.** It is what the lifter reports, and a guess would feed the engine false data.
+  - Logging another weight ends it for that exercise, except heavier first sets, as many as last session had. Warmups never use or end it.
+  - Whether one was followed is worked out from the sets (`src/science/suggestion.ts`), never stored, so a later correction counts. Totals are only on the development database screen, without sample workouts.
+  - Deleting or restoring an exercise or workout takes its suggestion along. Finishing leaves out exercises with no done sets but keeps their suggestions, which count as not done.
+  - Raise `PROGRESSION_RULES_VERSION` whenever the engine's rules change. A test fails if that is forgotten.
 - **Migrations** are numbered, run once each, in a transaction with their log row in `schema_migrations`. A failed migration rolls back, stops later ones and shows an error. Nothing is ever wiped to recover. Never edit a merged migration; add the next number.
 - **Archiving** an exercise only hides it from lists. Old workouts still show it. An exercise used in a workout or routine can't be deleted, only archived.
 - **Built-in exercises** (248) come only from migrations, with fixed UUIDs that are the same on every device. They can be hidden, but not edited or deleted. To change one after release, add a migration. Their muscle mappings are our product judgment, not research.
@@ -276,6 +283,7 @@ The phone tables were settled in step 4 and live in `src/db/` (migrations in `sr
 | `workouts` | title, started_at, ended_at (empty while unfinished, not before the start), local_date, notes, audience (only_me, friends, everyone; default only_me), routine_id (optional), split_day_id (optional) |
 | `workout_exercises` | workout_id, exercise_id, position, notes, and copied targets (target_sets, target_rep_min, target_rep_max, target_rir) |
 | `sets` | workout_exercise_id, position, weight (0–9999), weight_unit, reps (0–999), rir (0–5 or blank), set_type (warmup, working, drop; default working), completed_at (empty until done; a done set needs reps) |
+| `suggestions` | workout_exercise_id (at most one each), action, reason, weight, weight_unit, reps (a JSON list, one per set), target_rir, or_more (the reps are a minimum), top_sets (heavier sets last session), rir_logged, rules_version, and the words shown: target_text, note, why |
 | `settings` | one row: weight_unit (default lb), weekly_session_goal (1–14, default 3), body_shown (male or female, default male), lite_mode (0 or 1, default 0), rir_explained (0 or 1, default 0), active_split_id (optional), rest_compound_seconds (15–900, default 180), rest_isolation_seconds (15–900, default 90), rest_alert (ask, on or off; default ask) |
 | `rest_timer` | at most one row: workout_id, set_id (the set that started it; empty for the development button), ends_at. Only on this phone, and really deleted when the rest is skipped or its workout or set goes |
 | `schema_migrations` | id, name, applied_at |
@@ -346,6 +354,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 **Step 11 (2026-12-31): progression engine.** Suggests an exercise's next session, as pure functions and one query with no screens yet (built). This covers the math of roadmap 3.1. Load increments in kg stay at the default of 2.5 kg where an exercise has none in kg.
 
+**Step 12 (2026-12-31): suggestions in the live workout.** The engine's suggestion is filled in, can be opened, changed and put back, and is saved for measuring (built). With step 11 this covers roadmap 3.1, which now means suggestions from past sessions.
+
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 
 **Step 5.5 (2026-12-24): muscle picker.** Custom exercises pick their muscles on the body map, with a list as the alternative, and every exercise page shows the map. Adds the level colors, and Body shown and Lite mode in Settings (migration 3). Step 13 can reuse `MuscleMap` and `SkiaPart` to put the heat map in Progress.
@@ -379,7 +389,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 3.1 | Next-set suggestions with reasons | Advaid |
+| 3.1 | Suggestions from past sessions, with reasons (done as steps 11 and 12 of the 30-step plan) | Ruhan |
 | 3.2 | Muscle body map | Ruhan |
 | 3.3 | Daily nutrition entry | Advaid |
 | 3.4 | Plateau Doctor | Ruhan |

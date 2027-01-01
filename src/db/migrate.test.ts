@@ -19,7 +19,7 @@ function open() {
 describe('runMigrations', () => {
   it('builds a new database from nothing', async () => {
     const { driver, close } = open();
-    expect(await runMigrations(driver, now)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(await runMigrations(driver, now)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
@@ -36,6 +36,7 @@ describe('runMigrations', () => {
       'settings',
       'split_days',
       'splits',
+      'suggestions',
       'workout_exercises',
       'workouts',
     ]);
@@ -49,6 +50,7 @@ describe('runMigrations', () => {
       { id: 6, name: 'splits', applied_at: '2026-12-23T12:00:00.000Z' },
       { id: 7, name: 'shared split days', applied_at: '2026-12-23T12:00:00.000Z' },
       { id: 8, name: 'rest timer', applied_at: '2026-12-23T12:00:00.000Z' },
+      { id: 9, name: 'suggestions', applied_at: '2026-12-23T12:00:00.000Z' },
     ]);
     close();
   });
@@ -74,7 +76,7 @@ describe('runMigrations', () => {
     const { driver, close } = open();
     await runMigrations(driver, now, MIGRATIONS.slice(0, 2));
     await driver.run("UPDATE settings SET weight_unit = 'kg', weekly_session_goal = 5");
-    expect(await runMigrations(driver, now)).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(await runMigrations(driver, now)).toEqual([3, 4, 5, 6, 7, 8, 9]);
     expect(
       await driver.all(
         'SELECT weight_unit, weekly_session_goal, body_shown, lite_mode FROM settings',

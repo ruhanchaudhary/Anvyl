@@ -12,6 +12,8 @@ export type ButtonProps = {
   disabled?: boolean;
   /** Shows a spinner and ignores presses. The button keeps its size. */
   loading?: boolean;
+  /** Keeps the label on one line, smaller if it must be, so a longer one never makes it grow. */
+  oneLine?: boolean;
   accessibilityHint?: string;
 };
 
@@ -26,6 +28,7 @@ export function Button({
   variant = 'primary',
   disabled = false,
   loading = false,
+  oneLine = false,
   accessibilityHint,
 }: ButtonProps) {
   const t = useTheme();
@@ -52,6 +55,8 @@ export function Button({
       <AppText
         variant="bodyStrong"
         tone={labelTone}
+        numberOfLines={oneLine ? 1 : undefined}
+        adjustsFontSizeToFit={oneLine}
         style={[styles.label, loading && styles.hidden]}
       >
         {label}

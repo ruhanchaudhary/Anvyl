@@ -186,6 +186,23 @@ The first rule that fits decides:
 | 28 days, 2 misses, more than half the sets, 5%, RIR slack of 1, 10%, 5 extra reps, and 2 more reps before another try | Us, `needs source` |
 | The RIR slack | Us: the presets save "RIR 1 to 2" as 2 |
 
+## How suggestions turn out (`suggestion.ts`)
+
+Worked out from the saved suggestion and the exercise's done working sets, every time it is asked. Warmups and drop sets are ignored. **Following a suggestion doesn't prove it was good.**
+
+| Result | When |
+| --- | --- |
+| Followed | The suggested weight on every set done, and at least one set done. Heavier first sets are allowed, as many as last session had |
+| Went heavier, went lighter | By the first set at another weight. Less help is heavier, and unassisted is the heaviest |
+| Not done | No working set done |
+
+For followed ones only:
+
+- **Reps reached:** every suggested set was done with at least its reps. 12, 10 doesn't reach 12, 11, and neither does a single 12.
+- **RIR:** within 1 of the target on all of those sets, further off, or blank if any has none. RIR 5 means "5 or more", so it is only near a target of 5.
+
+First sessions have nothing to follow, so they aren't counted. Results are kept apart by `PROGRESSION_RULES_VERSION`. The 1 is a product choice, `needs source`.
+
 ## Ten sets to check by hand
 
 Built-in exercises, in lb. `src/db/trainingMath.test.ts` runs these from the database on.

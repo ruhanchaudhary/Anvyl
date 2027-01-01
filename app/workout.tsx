@@ -20,6 +20,8 @@ import { SaveToDay } from '../src/components/SaveToDay';
 import { Screen } from '../src/components/Screen';
 import { SetLogger } from '../src/components/SetLogger';
 import { SplitStart } from '../src/components/SplitStart';
+import { SuggestionNote } from '../src/components/SuggestionNote';
+import { SuggestionWhy } from '../src/components/SuggestionWhy';
 import { UndoBar } from '../src/components/UndoBar';
 import { WorkoutExerciseCard } from '../src/components/WorkoutExerciseCard';
 import { WorkoutStage, type Burst, type WorkoutStageHandle } from '../src/components/WorkoutStage';
@@ -28,6 +30,7 @@ import type { RestAlert, WeightUnit } from '../src/db';
 import { useScrollTop } from '../src/components/useScrollTop';
 import { useSettings } from '../src/db/useSettings';
 import { useExercises } from '../src/library/useExercises';
+import { nextSuggested } from '../src/science/suggestion';
 import { heatLevel, nextPlace, setFlare, workoutHeat } from '../src/science/workoutHeat';
 import { newToDay } from '../src/splits/pattern';
 import { planOrder } from '../src/splits/plan';
@@ -43,10 +46,13 @@ import {
   durationText,
   heatSets,
   moved,
-  nextDraft,
   sameDraft,
+  sameNumbers,
   setTitle,
+  startingDraft,
+  suggestedDraft,
   summarize,
+  toggleWarmup,
   undoneSet,
   type FinishCheck,
   type SetDraft,
@@ -83,7 +89,7 @@ export default function WorkoutScreen() {
   const styles = useMemo(() => makeStyles(t), [t]);
   const insets = useSafeAreaInsets();
   const { done: finishedId } = useLocalSearchParams<{ done?: string }>();
-  const { state, saveDraft } = useWorkout(finishedId ?? null);
+  const { state, saveDraft, suggest } = useWorkout(finishedId ?? null);
   const library = useExercises();
   const settings = useSettings();
   const { calm, wake } = useCalm();
@@ -130,6 +136,10 @@ export default function WorkoutScreen() {
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Sets being entered, by exercise. Without one, the next set copies the last. */
   const [drafts, setDrafts] = useState<Record<string, SetDraft>>({});
+  /** The exercise whose suggestion shows why, instead of last session's sets. */
+  const [whyId, setWhyId] = useState<string | null>(null);
+  /** Goes up when suggested numbers replace, or leave, the ones shown. */
+  const [replaced, setReplaced] = useState(0);
   /** A logged set being changed. It takes the place of the set being entered. */
   const [edit, setEdit] = useState<{ setId: string; draft: SetDraft } | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -146,6 +156,10 @@ export default function WorkoutScreen() {
     return exercise === undefined ? [] : [{ ...item, exercise, done: doneSets(item.sets) }];
   });
   const active = items.find((i) => i.id === activeId) ?? items[items.length - 1];
+  const openId = active?.id ?? null;
+  useEffect(() => {
+    if (liveId !== null && openId !== null) suggest(liveId, openId);
+  }, [liveId, openId, suggest]);
   const day = state.status === 'ready' ? state.day : null;
   const places = useMemo(
     () => (day === null ? undefined : planOrder(day.exercises.map((e) => e.exerciseId))),
@@ -164,6 +178,7 @@ export default function WorkoutScreen() {
   const following = active && items[items.indexOf(active) + 1];
   const goTo = (id: string) => {
     setActiveId(id);
+    setWhyId(null);
     setEdit(null);
     toTop();
   };
@@ -210,9 +225,24 @@ export default function WorkoutScreen() {
     const { actions } = state;
     const editing = active.done.find((s) => s.id === edit?.setId);
     const saved = undoneSet(active.sets);
-    const copy = nextDraft(active.done, unit);
-    const entered = drafts[active.id] ?? (saved ? draftOf(saved, unit) : copy);
+    const suggestion = state.suggestions.get(active.id);
+    const next = suggestion ? nextSuggested(suggestion, active.done, active.exercise) : null;
+    const starting = startingDraft(active.done, unit, next);
+    const entered = drafts[active.id] ?? (saved ? draftOf(saved, next?.unit ?? unit) : starting);
     const draft = editing && edit ? edit.draft : entered;
+    const change = (changed: SetDraft) => {
+      setDrafts((all) => ({ ...all, [active.id]: changed }));
+      saveDraft(active.id, sameDraft(changed, starting) ? null : changed);
+    };
+    /** For numbers that weren't entered with the controls. */
+    const replace = (changed: SetDraft) => {
+      if (!sameNumbers(changed, draft)) setReplaced((n) => n + 1);
+      change(changed);
+    };
+    /** What the suggestion has to say about this set, if anything. */
+    const shown = !editing && suggestion && next && draft.setType === 'working' ? suggestion : null;
+    const asSuggested = shown && next ? suggestedDraft(active.done, unit, next) : draft;
+    const why = shown !== null && whyId === active.id;
     const doneIds = active.done.map((s) => s.id);
     const order = (by: -1 | 1) => () => {
       if (!editing) return;
@@ -234,6 +264,7 @@ export default function WorkoutScreen() {
         react(strength, noteLoggedSet(state.workout.workout.id, heatWith(sets), after));
         rememberRir();
         setExplaining(false);
+        setWhyId(null);
         const lengths = settings.status === 'ready' ? settings.settings : REST_DEFAULTS;
         const seconds = restAfter(draft.setType, active.exercise.movement, lengths);
         await actions.logSet(active.id, draft, seconds);
@@ -251,11 +282,21 @@ export default function WorkoutScreen() {
         }
         targets={active.targets}
         draft={draft}
-        onChange={(next) => {
-          if (editing) return setEdit({ setId: editing.id, draft: next });
-          setDrafts((all) => ({ ...all, [active.id]: next }));
-          saveDraft(active.id, sameDraft(next, copy) ? null : next);
-        }}
+        onChange={(changed) =>
+          editing ? setEdit({ setId: editing.id, draft: changed }) : change(changed)
+        }
+        onWarmup={editing ? undefined : () => replace(toggleWarmup(draft, active.done, unit, next))}
+        numbersKey={replaced}
+        weightAside={
+          shown?.display.note ? (
+            <SuggestionNote
+              note={shown.display.note}
+              open={why}
+              onPress={() => setWhyId(why ? null : active.id)}
+            />
+          ) : undefined
+        }
+        repsNote={shown?.orMore ? `${shown.sets[0]?.reps}+` : undefined}
         onSave={
           editing
             ? () =>
@@ -285,20 +326,37 @@ export default function WorkoutScreen() {
           }
         }
         last={
-          <LastSets
-            exercise={active.exercise}
-            last={last}
-            match={
-              last
-                ? matchingSet(
-                    last.sets,
-                    editing ? active.done.slice(0, place) : active.done,
-                    draft.setType,
-                  )
-                : null
-            }
-            now={new Date()}
-          />
+          why ? (
+            <SuggestionWhy
+              display={shown.display}
+              onUse={
+                sameNumbers(draft, asSuggested)
+                  ? undefined
+                  : () =>
+                      replace({
+                        ...draft,
+                        weight: asSuggested.weight,
+                        weightUnit: asSuggested.weightUnit,
+                        reps: asSuggested.reps,
+                      })
+              }
+            />
+          ) : (
+            <LastSets
+              exercise={active.exercise}
+              last={last}
+              match={
+                last
+                  ? matchingSet(
+                      last.sets,
+                      editing ? active.done.slice(0, place) : active.done,
+                      draft.setType,
+                    )
+                  : null
+              }
+              now={new Date()}
+            />
+          )
         }
         rest={
           <RestBar

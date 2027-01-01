@@ -1,4 +1,5 @@
-import { bool, oneOf, oneOfOrNull, rirOrNull, textList } from './parse';
+import type { SavedSuggestion } from '../science/suggestion';
+import { bool, numberList, oneOf, oneOfOrNull, rirOrNull, textList } from './parse';
 import {
   AUDIENCES,
   EQUIPMENT,
@@ -6,6 +7,8 @@ import {
   MOVEMENTS,
   MUSCLE_KEYS,
   MUSCLE_ROLES,
+  PROGRESSION_ACTIONS,
+  RIR_VALUES,
   SECONDARY_LEVELS,
   SET_TYPES,
   WEIGHT_ENTRIES,
@@ -234,4 +237,54 @@ export function toRoutineExercise(r: RoutineExerciseRow): RoutineExercise {
 /** Targets as the four column values, in TARGETS order. */
 export function targetValues(t: Partial<Targets> | undefined): (number | null)[] {
   return [t?.sets ?? null, t?.repMin ?? null, t?.repMax ?? null, t?.rir ?? null];
+}
+
+export type SuggestionRow = SyncedRow & {
+  workout_exercise_id: string;
+  action: string;
+  reason: string;
+  weight: number | null;
+  weight_unit: string | null;
+  reps: string;
+  target_rir: number;
+  or_more: number;
+  top_sets: number;
+  rir_logged: number;
+  rules_version: number;
+  target_text: string;
+  note: string | null;
+  why: string;
+};
+export const SUGGESTION_COLUMNS = [
+  ...SYNCED,
+  'workout_exercise_id',
+  'action',
+  'reason',
+  'weight',
+  'weight_unit',
+  'reps',
+  'target_rir',
+  'or_more',
+  'top_sets',
+  'rir_logged',
+  'rules_version',
+  'target_text',
+  'note',
+  'why',
+] as const;
+
+export function toSuggestion(r: SuggestionRow): SavedSuggestion {
+  const rir = oneOf(RIR_VALUES, r.target_rir, 'target_rir');
+  return {
+    action: oneOf(PROGRESSION_ACTIONS, r.action, 'action'),
+    reason: r.reason,
+    weight: r.weight,
+    unit: oneOfOrNull(WEIGHT_UNITS, r.weight_unit, 'weight_unit'),
+    sets: numberList(r.reps, 'reps').map((reps) => ({ reps, rir })),
+    orMore: bool(r.or_more),
+    topSets: r.top_sets,
+    rirLogged: bool(r.rir_logged),
+    rulesVersion: r.rules_version,
+    display: { target: r.target_text, note: r.note, why: r.why },
+  };
 }

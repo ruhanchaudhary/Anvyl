@@ -14,6 +14,7 @@ import {
   errorText,
   getAppliedMigrations,
   getSampleWorkout,
+  getSuggestionResults,
   type AppliedMigration,
   type Db,
   type SetRecord,
@@ -22,6 +23,7 @@ import {
 } from '../../src/db';
 import { DATABASE_NAME } from '../../src/db/database';
 import { useDatabase } from '../../src/db/useDatabase';
+import { suggestionTotals, type SuggestionTotals } from '../../src/science/suggestion';
 import { useTheme, type Theme } from '../../src/theme';
 
 /**
@@ -53,8 +55,58 @@ function DatabaseScreen() {
           <Button label="Try again" variant="secondary" onPress={database.retry} />
         </>
       ) : null}
-      {database.status === 'ready' ? <SampleTools db={database.db} /> : null}
+      {database.status === 'ready' ? (
+        <>
+          <SuggestionCard db={database.db} />
+          <SampleTools db={database.db} />
+        </>
+      ) : null}
     </Screen>
+  );
+}
+
+/** How the coach's suggestions turned out. Only here, and only on this phone. */
+function SuggestionCard({ db }: { db: Db }) {
+  const [totals, setTotals] = useState<SuggestionTotals[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    getSuggestionResults(db).then(
+      (results) => {
+        if (active) setTotals(suggestionTotals(results));
+      },
+      (e: unknown) => {
+        if (active) setError(errorText(e));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [db]);
+  if (error !== null) return <InlineMessage tone="error">{error}</InlineMessage>;
+  if (totals === null) return null;
+  return (
+    <Card>
+      <AppText variant="heading" accessibilityRole="header">
+        Suggestions
+      </AppText>
+      <AppText variant="caption" tone="muted">
+        From finished workouts, without samples. Following one doesn&apos;t prove it was good. RIR
+        is near within 1 of the target.
+      </AppText>
+      {totals.length === 0 ? <AppText tone="muted">None yet.</AppText> : null}
+      {totals.map((t) => (
+        <View key={`${t.rulesVersion} ${t.action}`}>
+          <AppText variant="bodyStrong">{`${t.action} · rules ${t.rulesVersion}`}</AppText>
+          <AppText>
+            {`Followed ${t.followed} · heavier ${t.heavier} · lighter ${t.lighter} · not done ${t.notDone}`}
+          </AppText>
+          <AppText tone="muted">
+            {`Of the followed: reps reached ${t.reachedReps} · RIR near ${t.rirNear}, off ${t.rirOff}, blank ${t.rirBlank}`}
+          </AppText>
+        </View>
+      ))}
+    </Card>
   );
 }
 

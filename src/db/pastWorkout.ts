@@ -17,7 +17,7 @@ import {
 } from './rows';
 import { addSetTx, setValues, updateSetTx, type NewSet } from './sets';
 import type { Exercise, ExerciseMuscle, IsoTime, SetRecord, Workout } from './types';
-import { deleteWorkoutTx, readWorkout } from './workouts';
+import { deleteSuggestionTx, deleteWorkoutTx, readWorkout } from './workouts';
 
 // One finished workout, and correcting it afterwards. Everything here refuses the workout in
 // progress, which is only ever changed where it is logged.
@@ -150,9 +150,18 @@ export type Removed = {
   workoutId: string;
   exerciseIds: readonly string[];
   setIds: readonly string[];
+  suggestionIds: readonly string[];
 };
 
 const idsOf = (rows: readonly { id: string }[]) => rows.map((r) => r.id);
+/** The suggestions a delete is about to remove. */
+const suggestionIdsOf = async (tx: SqlExecutor, where: string, id: string) =>
+  idsOf(
+    await tx.all<{ id: string }>(
+      `SELECT id FROM suggestions WHERE deleted_at IS NULL AND ${where}`,
+      [id],
+    ),
+  );
 const marks = (ids: readonly string[]) => ids.map(() => '?').join(', ');
 
 /**
@@ -189,13 +198,15 @@ export function deletePastSet(db: Db, setId: string): Promise<Removed> {
       now,
       ...setIds,
     ]);
-    if (!last) return { what: 'set', workoutId, exerciseIds: [], setIds };
+    if (!last) return { what: 'set', workoutId, exerciseIds: [], setIds, suggestionIds: [] };
     await tx.run('UPDATE workout_exercises SET deleted_at = ?, updated_at = ? WHERE id = ?', [
       now,
       now,
       itemId,
     ]);
-    return { what: 'exercise', workoutId, exerciseIds: [itemId], setIds };
+    const suggestionIds = await suggestionIdsOf(tx, 'workout_exercise_id = ?', itemId);
+    await deleteSuggestionTx(tx, itemId, now);
+    return { what: 'exercise', workoutId, exerciseIds: [itemId], setIds, suggestionIds };
   });
 }
 
@@ -217,8 +228,13 @@ export function deletePastWorkout(db: Db, id: string): Promise<Removed> {
         [id],
       ),
     );
+    const suggestionIds = await suggestionIdsOf(
+      tx,
+      'workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)',
+      id,
+    );
     await deleteWorkoutTx(db, tx, id);
-    return { what: 'workout', workoutId: id, exerciseIds, setIds };
+    return { what: 'workout', workoutId: id, exerciseIds, setIds, suggestionIds };
   });
 }
 
@@ -227,7 +243,7 @@ const CHUNK = 500;
 
 async function bringBack(
   tx: SqlExecutor,
-  table: 'sets' | 'workout_exercises',
+  table: 'sets' | 'workout_exercises' | 'suggestions',
   ids: readonly string[],
   now: IsoTime,
 ): Promise<void> {
@@ -244,7 +260,7 @@ async function bringBack(
 export function restoreRemoved(db: Db, removed: Removed): Promise<void> {
   return db.driver.transaction(async (tx) => {
     const now = nowIso(db);
-    const { what, workoutId, exerciseIds, setIds } = removed;
+    const { what, workoutId, exerciseIds, setIds, suggestionIds } = removed;
     if (what === 'workout') {
       const { changes } = await tx.run(
         `UPDATE workouts SET deleted_at = NULL, updated_at = ?
@@ -255,6 +271,7 @@ export function restoreRemoved(db: Db, removed: Removed): Promise<void> {
       // Nothing can be added to a deleted workout, so every old position is still free.
       await bringBack(tx, 'workout_exercises', exerciseIds, now);
       await bringBack(tx, 'sets', setIds, now);
+      await bringBack(tx, 'suggestions', suggestionIds, now);
       return;
     }
     await mustBeFinished(tx, workoutId);
@@ -266,6 +283,7 @@ export function restoreRemoved(db: Db, removed: Removed): Promise<void> {
       await restoreRow(db, tx, WORKOUT_EXERCISES, id, 'workout exercise');
     }
     await bringBack(tx, 'sets', setIds, now);
+    await bringBack(tx, 'suggestions', suggestionIds, now);
   });
 }
 

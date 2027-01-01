@@ -256,6 +256,44 @@ describe('routines', () => {
   });
 });
 
+describe('suggestions', () => {
+  const suggestion = (values: Record<string, SqlValue>) =>
+    insert('suggestions', {
+      workout_exercise_id: WORKOUT_EXERCISE,
+      action: 'add weight',
+      reason: 'top of the range',
+      weight: 105,
+      weight_unit: 'lb',
+      reps: '[6,6]',
+      target_rir: 2,
+      or_more: 1,
+      top_sets: 0,
+      rir_logged: 1,
+      rules_version: 1,
+      target_text: '105 × 6+',
+      why: '',
+      ...values,
+    });
+
+  it('has at most one live suggestion per workout exercise', async () => {
+    await suggestion({ id: id(95) });
+    await expect(suggestion({})).rejects.toThrow(/UNIQUE/);
+    await db.driver.run('UPDATE suggestions SET deleted_at = ? WHERE id = ?', [T2, id(95)]);
+    await suggestion({ weight: null, weight_unit: null });
+  });
+
+  it.each([
+    ['unknown action', { action: 'push harder' }],
+    ['blank reason', { reason: ' ' }],
+    ['weight without a unit', { weight_unit: null }],
+    ['reps that are not a list', { reps: '6' }],
+    ['no target RIR', { target_rir: null }],
+    ['rules version 0', { rules_version: 0 }],
+  ])('rejects %s', async (_label, values) => {
+    await rejects(suggestion(values));
+  });
+});
+
 describe('settings', () => {
   it('has one row only, with valid values', async () => {
     await expect(insert('settings', { id: 2 })).rejects.toThrow(/constraint/i);

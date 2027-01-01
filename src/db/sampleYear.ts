@@ -9,7 +9,7 @@ import type { Rir, SetType, WeightUnit } from './types';
  * this has its last 0, so no real workout can ever match, whatever is done to it.
  */
 const PREFIX = '5a3b1e00-0000-0000-0000-';
-const IS_SAMPLE = `GLOB '${PREFIX}*'`;
+export const IS_SAMPLE = `GLOB '${PREFIX}*'`;
 
 type Lift = { id: string; from: number; unit: WeightUnit | null };
 const lift = (id: string, from: number, unit: WeightUnit | null = 'lb'): Lift => ({

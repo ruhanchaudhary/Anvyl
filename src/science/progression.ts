@@ -1,4 +1,12 @@
-import type { Exercise, LoadType, LocalDate, Rir, Targets, WeightUnit } from '../db/types';
+import type {
+  Exercise,
+  LoadType,
+  LocalDate,
+  ProgressionAction,
+  Rir,
+  Targets,
+  WeightUnit,
+} from '../db/types';
 import { presetTargets } from '../splits/presets';
 import { weightStep } from '../workout/format';
 import {
@@ -47,9 +55,6 @@ export type ProgressionInput = {
   settingsUnit?: WeightUnit;
 };
 
-export type ProgressionAction =
-  'start' | 'add weight' | 'add reps' | 'hold' | 'reduce' | 'ease back';
-
 export type ProgressionReason =
   /** Rule 1. */
   | 'no history'
@@ -76,6 +81,8 @@ export type Suggestion = {
   unit: WeightUnit | null;
   /** What to aim for in each set at this weight. Heavier top sets, if any, are not in it. */
   sets: { reps: number; rir: Rir }[];
+  /** How many heavier sets the last session had. They aren't in `sets`, but may be done first. */
+  topSets: number;
   /** The reps are a minimum ("6+"), not an exact number. */
   orMore: boolean;
   display: DisplayText;
@@ -144,7 +151,7 @@ function comparableSets(
 }
 
 /** Whichever is more work: more weight, or on an assisted lift less help. */
-function isHarder(a: Load, b: Load, loadType: LoadType): boolean {
+export function isHarder(a: Load, b: Load, loadType: LoadType): boolean {
   const difference = convertWeight(a.amount, a.unit, b.unit) - b.amount;
   return loadType === 'assisted' ? difference < -TINY : difference > TINY;
 }
@@ -153,7 +160,11 @@ function isHarder(a: Load, b: Load, loadType: LoadType): boolean {
  * Exactly equal, or in different units closer than half an increment: 60 kg and 132.5 lb are the
  * same choice of weight, because an exact conversion can't be loaded.
  */
-function isSameLoad(a: Load, b: Load, exercise: ProgressionExercise): boolean {
+export function isSameLoad(
+  a: Load,
+  b: Load,
+  exercise: Pick<Exercise, 'loadIncrement' | 'loadIncrementUnit'>,
+): boolean {
   const difference = Math.abs(a.amount - convertWeight(b.amount, b.unit, a.unit));
   if (a.unit === b.unit || a.amount === 0 || b.amount === 0) return difference < TINY;
   return difference < weightStep(exercise, a.unit) / 2;
@@ -326,6 +337,7 @@ export function suggestNext({
       weight: load === null || load.amount === 0 ? null : load.amount,
       unit: load === null || load.amount === 0 ? null : load.unit,
       sets: reps.map((n) => ({ reps: n, rir: target.rir })),
+      topSets: last?.heavier ?? 0,
       orMore,
       display: displayText({
         action,

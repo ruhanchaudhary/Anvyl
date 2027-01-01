@@ -1,4 +1,5 @@
 import type { WorkoutDetail } from '../db/history';
+import type { NextSuggested } from '../science/suggestion';
 import type { HeatSet } from '../science/workoutHeat';
 import type { LoadType, Rir, SetRecord, SetType, WeightUnit } from '../db/types';
 
@@ -37,6 +38,83 @@ export function nextDraft(done: readonly SetLike[], unit: WeightUnit): SetDraft 
   const draft = draftOf(last, unit);
   return { ...draft, setType: draft.setType === 'warmup' ? 'warmup' : 'working' };
 }
+
+/**
+ * The next working set as suggested, which is what "Use 105 × 6+" puts back. RIR never comes from the
+ * suggestion: it is copied from the last working set, and blank on the first.
+ */
+export function suggestedDraft(
+  done: readonly SetLike[],
+  unit: WeightUnit,
+  next: NextSuggested,
+): SetDraft {
+  const copy = nextDraft(
+    done.filter((s) => s.setType !== 'warmup'),
+    unit,
+  );
+  return {
+    weight: next.weight,
+    weightUnit: next.unit ?? copy.weightUnit,
+    reps: next.reps ?? copy.reps,
+    rir: copy.rir,
+    setType: 'working',
+  };
+}
+
+/** The next set before anything is entered. After a warmup that is another one, as without a suggestion. */
+export function startingDraft(
+  done: readonly SetLike[],
+  unit: WeightUnit,
+  next: NextSuggested | null,
+): SetDraft {
+  const copy = nextDraft(done, unit);
+  return next === null || copy.setType === 'warmup' ? copy : suggestedDraft(done, unit, next);
+}
+
+/**
+ * Turns Warmup on or off. Suggested numbers that weren't changed go away with it on and return with it
+ * off. Numbers that were typed always stay.
+ */
+export function toggleWarmup(
+  draft: SetDraft,
+  done: readonly SetLike[],
+  unit: WeightUnit,
+  next: NextSuggested | null,
+): SetDraft {
+  const setType = draft.setType === 'warmup' ? 'working' : 'warmup';
+  if (next === null) return { ...draft, setType };
+  const suggested = suggestedDraft(done, unit, next);
+  const copy = nextDraft(done, unit);
+  /** The last warmup, which the next one copies. */
+  const warmup = copy.setType === 'warmup' ? copy : null;
+  if (setType === 'warmup') {
+    const weight = sameWeight(draft, suggested);
+    return {
+      weight: weight ? (warmup?.weight ?? null) : draft.weight,
+      weightUnit: weight && warmup !== null ? warmup.weightUnit : draft.weightUnit,
+      reps: draft.reps === suggested.reps ? (warmup?.reps ?? null) : draft.reps,
+      rir: draft.rir,
+      setType,
+    };
+  }
+  const weight = draft.weight === null || (warmup !== null && sameWeight(draft, warmup));
+  const reps = draft.reps === null || draft.reps === warmup?.reps;
+  return {
+    weight: weight ? suggested.weight : draft.weight,
+    weightUnit: weight ? suggested.weightUnit : draft.weightUnit,
+    reps: reps ? suggested.reps : draft.reps,
+    // A warmup's RIR says nothing about the first working set.
+    rir: warmup !== null && draft.rir === warmup.rir ? suggested.rir : draft.rir,
+    setType,
+  };
+}
+
+/** The same weight in the same unit. Without a weight the unit doesn't matter. */
+const sameWeight = (a: SetDraft, b: SetDraft) =>
+  a.weight === b.weight && (a.weight === null || a.weightUnit === b.weightUnit);
+
+/** The weight and reps are the same, whatever the RIR. */
+export const sameNumbers = (a: SetDraft, b: SetDraft) => sameWeight(a, b) && a.reps === b.reps;
 
 export function sameDraft(a: SetDraft, b: SetDraft): boolean {
   return (
