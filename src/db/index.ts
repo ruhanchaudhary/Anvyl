@@ -14,6 +14,7 @@ export * from './history';
 export * from './record';
 export * from './pastWorkout';
 export * from './lastSession';
+export * from './exerciseSessions';
 export * from './live';
 export * from './rest';
 export * from './progress';

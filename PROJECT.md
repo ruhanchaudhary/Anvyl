@@ -115,6 +115,7 @@ All of this lives in pure functions in `src/science/`.
 | Estimated 1RM (e1RM) | Epley: weight x (1 + (reps + RIR) / 30), from working sets with external weight and reps + RIR of 12 or fewer. Only for comparing a lift with itself |
 | e1RM trend | Each training day's best e1RM, smoothed over time with a half-life of 14 days |
 | Week | Monday to Sunday by local date (A3, decided 2026-12-31) |
+| Next session | What `suggestNext` suggests for an exercise, from its last sessions and today's targets. Product rules, `needs source` |
 
 [docs/SCIENCE.md](docs/SCIENCE.md) has the formulas, examples, weaknesses and sources. Every screen uses these functions and never repeats the math.
 
@@ -325,7 +326,7 @@ One step is one coding session, one branch and one pull request. Owners alternat
 
 **Step 4 (2026-12-23): local storage.** Step 4 of the 30-step plan builds the SQLite tables, migrations and typed repository (the schema half of roadmap 1.3). Step 5 adds the starter exercise list, and step 10 is the training math step.
 
-**Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout. Step 11 settles load increments in kg.
+**Step 5 (2026-12-24): exercise library.** The built-in list, search and filters, exercise pages and custom exercises. Step 5.5 replaces the muscle lists in the custom exercise form with a tappable body map. Step 6 reuses `ExerciseList` to pick exercises in a workout.
 
 **Step 6 (2026-12-24): live workout.** Built in two stages. Stage 1: the anvil lifts from Today, basic logging, workout heat and a development demo. Stage 2: set types, editing with undo, reordering, resuming, the bar above the tabs and finishing. The final session card, last session's numbers, the rest timer and suggestions are later steps.
 
@@ -342,6 +343,8 @@ One step is one coding session, one branch and one pull request. Owners alternat
 **Step 9: routines.** Done as splits in step 7, stages 2 and 7.1. It has no entry of its own in PROGRESS.md.
 
 **Step 10 (2026-12-31): training math.** Estimated 1RM and its trend, volume load and weekly effective sets, as pure functions with no screens yet (built). This covers the volume and effective-set half of roadmap 2.4; the streak is still to do. Settled A3, A5 and A7.
+
+**Step 11 (2026-12-31): progression engine.** Suggests an exercise's next session, as pure functions and one query with no screens yet (built). This covers the math of roadmap 3.1. Load increments in kg stay at the default of 2.5 kg where an exercise has none in kg.
 
 **Step 6.1 (2026-12-25): workout feel.** Level-up bursts, the glowing background and the "Next exercise" button. No new features.
 

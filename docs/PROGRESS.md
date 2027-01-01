@@ -2,6 +2,41 @@
 
 Newest entry first. The entry format is in [AGENTS.md](../AGENTS.md#progress-entry-format).
 
+## Step 11: Progression engine (2026-12-31, Ruhan)
+
+On `step/11-progression`. No screen uses it yet. No migration.
+
+**Built:** `suggestNext` works out an exercise's next session: an action, a weight or none, reps and RIR per set, a reason code, the sets it used, whether they all had an RIR, and three short texts (target, note, why). [SCIENCE.md](SCIENCE.md#next-session-progressionts) has the rules, examples and weaknesses.
+
+**Files changed:**
+
+- New in `src/science/`: `progression.ts` (the rules) and `progressionText.ts` (the words). The cutoffs are in `constants.ts`.
+- `src/db/exerciseSessions.ts`: `getExerciseSessions`, every finished session of an exercise with the targets saved for each set. `rows.ts` now exports how targets are read.
+- `progressionYear.test.ts`: a made-up year for lifters who do and don't improve, with ordinary steps and with light dumbbells.
+
+**How to test:** `npm test`. For the made-up years, session by session, run in Git Bash: `SHOW_YEAR=1 npx jest progressionYear`. In Expo Go nothing looks different.
+
+**Changed after Ruhan's review of 12 cases:**
+
+- After dropping back from a big jump, or on an assisted lift, every set must beat its reps from before that jump by 2 before the next try. The made-up dumbbell lifter who doesn't improve now goes up at most once a year, not 24 times.
+- After a break the target is "100 × 6+".
+- A heavier top set counts as one of the target sets done.
+- The screen that uses `suggestNext` should pass `settingsUnit`, for lifts with no unit in their history, and every session.
+
+**Checks done here:** 674 unit tests, type check, lint, Prettier, and production bundles for Android and iOS.
+
+**Not tested:** a phone or a browser, and the engine with real training.
+
+**Dependencies added:** none.
+
+**Known issues:**
+
+- **Big jumps take several tries.** The made-up dumbbell lifter who improves tried 15 lb 5 to 7 times before staying there, and did up to about 32 reps at 10 lb.
+- **It drifts toward failure.** A set at RIR 1 with a target of 2 still gets one more rep, so about two thirds of the sessions at 100 lb had a set at RIR 0.
+- Without an increment in the unit used, the step is 2.5 kg or 5 lb (`weightStep`), which may not exist on every machine.
+- **`needs source`:** all the rules and their cutoffs: 28 days, 2 misses, more than half the sets, 5%, RIR slack of 1, 10%, 5 extra reps, and 2 more reps before another try.
+- PeerJ's page blocks scripts, so the one source was read as the copy in PubMed Central. A developer should open it.
+
 ## Step 10: Training math (2026-12-31, Ruhan)
 
 On `step/10-training-math`, built on `step/8-history`, so merge that first. No new screens, dependencies or migration. Step 9 (routines) was done as splits in step 7.

@@ -53,3 +53,35 @@ export const TREND_HALF_LIFE_DAYS = 14;
 
 /** Fewer training days than this are not called a trend. needs source: a product choice. */
 export const TREND_MIN_DAYS = 3;
+
+// The progression engine (progression.ts). Every number below is a product choice: needs source.
+
+/** After more days than this without a comparable session, the next one eases back. needs source. */
+export const EASE_BACK_AFTER_DAYS = 28;
+
+/** This many missed sessions in a row at one weight bring it down. One can be a bad day. needs source. */
+export const MISSES_TO_REDUCE = 2;
+
+/** A session misses if more than this share of its judged sets do. needs source. */
+export const MISSED_SET_SHARE = 0.5;
+
+/** About how much weight comes off then, in whole increments and at least one. needs source. */
+export const REDUCE_SHARE = 0.05;
+
+/**
+ * How far below the target RIR a set may end and still count as on target. The presets save
+ * "RIR 1 to 2" as 2, so an RIR of 1 must pass. needs source.
+ */
+export const RIR_SLACK = 1;
+
+/** An increment over this share of the weight is a big jump, such as 10 to 15 lb. needs source. */
+export const BIG_JUMP_SHARE = 0.1;
+
+/** Before a big jump, reps go this far past the top of the range. needs source. */
+export const BIG_JUMP_EXTRA_REPS = 5;
+
+/**
+ * After dropping back from a big jump, or on an assisted lift, every set must beat its reps from
+ * before that jump by this many before the next try. needs source.
+ */
+export const RETRY_EXTRA_REPS = 2;
