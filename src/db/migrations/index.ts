@@ -6,6 +6,7 @@ import { migration0005 } from './0005_more_exercises';
 import { migration0006 } from './0006_splits';
 import { migration0007 } from './0007_shared_days';
 import { migration0008 } from './0008_rest_timer';
+import { migration0009 } from './0009_suggestions';
 import type { Migration } from './types';
 
 export type { Migration } from './types';
@@ -20,4 +21,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0006,
   migration0007,
   migration0008,
+  migration0009,
 ];

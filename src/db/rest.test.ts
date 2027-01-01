@@ -205,7 +205,7 @@ it('adds the rest timer to a version 7 database, keeping everything', async () =
     at,
   );
   const before = await readRows(driver);
-  expect(await runMigrations(driver, now)).toEqual([8]);
+  expect(await runMigrations(driver, now)).toEqual([8, 9]);
   expect(await readRows(driver)).toEqual(before);
   expect(await getSettings(old)).toMatchObject({
     weightUnit: 'kg',

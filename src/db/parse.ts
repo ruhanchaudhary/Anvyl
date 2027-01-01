@@ -38,3 +38,12 @@ export function textList(value: string, column: string): string[] {
   }
   return parsed;
 }
+
+/** Reads a JSON list of numbers, such as a suggestion's reps for each set. */
+export function numberList(value: string, column: string): number[] {
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed) || !parsed.every((v): v is number => typeof v === 'number')) {
+    throw new InvalidOperationError(`Unexpected value in ${column}: ${value}`);
+  }
+  return parsed;
+}
